@@ -2,10 +2,11 @@
 set -euo pipefail
 
 cd -- "$(dirname -- "$0")"
-if [[ -x processing/.venv/bin/python ]]; then
-  WORKER_ONCE=0 processing/.venv/bin/python -m visitspan_processing.worker &
+execution_plane=apps/execution-plane
+if [[ -x "$execution_plane/.venv/bin/python" ]]; then
+  WORKER_ONCE=0 "$execution_plane/.venv/bin/python" -m visitspan_processing.worker &
 else
-  WORKER_ONCE=0 uv run --project processing --extra counting python -m visitspan_processing.worker &
+  WORKER_ONCE=0 uv run --project "$execution_plane" --extra counting python -m visitspan_processing.worker &
 fi
 worker_pid=$!
 trap 'kill "$worker_pid" 2>/dev/null || true; wait "$worker_pid" 2>/dev/null || true' EXIT

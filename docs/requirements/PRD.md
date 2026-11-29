@@ -5,11 +5,11 @@
 **Tagline:** Intelligence for Every Physical Space
 **Status:** Batch-first cloud MVP. MongoDB is the system of record. The implementation decisions for this milestone are in `docs/architecture/processing-plane.md`.
 
-The current proof of concept focuses on anonymous entry and exit counts from a single fixed door camera. Uploads use motion and apparent size without requiring a drawn line. Every signed-in workspace member can view its processing diagnostics. The acceptance target is 90% passage F1 separately for entries and exits on labeled clips. The [video-processing specification](../../src/lib/features/video-processing/SPEC.md) describes the prototype and benchmark. The broader production scope below includes later work.
+The current proof of concept focuses on anonymous entry and exit counts from a single fixed door camera. Uploads use motion and apparent size without requiring a drawn line. Every signed-in workspace member can view its processing diagnostics. The acceptance target is 90% passage F1 separately for entries and exits on labeled clips. The [video-processing specification](../../apps/control-plane/src/lib/features/video-processing/SPEC.md) describes the prototype and benchmark. The broader production scope below includes later work.
 
 **Architecture:** Multi-tenant SaaS, batch-first video processing, modular AI pipeline, open-source-first.
 
-The customer plane is the Astro application. The processing plane is the Python worker. `processingJobs` is the queue. `VIDEO_STORAGE_DIR` stores uploaded recordings. PostgreSQL, RabbitMQ, Kubernetes, and the Local Agent are outside this milestone.
+The control plane is the Astro application. The execution plane runs the Python worker and private API. `processingJobs` is the queue. `VIDEO_STORAGE_DIR` stores uploaded recordings. PostgreSQL, RabbitMQ, Kubernetes, and the Local Agent are outside this milestone.
 
 ---
 
@@ -259,7 +259,7 @@ Biometric samples stay on `faceProfiles`. Embeddings are absent until a commerci
 | Authentication | Better Auth |
 | Files | `VIDEO_STORAGE_DIR` |
 
-Model source and weight licenses are recorded in `processing/models/registry.json` before a provider can run.
+Model source and weight licenses are recorded in `apps/execution-plane/src/visitspan_processing/models/registry.json` before a provider can run.
 
 ---
 
@@ -314,7 +314,7 @@ Camera-capacity claims wait for benchmark recordings. This milestone does not pu
 
 The scripted harness covers one person crossing, a missed line, a missing exit, two anonymous tracks that must not merge, two detectors selected by the job snapshot, segment overlap, duplicate upload, reprocessing, a biometric flag that skips face stages, and a coverage gap.
 
-The workspace diagnostics page plays recordings with time-aligned boxes, anonymous tracks, and processing stage results. See the [video-processing specification](../../src/lib/features/video-processing/SPEC.md) for details and open product decisions.
+The workspace diagnostics page plays recordings with time-aligned boxes, anonymous tracks, and processing stage results. See the [video-processing specification](../../apps/control-plane/src/lib/features/video-processing/SPEC.md) for details and open product decisions.
 
 Labeled accuracy scoring runs only when a ground-truth file is present. CI does not download model weights.
 

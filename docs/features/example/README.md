@@ -7,7 +7,7 @@ Mock folder for the first Visitspan workflow. The platform brief does not name t
 Show where a later feature's dossier and code live:
 
 - `docs/features/<feature>/`
-- `src/lib/features/<feature>/workflows/<workflow>/`
+- `apps/control-plane/src/lib/features/<feature>/workflows/<workflow>/`
 
 ## Non-goals
 

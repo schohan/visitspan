@@ -1,0 +1,26 @@
+---
+import "../styles/theme.css";
+
+const { title = "Visitspan", wide = false } = Astro.props;
+const email = Astro.locals.user?.email ?? "";
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <a class="ui-button sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50" href="#main-content">Skip to content</a>
+    <header class="border-b border-line bg-panel">
+      <div class="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 sm:px-6">
+        <a class="ui-brand" href="/app">Visitspan</a>
+        <span class="min-w-0 text-sm break-all text-muted">{email}</span>
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1" class:list={["mx-auto", wide ? "max-w-7xl px-4 pb-10 sm:px-6" : "max-w-5xl px-6 py-10"]}>
+      <slot />
+    </main>
+  </body>
+</html>

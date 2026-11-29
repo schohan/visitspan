@@ -6,7 +6,9 @@ settings:
 
 importers:
 
-  .:
+  .: {}
+
+  apps/control-plane:
     dependencies:
       '@astrojs/node':
         specifier: 9.5.5

@@ -2,9 +2,9 @@
 
 Organization platform for Visitspan. One shared MongoDB database. Every tenant query filters `organizationId`. A user belongs to one organization.
 
-Two planes share that database. The Astro app in `src/` is the customer plane: sessions, organizations, and the screens that register a recording and read visits. The processing plane lives in `processing/` as a Python FastAPI service plus a worker. Astro inserts a queued `processingJobs` document. The worker claims it and writes the derived video chain. See `docs/architecture/processing-plane.md`.
+Two apps share that database. [The control plane](apps/control-plane/) is the Astro app for sessions, organizations, recording uploads, and results. [The execution plane](apps/execution-plane/) contains the Python worker and its private FastAPI service. Astro queues `processingJobs` in MongoDB, and the worker claims them and writes the results. See the [processing architecture](docs/architecture/processing-plane.md).
 
-`docs/features/example/` and `src/lib/features/example/` are a mock feature folder with no collection and no routes. See `docs/platform-brief.md`.
+`docs/features/example/` and `apps/control-plane/src/lib/features/example/` are a mock feature folder with no collection and no routes. See `docs/platform-brief.md`.
 
 ## Local
 
@@ -13,30 +13,39 @@ Two planes share that database. The Astro app in `src/` is the customer plane: s
 3. `pnpm seed`
 4. `./run` starts the web app and Python worker together. If the web app is already running, start the worker separately as shown below.
 
+Run the examples in this README from the repository root. Both apps use the root `.env` and `data/` defaults in the checkout.
+
 `GET /api/health` does not need a session. It returns 200 when MongoDB answers and a non-200 status when it does not.
 
 `pnpm worker` connects, finds no job, and exits 0. It does not serve HTTP. Leave `VIDEO_PROCESSING` unset. The Python worker owns execution.
 
-## Processing
+## Execution plane
 
-The processing plane is `processing/`. It reads the same `.env` as the Astro app. Set `PROCESSING_SERVICE_TOKEN`. Set `VIDEO_DETECTOR=scripted-crossing` only for the scripted demo worker.
+Set `PROCESSING_SERVICE_TOKEN` for the private API. Set `VIDEO_DETECTOR=scripted-crossing` only for the scripted demo worker.
 
-1. `uv sync --project processing --extra dev`
-2. `uv run --project processing uvicorn visitspan_processing.api:app --host 127.0.0.1 --port 8000`
-3. `uv run --project processing python -m visitspan_processing.worker`
+1. `uv sync --project apps/execution-plane --locked --extra dev`
+2. `uv run --project apps/execution-plane uvicorn visitspan_processing.api:app --host 127.0.0.1 --port 8000`
+3. `uv run --project apps/execution-plane python -m visitspan_processing.worker`
 
 The API binds to localhost and rejects control routes without `Authorization: Bearer $PROCESSING_SERVICE_TOKEN`. The worker claims queued `processingJobs` and polls for new jobs. Set `WORKER_ONCE=1` to run once. A video job does not run inside an HTTP request.
+
+## Production entry points
+
+- **Control plane.** Install with `pnpm --filter @visitspan/control-plane install --frozen-lockfile`, build with `pnpm --filter @visitspan/control-plane build`, and start with `pnpm --filter @visitspan/control-plane start`. The build lives in `apps/control-plane/dist/`.
+- **Execution plane.** Install the worker with `uv sync --project apps/execution-plane --locked --extra counting`, then run `uv run --project apps/execution-plane --locked --extra counting python -m visitspan_processing.worker`. Start the private API as its own process using the Uvicorn command above. Set `VIDEO_COUNT_MODEL` to the installed model path and make `ffmpeg` and `ffprobe` available where used.
+
+Both deployments need access to the same MongoDB database. Recordings and generated media use filesystem paths stored in MongoDB. Mount the shared storage at the same absolute paths in each deployment and set `VIDEO_STORAGE_DIR` and `VIDEO_ARTIFACT_DIR` to those paths.
 
 ## Install the detector and process a recording
 
 Install the counting extra and the [Apache-licensed OpenCV Zoo YOLOX model](https://github.com/opencv/opencv_zoo/tree/main/models/object_detection_yolox) on the Python worker host.
 
 ```sh
-uv sync --project processing --extra counting
+uv sync --project apps/execution-plane --extra counting
 mkdir -p data/models
 curl -fL https://huggingface.co/opencv/opencv_zoo/resolve/main/models/object_detection_yolox/object_detection_yolox_2022nov.onnx -o data/models/yolox.onnx
 shasum -a 256 data/models/yolox.onnx
-uv run --project processing --extra counting python -m visitspan_processing.worker
+uv run --project apps/execution-plane --extra counting python -m visitspan_processing.worker
 ```
 
 The model SHA-256 is `c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063`.
@@ -63,14 +72,15 @@ To evaluate the 90% target, label complete door passages in a held-out set of cl
 ```
 
 ```sh
-uv run --project processing --extra counting python -m visitspan_processing.benchmark_door path/to/manifest.json
+uv run --project apps/execution-plane --extra counting python -m visitspan_processing.benchmark_door path/to/manifest.json
 ```
 
-The tool reports matches, misses, and false positives. It requires at least 0.90 passage F1 for each direction, using a one-second matching tolerance. See the [video-processing specification](src/lib/features/video-processing/SPEC.md) for evaluation and scope.
+The tool reports matches, misses, and false positives. It requires at least 0.90 passage F1 for each direction, using a one-second matching tolerance. See the [video-processing specification](apps/control-plane/src/lib/features/video-processing/SPEC.md) for evaluation and scope.
 
 ## Checks
 
-`pnpm typecheck` and `pnpm test`.
+- Control plane uses `pnpm typecheck` and `pnpm test`.
+- Execution plane uses `uv run --project apps/execution-plane --locked --extra dev pytest apps/execution-plane/tests`. Install `mongod` and `ffmpeg` to run the full suite.
 
 ## Scale triggers
 

@@ -1,0 +1,189 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #211d19;
+  --color-paper: #f8f6f2;
+  --color-panel: #fffefa;
+  --color-line: #e7e0d7;
+  --color-muted: #645d55;
+  --color-accent: #903518;
+  --color-accent-ink: #fffdfa;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-sans: "Avenir Next", "Segoe UI", sans-serif;
+}
+
+:root {
+  --ui-panel-radius: 0.875rem;
+  --ui-control-radius: 0.5rem;
+  --ui-control-height: 2.75rem;
+  --ui-control-border: #c8beb1;
+  --ui-accent-hover: #742914;
+  --ui-accent-soft: #f6eae2;
+  --ui-surface-subtle: #f5f1eb;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+body {
+  min-height: 100vh;
+}
+
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-serif);
+  }
+
+  :where(a[href], button, input, select, summary, textarea):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+
+  :where(button, summary):not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .ui-page-title {
+    font-size: clamp(2rem, 5vw, 2.875rem);
+    letter-spacing: -0.045em;
+    line-height: 1.12;
+  }
+
+  .ui-panel {
+    min-width: 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--ui-panel-radius);
+    background: var(--color-panel);
+    box-shadow: 0 1px 2px rgb(41 30 18 / 4%);
+  }
+
+  .ui-button {
+    display: inline-flex;
+    min-height: var(--ui-control-height);
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid var(--ui-control-border);
+    border-radius: var(--ui-control-radius);
+    background: var(--color-panel);
+    padding: 0.5rem 0.875rem;
+    color: var(--color-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .ui-button:hover:not(:disabled) {
+    background: var(--ui-surface-subtle);
+  }
+
+  .ui-button--primary {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+
+  .ui-button--primary:hover:not(:disabled) {
+    border-color: var(--ui-accent-hover);
+    background: var(--ui-accent-hover);
+  }
+
+  .ui-button:disabled,
+  .ui-link:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .ui-link {
+    color: var(--color-accent);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  a.ui-link:visited {
+    color: #774854;
+  }
+
+  button.ui-link {
+    min-height: var(--ui-control-height);
+  }
+
+  .ui-link:hover:not(:disabled) {
+    color: var(--ui-accent-hover);
+    text-decoration-thickness: 2px;
+  }
+
+  .ui-field {
+    min-width: 0;
+    min-height: var(--ui-control-height);
+    border: 1px solid var(--ui-control-border);
+    border-radius: var(--ui-control-radius);
+    background: var(--color-panel);
+    padding: 0.5rem 0.75rem;
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+
+  .ui-field:disabled {
+    background: var(--ui-surface-subtle);
+  }
+
+  .ui-field[type="file"] {
+    padding: 0.375rem;
+  }
+
+  .ui-field::file-selector-button {
+    margin-inline-end: 0.625rem;
+    border-radius: calc(var(--ui-control-radius) - 0.15rem);
+    background: var(--ui-surface-subtle);
+    padding: 0.375rem 0.625rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .ui-field:not(:disabled)::file-selector-button:hover {
+    background: var(--ui-accent-soft);
+  }
+
+  .ui-tab {
+    display: inline-flex;
+    min-height: var(--ui-control-height);
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-bottom: 2px solid transparent;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .ui-tab:hover,
+  .ui-tab[aria-current="page"] {
+    color: var(--color-accent);
+  }
+
+  .ui-tab[aria-current="page"] {
+    border-bottom-color: var(--color-accent);
+  }
+
+  .ui-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    color: var(--color-ink);
+    font-family: var(--font-serif);
+    font-size: 1.375rem;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+  }
+}

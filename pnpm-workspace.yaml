@@ -1,0 +1,7 @@
+packages:
+  - apps/control-plane
+
+onlyBuiltDependencies:
+  - esbuild
+  - mongodb-memory-server
+  - sharp

@@ -2,11 +2,11 @@
 
 VisitSpan has two planes in this repository.
 
-The Astro app is the customer plane. It owns sessions, organizations, billing, and the screens people use. When a customer asks for a recording to be processed, Astro registers the `videoFiles` document and inserts a `processingJobs` document with `status: queued`. It reads `personEvents` and `visits` back for review. It does not run ffmpeg, models, or detectors.
+The Astro app in `apps/control-plane/` owns sessions, organizations, billing, and the screens people use. When a customer asks for a recording to be processed, Astro registers the `videoFiles` document and inserts a `processingJobs` document with `status: queued`. It reads `personEvents` and `visits` back for review. It probes uploaded recordings, while the execution plane runs the video pipeline.
 
-The processing plane is a Python service at `processing/`. It claims queued jobs and writes the derived chain: `frameIndex`, `tracks`, `crossings`, `personEvents`, `visits`. FastAPI is its control API. A separate worker process does the video work.
+The execution plane is a Python app in `apps/execution-plane/`. Its worker claims queued jobs and writes `frameIndex`, `tracks`, `crossings`, `personEvents`, and `visits`. Its private FastAPI service handles health checks and job inspection.
 
-`src/lib/features/video-processing/` remains the reference for document shape, indexes, and stage order. The Node worker leaves `VIDEO_PROCESSING` unset and stays idle. The Python worker owns execution.
+`apps/control-plane/src/lib/features/video-processing/` remains the reference for document shape, indexes, and stage order. The Node worker leaves `VIDEO_PROCESSING` unset and stays idle. The Python worker owns execution.
 
 ## Ingestion and inference
 
@@ -39,13 +39,13 @@ The worker polls until the process stops. Set `WORKER_ONCE=1` to claim the curre
 
 A job stores a pipeline snapshot: sampling FPS, segment length, overlap, detector providers, tracker, and whether identity is enabled. Later edits to the live pipeline do not change a job that has already been queued.
 
-Identity stages run only when that snapshot has `identityEnabled: true`. The customer plane copies the organization flag `settings.biometricProcessing` into the snapshot at queue time. Face embeddings are written only when `processing/models/registry.json` marks a recognition model commercially usable and the weight file is present.
+Identity stages run only when that snapshot has `identityEnabled: true`. The control plane copies the organization flag `settings.biometricProcessing` into the snapshot at queue time. Face embeddings are written only when `apps/execution-plane/src/visitspan_processing/models/registry.json` marks a recognition model commercially usable and the weight file is present.
 
 The worker refuses a provider whose registry entry is not commercially usable. ONNX Runtime stays in the optional `onnx` extra. CI uses the scripted detectors and does not download weights.
 
-## Why `processing/`, not `src-backend`
+## Deployment layout
 
-`src/` is the Astro tree. A second source root named `src-backend` collides with that layout and implies the Python app also owns authentication and tenancy. `processing/` is a sibling of `src/` and names the work it owns. Leave the Astro app at the repository root. Moving it into `apps/web` waits until a second customer app exists.
+The control plane builds as an Astro standalone Node server. The execution plane installs from its own Python project and lockfile and runs the worker and private API as separate processes. Both deployments use the same MongoDB database. Mount shared storage at matching absolute paths so both can open the recording and artifact paths stored in MongoDB. See the [production entry points](../../README.md#production-entry-points).
 
 ## Handoff
 
@@ -73,8 +73,9 @@ A video job never runs inside a request. Scale by running more worker processes.
 ## Package
 
 ```text
-processing/
+apps/execution-plane/
   pyproject.toml
+  uv.lock
   src/visitspan_processing/
     api.py
     worker.py
@@ -97,12 +98,14 @@ processing/
     providers/
       base.py
       scripted.py
+    models/
+      registry.json
     agents/
       review.py
   tests/
 ```
 
-Tooling: uv, Python 3.12, Pydantic v2, pydantic-settings, PyMongo, FastAPI, pytest, ruff. Settings read `MONGODB_URI`, `MONGODB_DB`, `VIDEO_ARTIFACT_DIR`, and `PROCESSING_SERVICE_TOKEN` from the same `.env` the Astro app uses.
+The execution plane uses uv, Python 3.12, Pydantic v2, pydantic-settings, PyMongo, FastAPI, pytest, and ruff. In a local checkout both apps read the root `.env` and default to paths under the root `data/` directory.
 
 Base install stays free of model weights. GPU and ONNX dependencies belong in an optional extra, installed on the worker image that runs inference.
 
@@ -123,7 +126,7 @@ Use one agent stack for the review module when it is built. Pydantic AI or Googl
 The Python worker is ready to own execution when:
 
 1. It claims a job Astro inserted and finishes `completed` or `failed`.
-2. The scripted-crossing fixture produces the same track, crossing, event, and visit counts as `src/lib/features/video-processing/pipeline.test.ts`.
+2. The scripted-crossing fixture produces the same track, crossing, event, and visit counts as `apps/control-plane/src/lib/features/video-processing/pipeline.test.ts`.
 3. A failed attempt deletes that job's derived documents and leaves other pipeline versions in place.
 4. `/health` returns 200 when MongoDB answers.
 5. Control routes reject a missing or wrong `PROCESSING_SERVICE_TOKEN`.

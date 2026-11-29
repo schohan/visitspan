@@ -4,7 +4,7 @@
 
 Name: Visitspan.
 
-The customer plane is the Astro app. It registers recordings and reads visits. The processing plane is the Python service described in `docs/architecture/processing-plane.md`. It executes the video chain. The mock feature folder is still only a placeholder.
+The control plane in `apps/control-plane/` is the Astro app. It registers recordings and reads visits. The execution plane in `apps/execution-plane/` is the Python app described in `docs/architecture/processing-plane.md`. It executes the video chain. The mock feature folder is still only a placeholder.
 
 ## Tenant
 
@@ -16,12 +16,12 @@ The superadmin membership has a null `organizationId`. That membership is the on
 
 ## First workflow
 
-Video processing. Astro creates the `videoFiles` and `processingJobs` documents. The Python worker claims queued jobs and writes `frameIndex`, `tracks`, `crossings`, `personEvents`, and `visits`. The TypeScript modules under `src/lib/features/video-processing/` define that contract.
+Video processing. Astro creates the `videoFiles` and `processingJobs` documents. The Python worker claims queued jobs and writes `frameIndex`, `tracks`, `crossings`, `personEvents`, and `visits`. The TypeScript modules under `apps/control-plane/src/lib/features/video-processing/` define that contract.
 
 The mock feature folder is `example`:
 
 - `docs/features/example/`
-- `src/lib/features/example/workflows/placeholder/`
+- `apps/control-plane/src/lib/features/example/workflows/placeholder/`
 
 It has no collection, no permissions, and no API routes.
 
