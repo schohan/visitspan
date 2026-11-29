@@ -1,0 +1,12 @@
+graph TD
+    Register["Validate and deduplicate recording"] --> Normalize["Normalize video when needed"]
+    Normalize --> Segment["Split into overlapping segments"]
+    Segment --> Extract["Sample timestamped frames into frameIndex"]
+    Extract --> Track["Detect and track people per segment"]
+    Track --> Identity{"Identity enabled in job snapshot?"}
+    Identity -->|Yes| Face["Run configured face stages"]
+    Identity -->|No| Merge["Merge overlap tracks and deduplicate crossings"]
+    Face --> Merge
+    Merge --> Events["Write directional entry and exit events"]
+    Events --> Correlate["Correlate events into visits"]
+    Correlate --> Review["Record uncertain or incomplete visits as review findings"]

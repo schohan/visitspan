@@ -1,0 +1,8 @@
+---
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+import AuthForm from "../components/auth/AuthForm.svelte";
+---
+
+<MarketingLayout title="Sign in">
+  <AuthForm client:load mode="sign-in" />
+</MarketingLayout>

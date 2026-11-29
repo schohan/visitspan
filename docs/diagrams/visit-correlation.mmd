@@ -1,0 +1,9 @@
+graph TD
+    Events["Directional entry and exit events"] --> Match{"Usable pair with same person or link key?"}
+    Match -->|Yes| Closed["Closed visit: duration = exit time minus entry time"]
+    Match -->|No| Partial["Open or incomplete visit: missing time and duration stay null"]
+    Closed --> Uncertain{"Match uncertain?"}
+    Uncertain -->|Yes| Finding["Flag for human review"]
+    Uncertain -->|No| History["Visit history"]
+    Partial --> Finding
+    Finding -->|Authorized correction when needed| History

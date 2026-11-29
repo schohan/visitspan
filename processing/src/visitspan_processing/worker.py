@@ -1,0 +1,97 @@
+import logging
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from bson import ObjectId
+from bson.errors import InvalidId
+from pymongo.database import Database
+
+from visitspan_processing.config import get_settings
+from visitspan_processing.db import close_mongo, get_db
+from visitspan_processing.indexes import ensure_video_processing_indexes
+from visitspan_processing.jobs import claim_next_job
+from visitspan_processing.pipeline.run import run_processing_job
+from visitspan_processing.providers.base import PersonDetector
+from visitspan_processing.providers.scripted import detector_from_env
+
+logger = logging.getLogger("visitspan_processing")
+
+
+def process_available_jobs(
+    db: Database,
+    detector: PersonDetector,
+    *,
+    artifact_root: Path | None = None,
+    ffmpeg_path: str | None = None,
+) -> int:
+    count = 0
+    while True:
+        job = claim_next_job(db)
+        if job is None:
+            return count
+        run_processing_job(
+            db, job["_id"], detector, artifact_root=artifact_root, ffmpeg_path=ffmpeg_path
+        )
+        count += 1
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    settings = get_settings()
+    detector = detector_from_env(settings.video_detector)
+    db = get_db()
+    try:
+        ensure_video_processing_indexes(db)
+        finished = 0
+        scoped = bool(settings.worker_video_file_id.strip())
+        while True:
+            job = claim_next_job(db, _claim_filter(settings, detector is None))
+            if job is None:
+                if settings.worker_once or scoped:
+                    logger.info("worker finished jobs=%s", finished)
+                    return
+                time.sleep(max(settings.worker_poll_seconds, 0.1))
+                continue
+            try:
+                run_processing_job(
+                    db,
+                    job["_id"],
+                    detector,
+                    artifact_root=settings.artifact_root(),
+                    ffmpeg_path=settings.ffmpeg_path,
+                )
+            except Exception:
+                logger.exception("could not process jobId=%s", job["_id"])
+            finished += 1
+            if settings.worker_once and not scoped:
+                logger.info("worker finished jobs=%s", finished)
+                return
+    finally:
+        close_mongo()
+
+
+def _claim_filter(settings, require_snapshot: bool) -> dict[str, Any] | None:
+    extra: dict[str, Any] = {}
+    if require_snapshot:
+        extra["$or"] = [{"snapshot.detection": {"$exists": True}}, {"kind": "direction-count"}]
+        if settings.worker_once and not settings.worker_video_file_id.strip():
+            extra = {"kind": "direction-count"}
+    video_id = settings.worker_video_file_id.strip()
+    if video_id:
+        try:
+            extra["videoFileId"] = ObjectId(video_id)
+        except InvalidId:
+            logger.error("WORKER_VIDEO_FILE_ID is invalid")
+            raise SystemExit(1) from None
+    return extra or None
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        logging.basicConfig(level=logging.INFO, format="%(message)s")
+        logger.exception("worker failed")
+        sys.exit(1)

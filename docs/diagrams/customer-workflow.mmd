@@ -1,0 +1,11 @@
+graph TD
+    Setup["Set up organization and location"] --> Cameras["Register entrance and exit cameras"]
+    Cameras --> Upload["Upload existing MP4 recordings"]
+    Upload --> Lines["Draw virtual lines and set entry directions"]
+    Lines --> Sample["Run sample batch processing"]
+    Sample --> Review["Review detections, uncertain matches, and visits"]
+    Review --> Activate["Activate the pipeline"]
+    Activate --> Batch["Process further recordings"]
+    Batch --> Visits["Visit history and dwell time"]
+    Batch --> Occupancy["Occupancy analytics"]
+    Batch --> Coverage["Recording gaps and processing status"]

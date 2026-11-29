@@ -1,0 +1,16 @@
+---
+import AppLayout from "../../layouts/AppLayout.astro";
+import Workspace from "../../components/app/Workspace.svelte";
+
+if (!Astro.locals.user) {
+  return Astro.redirect("/login");
+}
+Astro.response.headers.set("cache-control", "private, no-store");
+const initialOrg = Astro.url.searchParams.get("org") ?? "";
+const initialRecording = Astro.url.searchParams.get("video") ?? "";
+const initialView = Astro.url.searchParams.get("view") ?? "";
+---
+
+<AppLayout title="People flow · Visitspan" wide>
+  <Workspace client:load {initialOrg} {initialRecording} {initialView} />
+</AppLayout>

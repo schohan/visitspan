@@ -1,0 +1,15 @@
+---
+import AppLayout from "../../../layouts/AppLayout.astro";
+import AcceptInvite from "../../../components/app/AcceptInvite.svelte";
+
+if (!Astro.locals.user) {
+  const next = `/app/invites/accept${Astro.url.search}`;
+  return Astro.redirect(`/login?next=${encodeURIComponent(next)}`);
+}
+
+const token = Astro.url.searchParams.get("token") ?? "";
+---
+
+<AppLayout title="Accept invite">
+  <AcceptInvite client:load {token} />
+</AppLayout>

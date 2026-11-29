@@ -1,0 +1,5 @@
+---
+if (!Astro.locals.user) return Astro.redirect("/login");
+Astro.response.headers.set("cache-control", "private, no-store");
+return Astro.redirect(`/app${Astro.url.search}`);
+---

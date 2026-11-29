@@ -1,0 +1,17 @@
+node_modules
+.pnpm-store
+dist
+.astro
+.env
+.env.*
+!.env.example
+coverage
+.DS_Store
+*.log
+data/
+.venv
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+.gstack/

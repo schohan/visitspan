@@ -1,0 +1,10 @@
+graph TD
+    User["Organization users"] -->|Configure cameras, upload, review| Astro["Astro + Svelte customer app"]
+    Astro -->|Store uploaded files| Files["Recording store: VIDEO_STORAGE_DIR"]
+    Astro -->|Register video and enqueue jobs| Queue["MongoDB: videoFiles and processingJobs"]
+    Worker["Python batch worker"] -->|Claim oldest queued job atomically| Queue
+    Worker -->|Read recording| Files
+    Worker -->|Write tracks, events, visits, and findings| Results["MongoDB: derived results"]
+    Results -->|Read tenant-scoped results| Astro
+    Ops["Internal operators"] -->|Token-protected controls| API["Private FastAPI control API"]
+    API -->|Inspect jobs and check health| Queue

@@ -1,0 +1,44 @@
+{
+  "name": "visitspan",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "test": "vitest run",
+    "seed": "node --env-file=.env --import tsx src/scripts/bootstrap.ts",
+    "worker": "node --env-file=.env --import tsx src/worker.ts"
+  },
+  "dependencies": {
+    "@astrojs/node": "9.5.5",
+    "@astrojs/svelte": "7.2.5",
+    "@better-auth/mongo-adapter": "1.7.15",
+    "astro": "5.18.2",
+    "better-auth": "1.7.15",
+    "mongodb": "6.21.0",
+    "svelte": "5.57.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "mongodb-memory-server",
+      "sharp"
+    ]
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.6",
+    "@tailwindcss/vite": "4.3.3",
+    "@types/node": "^24.19.2",
+    "mongodb-memory-server": "10.4.3",
+    "tailwindcss": "4.3.3",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

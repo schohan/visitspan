@@ -1,0 +1,11 @@
+FILES = "videoFiles"
+JOBS = "processingJobs"
+FRAMES = "frameIndex"
+TRACKS = "tracks"
+CROSSINGS = "crossings"
+EVENTS = "personEvents"
+VISITS = "visits"
+FINDINGS = "reviewFindings"
+PROPOSALS = "reviewProposals"
+
+DIAGNOSTICS = "videoDiagnosticFrames"

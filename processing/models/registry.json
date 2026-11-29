@@ -1,0 +1,61 @@
+{
+  "providers": [
+    {
+      "name": "opencv-yolox",
+      "kind": "detection",
+      "model": "yolox",
+      "version": "2022nov",
+      "licenseId": "Apache-2.0",
+      "commercialUse": true,
+      "runtime": "opencv",
+      "source": "https://github.com/opencv/opencv_zoo/tree/main/models/object_detection_yolox"
+    },
+    {
+      "name": "scripted-crossing",
+      "kind": "detection",
+      "model": "scripted",
+      "version": "1",
+      "licenseId": "internal",
+      "commercialUse": true,
+      "runtime": "python"
+    },
+    {
+      "name": "scripted-alt",
+      "kind": "detection",
+      "model": "scripted-alt",
+      "version": "1",
+      "licenseId": "internal",
+      "commercialUse": true,
+      "runtime": "python"
+    },
+    {
+      "name": "rtdetr",
+      "kind": "detection",
+      "model": "rtdetr",
+      "version": "unspecified",
+      "licenseId": "",
+      "commercialUse": false,
+      "runtime": "onnx",
+      "weights": ""
+    },
+    {
+      "name": "onnx-b",
+      "kind": "detection",
+      "model": "onnx-b",
+      "version": "unspecified",
+      "licenseId": "",
+      "commercialUse": false,
+      "runtime": "onnx",
+      "weights": ""
+    },
+    {
+      "name": "none",
+      "kind": "recognition",
+      "model": "none",
+      "version": "0",
+      "licenseId": "internal",
+      "commercialUse": true,
+      "runtime": "python"
+    }
+  ]
+}
