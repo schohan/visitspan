@@ -64,26 +64,29 @@
 
   let {
     organizationId,
+    organizationName,
     permissions,
     settings,
     view = $bindable(),
     recordingId = $bindable(),
     onchanged,
     organizationPicker,
+    organizationInvite,
     organizationSetup,
   }: {
     organizationId: string;
+    organizationName: string;
     permissions: string[];
     settings: Settings | undefined;
     view: "review" | "activity" | "recordings" | "setup";
     recordingId: string;
     onchanged: () => Promise<void> | void;
     organizationPicker: Snippet;
+    organizationInvite: Snippet;
     organizationSetup: Snippet;
   } = $props();
 
   const can = (key: string) => permissions.includes(key);
-  const roles = ["entrance", "exit", "combined", "internal", "restricted", "occupancy"];
 
   let error = $state("");
   let notice = $state("");
@@ -91,6 +94,9 @@
   let locations = $state<Location[]>([]);
   let cameras = $state<Camera[]>([]);
   let camerasLoaded = $state(false);
+  let loadingEquipment = $state(true);
+  let equipmentError = $state("");
+  let hasRecording = $state<boolean | null>(null);
   let categories = $state<Category[]>([]);
   let people = $state<Person[]>([]);
   let events = $state<PersonEvent[]>([]);
@@ -111,11 +117,6 @@
   };
   let coverage = $state<{ complete: boolean; cameras: CoverageCamera[] } | null>(null);
 
-  let locationName = $state("");
-  let locationZone = $state("UTC");
-  let cameraName = $state("");
-  let cameraLocation = $state("");
-  let cameraRole = $state("entrance");
   let personName = $state("");
   let personCategory = $state("");
   let assignPersonId = $state("");
@@ -160,27 +161,7 @@
         }),
       );
     }
-    if (can("location.view")) {
-      tasks.push(
-        read(`/api/orgs/${organizationId}/locations`).then((body) => {
-          locations = ((body as { items?: Location[] } | null)?.items ?? []);
-          if (!cameraLocation && locations[0]) cameraLocation = locations[0].id;
-        }),
-      );
-    }
-    if (can("camera.view")) {
-      tasks.push(
-        read(`/api/orgs/${organizationId}/cameras`).then((body) => {
-          cameras = (body as { items?: Camera[] } | null)?.items ?? [];
-          camerasLoaded = body !== null;
-        }),
-      );
-      tasks.push(
-        read(`/api/orgs/${organizationId}/videos?limit=50`).then((body) => {
-          videos = (body as { items?: VideoSummary[] } | null)?.items ?? [];
-        }),
-      );
-    }
+    if (can("location.view") || can("camera.view")) tasks.push(loadEquipment());
     if (can("person.view")) {
       tasks.push(
         read(`/api/orgs/${organizationId}/categories`).then((body) => {
@@ -236,36 +217,61 @@
   $effect(() => {
     void organizationId;
     void permissions.join("|");
-    void reload();
+    void reload().catch(() => { error = "Could not load all workspace data."; });
   });
 
   $effect(() => {
     if (view === "recordings" && !can("camera.view")) view = "review";
   });
 
-  async function addLocation(event: SubmitEvent) {
-    event.preventDefault();
-    const ok = await send(`/api/orgs/${organizationId}/locations`, "POST", {
-      name: locationName,
-      timezone: locationZone || "UTC",
-    });
-    if (!ok) return;
-    locationName = "";
-    await reload();
+  async function readEquipment<T>(resource: string) {
+    const items: T[] = [];
+    let cursor: string | null = null;
+    do {
+      const query = new URLSearchParams({ limit: "50" });
+      if (cursor) query.set("cursor", cursor);
+      const body = await read(`/api/orgs/${organizationId}/${resource}?${query}`) as { items: T[]; nextCursor: string | null } | null;
+      if (!body) throw new Error(`Could not load ${resource}.`);
+      items.push(...body.items);
+      cursor = body.nextCursor;
+    } while (cursor);
+    return items;
   }
 
-  async function addCamera(event: SubmitEvent) {
-    event.preventDefault();
-    const ok = await send(`/api/orgs/${organizationId}/cameras`, "POST", {
-      locationId: cameraLocation,
-      name: cameraName,
-      role: cameraRole,
-      source: "file",
-      storageKey: `recordings/${cameraName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "camera"}`,
-    });
-    if (!ok) return;
-    cameraName = "";
-    await reload();
+  async function loadEquipment() {
+    const tasks: Array<Promise<void>> = [];
+    if (can("location.view")) {
+      tasks.push(readEquipment<Location>("locations").then((items) => { locations = items; }));
+    }
+    if (can("camera.view")) {
+      tasks.push(readEquipment<Camera>("cameras").then((items) => {
+        cameras = items;
+        camerasLoaded = true;
+      }));
+      tasks.push(read(`/api/orgs/${organizationId}/videos?limit=50`).then((body) => {
+        const items = (body as { items: VideoSummary[] } | null)?.items;
+        if (items) {
+          videos = items;
+        }
+        hasRecording = items ? items.length > 0 : null;
+      }).catch(() => { hasRecording = null; }));
+    }
+    const results = await Promise.allSettled(tasks);
+    equipmentError = results.some((result) => result.status === "rejected") ? "Could not load locations and cameras. Try again." : "";
+    loadingEquipment = false;
+  }
+
+  async function retryEquipment() {
+    loadingEquipment = true;
+    await loadEquipment();
+  }
+
+  async function openSetupRecordings(upload: boolean) {
+    uploadRequested = upload;
+    view = "recordings";
+    await tick();
+    window.scrollTo(0, 0);
+    if (!upload) document.getElementById("recordings-heading")?.focus();
   }
 
   async function testCamera(id: string) {
@@ -413,6 +419,8 @@
       <h1 class="ui-page-title">Review recording</h1>
       {#if can("camera.view") && can("camera.manage") && cameras.some((camera) => camera.status === "active")}
         <button class="ui-button" type="button" onclick={() => { uploadRequested = true; view = "recordings"; }}>Upload recordings</button>
+      {:else if !loadingEquipment && !equipmentError && (can("location.manage") || can("camera.manage")) && !cameras.some((camera) => camera.status === "active")}
+        <button class="ui-button ui-button--primary" type="button" onclick={() => (view = "setup")}>Set up recording</button>
       {/if}
     </header>
     <ProcessingDiagnostics {organizationId} bind:recordingId canProcess={can("pipeline.manage")} />
@@ -544,6 +552,7 @@
       canSetUpCamera={can("location.manage") || can("camera.manage")}
       bind:uploadRequested
       onsetup={() => (view = "setup")}
+      onuploaded={() => (hasRecording = true)}
       onchanged={reload}
       onreview={openRecording}
       onopen={openResults}
@@ -551,66 +560,19 @@
   {/if}
 
   {#if view === "setup"}
-  <h1 class="ui-page-title">Setup</h1>
-  {#if can("location.manage")}
-    <Onboarding organizationId={organizationId} locations={locations} cameras={cameras} onchanged={reload} onrecordings={() => (view = "recordings")} />
-  {/if}
-
-  {#if can("location.view")}
-    <section class="flex flex-col gap-3">
-      <h2 class="text-2xl">Locations</h2>
-      <ul class="flex flex-col gap-2">
-        {#each locations as location (location.id)}
-          <li class="ui-panel px-4 py-3 text-sm">{location.name} · {location.timezone} · {location.status}</li>
-        {:else}
-          <li class="text-sm text-stone-600">No locations yet.</li>
-        {/each}
-      </ul>
-      {#if can("location.manage")}
-        <form class="flex flex-wrap gap-2" onsubmit={addLocation}>
-          <input class="ui-field" placeholder="Location name" bind:value={locationName} required />
-          <input class="ui-field" placeholder="Timezone" bind:value={locationZone} />
-          <button class="ui-button ui-button--primary" type="submit">Add location</button>
-        </form>
-      {/if}
-    </section>
-  {/if}
-
-  {#if can("camera.view")}
-    <section class="flex flex-col gap-3">
-      <h2 class="text-2xl">Cameras</h2>
-      <ul class="flex flex-col gap-2">
-        {#each cameras as camera (camera.id)}
-          <li class="flex flex-wrap items-center justify-between gap-2 ui-panel px-4 py-3 text-sm">
-            <span>{camera.name} · {camera.role} · {camera.health.status}{camera.stream.hasCredentials ? " · credentials stored" : ""}</span>
-            {#if can("camera.manage") && camera.status === "active"}
-              <button class="ui-link" type="button" onclick={() => testCamera(camera.id)}>Test connection</button>
-            {/if}
-          </li>
-        {:else}
-          <li class="text-sm text-stone-600">No cameras yet.</li>
-        {/each}
-      </ul>
-      {#if can("camera.manage")}
-        <form class="flex flex-col gap-2" onsubmit={addCamera}>
-          <div class="flex flex-wrap gap-2">
-            <select class="ui-field" bind:value={cameraLocation}>
-              {#each locations as location (location.id)}
-                <option value={location.id}>{location.name}</option>
-              {/each}
-            </select>
-            <input class="ui-field" placeholder="Camera name" bind:value={cameraName} required />
-            <select class="ui-field" bind:value={cameraRole}>
-              {#each roles as role (role)}
-                <option value={role}>{role}</option>
-              {/each}
-            </select>
-          </div>
-          <button class="w-fit ui-button ui-button--primary" type="submit">Add camera</button>
-        </form>
-      {/if}
-    </section>
-  {/if}
+  <header>
+    <h1 id="workspace-setup-heading" class="ui-page-title" tabindex="-1">Organization setup</h1>
+    <p class="mt-1 text-muted">{organizationName}</p>
+  </header>
+  {@render organizationInvite()}
+  <Onboarding {organizationId} {locations} {cameras} {hasRecording}
+    canViewLocations={can("location.view")} canViewCameras={can("camera.view")}
+    canManageLocations={can("location.manage")} canManageCameras={can("camera.manage")}
+    loading={loadingEquipment} loadError={equipmentError} onretry={retryEquipment}
+    onlocation={(item) => (locations = [...locations, item])}
+    oncamera={(item) => (cameras = [...cameras, item])}
+    ontest={testCamera} onrecordings={openSetupRecordings} />
+  {@render organizationSetup()}
 
   {#if can("person.view")}
     <section class="flex flex-col gap-3">
@@ -679,7 +641,6 @@
       </form>
     </section>
   {/if}
-  {@render organizationSetup()}
   {/if}
 </section>
 

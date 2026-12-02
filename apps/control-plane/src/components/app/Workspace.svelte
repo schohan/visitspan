@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
+  import OrganizationForm from "./OrganizationForm.svelte";
   import Premises from "./Premises.svelte";
 
   type Organization = {
     id: string;
     name: string;
+    slug?: string;
     plan?: string;
     status?: string;
     settings?: {
@@ -34,8 +36,16 @@
   let memberships = $state<Membership[]>([]);
   let notice = $state("");
   let error = $state("");
-  let orgName = $state("");
-  let orgSlug = $state("");
+  let profileUserId = "";
+  let superadmin = $state(false);
+  let hasHomeOrganization = $state(false);
+  let creating = $state(false);
+  let setupFocused = $state(false);
+  let adminInvitePath = $state("");
+  let editedName = $state("");
+  let nameError = $state("");
+  let nameNotice = $state("");
+  let savingName = $state(false);
   let teamName = $state("");
   let inviteEmail = $state("");
   let checkoutMessage = $state("");
@@ -57,7 +67,7 @@
     loadingProfile = true;
     profileError = "";
     try {
-      const profile = await read<{ organization: Organization | null; superadmin: boolean }>("/api/me", signal);
+      const profile = await read<{ user: { id: string }; organization: Organization | null; superadmin: boolean }>("/api/me", signal);
       const items: Organization[] = [];
       if (profile.superadmin) {
         let cursor: string | null = null;
@@ -72,6 +82,9 @@
         items.push(profile.organization);
       }
       if (signal?.aborted) return;
+      profileUserId = profile.user.id;
+      superadmin = profile.superadmin;
+      hasHomeOrganization = Boolean(profile.organization);
       organizations = items;
       if (!selectedOrg) selectedOrg = profile.organization?.id ?? items[0]?.id ?? "";
     } catch (reason) {
@@ -168,26 +181,69 @@
     teamName = "";
     inviteEmail = "";
     checkoutMessage = "";
+    adminInvitePath = "";
+    nameError = "";
+    nameNotice = "";
+    savingName = false;
     view = "review";
   }
 
-  async function createOrg(event: SubmitEvent) {
+  $effect(() => {
+    editedName = organization?.name ?? "";
+  });
+
+  function openCreatedOrganization(result: {
+    organization: Organization;
+    membership: { userId: string } | null;
+    invite: { acceptPath: string } | null;
+  }) {
+    selectOrganization(result.organization.id);
+    organizations = [...organizations, result.organization].sort((a, b) => a.name.localeCompare(b.name));
+    if (result.membership?.userId === profileUserId) hasHomeOrganization = true;
+    adminInvitePath = result.invite?.acceptPath ?? "";
+    view = "setup";
+    setupFocused = true;
+    creating = false;
+  }
+
+  $effect(() => {
+    if (setupFocused && !loadingWorkspace && !loadingProfile && view === "setup") {
+      setupFocused = false;
+      void tick().then(() => document.getElementById("workspace-setup-heading")?.focus());
+    }
+  });
+
+  async function saveOrganizationName(event: SubmitEvent) {
     event.preventDefault();
-    notice = "";
-    error = "";
-    const response = await fetch("/api/orgs", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: orgName, slug: orgSlug }),
-    });
-    const body = await response.json();
-    if (!response.ok) {
-      error = body.error ?? "Could not create the organization";
+    if (!organization || savingName) return;
+    nameNotice = "";
+    nameError = "";
+    const name = editedName.trim();
+    if (!name) {
+      nameError = "Enter an organization name.";
       return;
     }
-    orgName = "";
-    orgSlug = "";
-    await loadProfile();
+    const id = organization.id;
+    savingName = true;
+    try {
+      const response = await fetch(`/api/orgs/${id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? "Could not save the organization name.");
+      organizations = organizations.map((item) => item.id === id ? { ...item, name: body.organization.name } : item)
+        .sort((a, b) => a.name.localeCompare(b.name));
+      if (selectedOrg === id) {
+        editedName = body.organization.name;
+        nameNotice = "Organization name saved.";
+      }
+    } catch (reason) {
+      if (selectedOrg === id) nameError = reason instanceof Error ? reason.message : "Could not save the organization name.";
+    } finally {
+      if (selectedOrg === id) savingName = false;
+    }
   }
 
   async function createTeam(event: SubmitEvent) {
@@ -262,29 +318,28 @@
   <button class="mt-2 ui-link text-sm" type="button" onclick={() => loadProfile()}>Try again</button>
 {:else if loadingProfile}
   <p class="text-sm text-stone-600" role="status">Loading workspace…</p>
-{:else if !selectedOrg}
-  <form class="flex flex-col gap-3 ui-panel p-6" onsubmit={createOrg}>
-    <h1 class="text-3xl">Create your organization</h1>
-    <label class="flex flex-col gap-1 text-sm">
-      Name
-      <input class="ui-field" bind:value={orgName} required />
-    </label>
-    <label class="flex flex-col gap-1 text-sm">
-      Slug
-      <input class="ui-field" bind:value={orgSlug} pattern={"[a-z0-9]+(?:-[a-z0-9]+)*"} required />
-    </label>
-    <button class="w-fit ui-button ui-button--primary" type="submit">Create</button>
-  </form>
+{:else if creating || !selectedOrg}
+  <OrganizationForm {superadmin} requiresAnotherAdmin={hasHomeOrganization} oncreated={openCreatedOrganization}
+    oncancel={selectedOrg ? async () => {
+      creating = false;
+      await tick();
+      document.getElementById("new-organization")?.focus();
+    } : undefined} />
 {:else}
   <div>
     {#snippet organizationPicker()}
-      <label class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-muted">
-        Organization
-        <select class="ui-field max-w-full sm:max-w-64" value={selectedOrg} onchange={(event) => selectOrganization(event.currentTarget.value)}>
-          {#if !organization}<option value={selectedOrg} disabled>Selected organization</option>{/if}
-          {#each organizations as org (org.id)}<option value={org.id}>{org.name}</option>{/each}
-        </select>
-      </label>
+      <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <label class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-muted">
+          Organization
+          <select class="ui-field max-w-full sm:max-w-64" value={selectedOrg} onchange={(event) => selectOrganization(event.currentTarget.value)}>
+            {#if !organization}<option value={selectedOrg} disabled>Selected organization</option>{/if}
+            {#each organizations as org (org.id)}<option value={org.id}>{org.name}</option>{/each}
+          </select>
+        </label>
+        {#if superadmin}
+          <button id="new-organization" class="ui-button" type="button" onclick={() => (creating = true)}>New organization</button>
+        {/if}
+      </div>
     {/snippet}
 
     {#if loadingWorkspace}
@@ -296,11 +351,38 @@
       </div>
     {:else if organization}
       {#key organization.id}
-        <Premises organizationId={organization.id} {permissions} settings={organization.settings} bind:view bind:recordingId onchanged={() => loadAccess(selectedOrg)} {organizationPicker}>
+        <Premises organizationId={organization.id} organizationName={organization.name} {permissions} settings={organization.settings} bind:view bind:recordingId onchanged={() => loadAccess(selectedOrg)} {organizationPicker}>
+          {#snippet organizationInvite()}
+            {#if adminInvitePath}
+              <section class="ui-panel grid gap-2 bg-[var(--ui-surface-subtle)] p-5 sm:p-6" aria-labelledby="new-admin-invite-label">
+                <label id="new-admin-invite-label" class="font-semibold" for="new-admin-invite">Administrator invite link</label>
+                <p class="text-sm text-muted">Copy this link and share it with the administrator.</p>
+                <input id="new-admin-invite" class="ui-field w-full max-w-2xl" value={new URL(adminInvitePath, location.origin).href} readonly onfocus={(event) => event.currentTarget.select()} />
+              </section>
+            {/if}
+          {/snippet}
           {#snippet organizationSetup()}
             <div class="flex flex-col gap-6 border-t border-line pt-6">
-              <h2 class="text-2xl">Organization settings</h2>
-              <p class="text-sm text-stone-600">{[organization.name, organization.plan, organization.status].filter(Boolean).join(" · ")}</p>
+              <section class="ui-panel grid gap-4 p-5 sm:p-6" aria-labelledby="org-details-heading">
+                <div>
+                  <h2 class="text-2xl" id="org-details-heading">Organization details</h2>
+                  {#if organization.slug}<p class="mt-1 text-sm text-muted">Organization ID <span class="font-semibold break-all text-ink">{organization.slug}</span></p>{/if}
+                </div>
+                {#if can("org.manage")}
+                  <form class="grid gap-2" onsubmit={saveOrganizationName} aria-busy={savingName}>
+                    <label class="text-sm font-semibold" for="edit-org-name">Organization name</label>
+                    <div class="flex flex-wrap items-start gap-2">
+                      <input id="edit-org-name" class="ui-field w-full sm:max-w-sm" bind:value={editedName} maxlength="80" required readonly={savingName}
+                        oninput={() => { nameNotice = ""; nameError = ""; }} />
+                      <button class="ui-button" type="submit" disabled={savingName || editedName.trim() === organization.name}>{savingName ? "Saving…" : "Save name"}</button>
+                    </div>
+                    {#if nameError}<p class="text-sm text-accent" role="alert">{nameError}</p>{/if}
+                    {#if nameNotice}<p class="text-sm text-muted" role="status">{nameNotice}</p>{/if}
+                  </form>
+                {:else}
+                  <p>{organization.name}</p>
+                {/if}
+              </section>
 
               <section class="flex flex-col gap-3">
                 <h2 class="text-2xl">Teams</h2>

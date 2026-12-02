@@ -45,6 +45,7 @@
     onreview,
     onopen,
     onsetup,
+    onuploaded,
   }: {
     organizationId: string;
     cameras: Camera[];
@@ -59,6 +60,7 @@
     onreview: (videoId: string) => void;
     onopen: (videoId: string) => void;
     onsetup: () => void;
+    onuploaded: () => void;
   } = $props();
 
   let videos = $state<Video[]>([]);
@@ -209,6 +211,7 @@
     sourceStart = "";
     search = "";
     highlighted = (unsupported[0] ?? items[0])?.id ?? "";
+    if (items.length > 0) onuploaded();
     uploadDialog?.close();
     await load();
     await tick();
@@ -287,7 +290,7 @@
 <section class="flex min-w-0 flex-col gap-5 sm:gap-6" aria-labelledby="recordings-heading">
   <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
     <div class="space-y-1.5">
-      <h1 id="recordings-heading" class="ui-page-title">Recordings</h1>
+      <h1 id="recordings-heading" class="ui-page-title" tabindex="-1">Recordings</h1>
       <p class="text-base text-muted">Review camera footage and estimated entries and exits.</p>
     </div>
     {#if canUpload && uploadCameras.length}

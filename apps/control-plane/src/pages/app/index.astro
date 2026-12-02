@@ -3,7 +3,8 @@ import AppLayout from "../../layouts/AppLayout.astro";
 import Workspace from "../../components/app/Workspace.svelte";
 
 if (!Astro.locals.user) {
-  return Astro.redirect("/login");
+  const query = new URLSearchParams({ next: Astro.url.pathname + Astro.url.search });
+  return Astro.redirect(`/login?${query}`);
 }
 Astro.response.headers.set("cache-control", "private, no-store");
 const initialOrg = Astro.url.searchParams.get("org") ?? "";
