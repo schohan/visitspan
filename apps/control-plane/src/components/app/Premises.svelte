@@ -5,6 +5,7 @@
   import ProcessingDiagnostics from "./ProcessingDiagnostics.svelte";
   import Recordings from "./Recordings.svelte";
   import Results from "./Results.svelte";
+  import ReportingChat from "./ReportingChat.svelte";
   type Location = { id: string; name: string; timezone: string; status: string; address: string };
   type Camera = {
     id: string;
@@ -78,7 +79,7 @@
     organizationName: string;
     permissions: string[];
     settings: Settings | undefined;
-    view: "review" | "activity" | "recordings" | "setup";
+    view: "review" | "activity" | "recordings" | "reporting" | "setup";
     recordingId: string;
     onchanged: () => Promise<void> | void;
     organizationPicker: Snippet;
@@ -222,6 +223,7 @@
 
   $effect(() => {
     if (view === "recordings" && !can("camera.view")) view = "review";
+    if (view === "reporting" && !can("analytics.view")) view = "review";
   });
 
   async function readEquipment<T>(resource: string) {
@@ -400,6 +402,9 @@
       {#if can("camera.view")}
         <button class="ui-tab" type="button" aria-current={view === "recordings" ? "page" : undefined} onclick={() => (view = "recordings")}>Recordings</button>
       {/if}
+      {#if can("analytics.view")}
+        <button class="ui-tab" type="button" aria-current={view === "reporting" ? "page" : undefined} onclick={() => (view = "reporting")}>Reporting chat</button>
+      {/if}
       <button class="ui-tab" type="button" aria-current={view === "setup" ? "page" : undefined} onclick={() => (view = "setup")}>Setup</button>
     </nav>
     <div class="border-t border-line py-2 lg:border-0">
@@ -432,6 +437,10 @@
         {/if}
       </details>
     {/if}
+  {/if}
+
+  {#if view === "reporting" && can("analytics.view")}
+    <ReportingChat {organizationId} />
   {/if}
 
   {#if view === "activity"}

@@ -1,4 +1,5 @@
 import type { Db } from "mongodb";
+import { ensureReportingIndexes } from "@/lib/features/reporting-assistant/storage";
 import { ensureVideoProcessingIndexes } from "@/lib/features/video-processing/indexes";
 import { ensurePremisesIndexes } from "@/lib/modules/premises/indexes";
 
@@ -11,6 +12,9 @@ export async function runMigrations(db: Db): Promise<void> {
   });
   await applyMigration(db, "0003-premises-indexes", async () => {
     await ensurePremisesIndexes(db);
+  });
+  await applyMigration(db, "0004-reporting-assistant", async () => {
+    await ensureReportingIndexes(db);
   });
 }
 

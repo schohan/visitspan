@@ -37,7 +37,8 @@ export async function probeVideo(filePath: string): Promise<VideoProbe> {
     height: numberOrNull(video.height),
     durationSeconds: numberOrNull(format.duration) ?? numberOrNull(video.duration),
     frameRate: parseRate(video.avg_frame_rate),
-    creationTime: dateOrNull(tags.creation_time) ?? dateOrNull(streamTags.creation_time),
+    creationTime: quickTimeCreationDate(tags) ?? quickTimeCreationDate(streamTags)
+      ?? dateOrNull(tags.creation_time) ?? dateOrNull(streamTags.creation_time),
     rotation: rotationOf(video, streamTags),
   };
 }
@@ -70,6 +71,15 @@ function rotationOf(video: Record<string, unknown>, tags: Record<string, unknown
     if (rotation !== null) return rotation;
   }
   return null;
+}
+
+function quickTimeCreationDate(tags: Record<string, unknown>): Date | null {
+  const value = tags["com.apple.quicktime.creationdate"];
+  if (typeof value !== "string") return null;
+  const timestamp = value.trim();
+  // QuickTime also allows calendar dates, which do not identify a recording start.
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(timestamp)) return null;
+  return dateOrNull(timestamp);
 }
 
 function dateOrNull(value: unknown): Date | null {

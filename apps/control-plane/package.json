@@ -14,7 +14,8 @@
     "typecheck": "astro check",
     "test": "vitest run",
     "seed": "node --import tsx src/scripts/bootstrap.ts",
-    "worker": "node --import tsx src/worker.ts"
+    "worker": "node --import tsx src/worker.ts",
+    "reporting-worker": "node --import tsx src/reporting-worker.ts"
   },
   "dependencies": {
     "@astrojs/node": "9.5.5",

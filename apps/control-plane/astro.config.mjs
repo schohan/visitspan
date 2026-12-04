@@ -11,6 +11,7 @@ export default defineConfig({
   adapter: node({ mode: "standalone" }),
   integrations: [svelte()],
   vite: {
+    ssr: { external: ["better-auth"] },
     plugins: [tailwindcss()],
     resolve: {
       alias: {

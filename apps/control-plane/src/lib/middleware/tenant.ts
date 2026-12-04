@@ -170,14 +170,20 @@ export async function runTenant(
   run: (tenant: TenantContext) => Promise<Response>,
 ): Promise<Response> {
   const actor = await requireAuth(ctx);
-  const { org } = await resolveTenantContext(ctx.db, orgIdParam, actor);
-  const permissions = await permissionSet(ctx.db, actor, org._id);
+  const tenant = await authorizeTenant(ctx.db, orgIdParam, actor, permission);
+  if (!(await checkRateLimit(tenant.orgId, actor.userId)).ok) {
+    throw new HttpError(429, "Rate limit exceeded", "RATE_LIMITED");
+  }
+  return run({ ...ctx, ...tenant });
+}
+
+export async function authorizeTenant(db: Db, orgIdParam: string, actor: Actor, permission: string) {
+  const { org } = await resolveTenantContext(db, orgIdParam, actor);
+  const permissions = await permissionSet(db, actor, org._id);
   if (!permissions.has(permission)) {
     throw new HttpError(403, "Missing permission", "INSUFFICIENT_PERMISSION");
   }
-  const limit = await checkRateLimit(org._id, actor.userId);
-  if (!limit.ok) throw new HttpError(429, "Rate limit exceeded", "RATE_LIMITED");
-  return run({ ...ctx, actor, orgId: org._id, org, permissions });
+  return { actor, orgId: org._id, org, permissions };
 }
 
 export async function auditMutation(

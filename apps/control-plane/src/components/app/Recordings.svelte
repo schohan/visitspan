@@ -188,13 +188,21 @@
     notice = "";
     const data = new FormData(form);
     data.set("cameraId", cameraId);
-    if (sourceStart) data.set("sourceStart", new Date(sourceStart).toISOString());
+    if (sourceStart) {
+      data.set("sourceStart", new Date(sourceStart).toISOString());
+    } else {
+      for (const file of data.getAll("file")) {
+        if (!(file instanceof File)) continue;
+        const modified = new Date(file.lastModified);
+        data.append("fileLastModified", Number.isFinite(modified.getTime()) ? modified.toISOString() : "");
+      }
+    }
     const { status, payload, problem } = await post(`/api/orgs/${organizationId}/videos`, data);
     busy = "";
     const items = Array.isArray(payload.items) ? (payload.items as Video[]) : [];
     if (problem && !(status === 422 && items.length)) {
       if (payload.code === "SOURCE_TIME_REQUIRED") {
-        uploadError = "A file has no timestamp. Enter the recording start and try again.";
+        uploadError = "A video has no usable timestamp. Enter the recording start and try again.";
         await tick();
         startField?.focus();
       } else {
@@ -455,7 +463,7 @@
         <div class="grid min-w-0 gap-1.5 text-sm">
           <label for="upload-start" class="font-semibold">Recording start</label>
           <input id="upload-start" class="ui-field w-full" type="datetime-local" bind:this={startField} bind:value={sourceStart} aria-describedby="start-hint" disabled={busy === "upload"} />
-          <p id="start-hint" class="text-muted">Leave blank to use each file’s timestamp.</p>
+          <p id="start-hint" class="text-muted">Leave blank to use each video’s embedded timestamp or, if it’s missing, the file’s last-modified time.</p>
         </div>
         {#if uploadError}<p class="text-sm text-accent" role="alert">{uploadError}</p>{/if}
       </div>

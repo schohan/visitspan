@@ -3,7 +3,9 @@ import { Readable } from "node:stream";
 import type { Db, ObjectId } from "mongodb";
 import { HttpError, json } from "@/lib/errors";
 import { VideoCollections } from "@/lib/features/video-processing/collections";
+import { sourceTimestamp } from "@/lib/features/video-processing/frame-index/sample";
 import type { ProcessingJobDoc } from "@/lib/features/video-processing/processing-job/jobs";
+import type { TrackDoc } from "@/lib/features/video-processing/tracks/associate";
 import type { VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
 import { resolveLocalPath } from "@/lib/load-env";
 import { requireAuth, resolveTenantContext, withRequest, type RequestContext } from "@/lib/middleware/tenant";
@@ -16,6 +18,15 @@ export type DiagnosticFrame = {
   time: number;
   boxes: DiagnosticBox[];
   tracks?: Array<{ box: number; track: string; decision: string | null }>;
+};
+type TrackTiming = { firstSeen: string; lastSeen: string };
+export type DiagnosticPassage = {
+  id: string;
+  time: number;
+  timestamp: string;
+  direction: "entry" | "exit";
+  track: string;
+  trackTiming: TrackTiming | null;
 };
 type StoredCrossing = { sourceTimestamp: Date; direction: "entry" | "exit"; trackKey: string };
 
@@ -71,6 +82,9 @@ export function diagnosticRun(request: Request, orgId: string, videoId: string):
     const exited = result?.leftCount ?? saved.exited;
     const complete = saved.entered === entered && saved.exited === exited
       && (result?.crossingCount == null || saved.entered + saved.exited === result.crossingCount);
+    const displayedCrossings = crossings.slice(0, 200);
+    const trackKeys = [...new Set(displayedCrossings.map((row) => row.trackKey))];
+    const trackTimes = consolidation && trackKeys.length ? await passageTrackTimes(ctx.db, file, consolidation, trackKeys) : null;
     return json({
       recording: recordingDetails(file),
       defaultVersion,
@@ -78,16 +92,42 @@ export function diagnosticRun(request: Request, orgId: string, videoId: string):
       jobs,
       peakVisible,
       passageCounts: consolidation && (result || totals) ? { unique: complete ? saved.unique : null, entered, exited } : null,
-      crossings: crossings.slice(0, 200).map((row) => ({
+      crossings: displayedCrossings.map((row): DiagnosticPassage => ({
         id: row._id.toHexString(),
         time: (row.sourceTimestamp.getTime() - file.sourceStart.getTime()) / 1000,
         timestamp: row.sourceTimestamp.toISOString(),
         direction: row.direction,
         track: row.trackKey,
+        trackTiming: trackTimes?.get(row.trackKey) ?? null,
       })),
       moreCrossings: crossings.length > 200,
     });
   });
+}
+
+async function passageTrackTimes(db: Db, file: VideoFileDoc, job: ProcessingJobDoc, trackKeys: string[]): Promise<Map<string, TrackTiming>> {
+  const filter = { ...scope(file), processingJobId: job._id };
+  if (job.kind === "direction-count") {
+    const tracks = await db.collection(VideoCollections.diagnostics).aggregate<{ _id: string; start: number; end: number }>([
+      { $match: { ...filter, attempt: job.attempt, "tracks.track": { $in: trackKeys } } },
+      { $unwind: "$tracks" },
+      { $match: { "tracks.track": { $in: trackKeys } } },
+      { $group: { _id: "$tracks.track", start: { $min: "$time" }, end: { $max: "$time" } } },
+    ]).toArray();
+    return new Map(tracks.map((track) => [track._id, {
+      firstSeen: sourceTimestamp(file.sourceStart, track.start).toISOString(),
+      lastSeen: sourceTimestamp(file.sourceStart, track.end).toISOString(),
+    }]));
+  }
+
+  const tracks = await db.collection<TrackDoc>(VideoCollections.tracks)
+    .find({ ...filter, trackKey: { $in: trackKeys } })
+    .project<Pick<TrackDoc, "trackKey" | "startedAt" | "endedAt">>({ trackKey: 1, startedAt: 1, endedAt: 1 })
+    .toArray();
+  return new Map(tracks.map((track) => [track.trackKey, {
+    firstSeen: track.startedAt.toISOString(),
+    lastSeen: track.endedAt.toISOString(),
+  }]));
 }
 
 async function peakPeopleSeen(db: Db, base: ReturnType<typeof scope>, jobs: ProcessingJobDoc[]): Promise<number | null> {
@@ -201,6 +241,7 @@ function recordingDetails(file: VideoFileDoc) {
     name: file.originalName ?? "Recording",
     status: file.status ?? "ready",
     sourceStart: file.sourceStart.toISOString(),
+    sourceEnd: file.sourceEnd?.toISOString() ?? null,
     duration: file.durationSeconds,
     width: file.width,
     height: file.height,

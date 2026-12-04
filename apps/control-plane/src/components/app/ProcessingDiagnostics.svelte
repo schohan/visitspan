@@ -1,9 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { DiagnosticFrame, DiagnosticJob, DiagnosticRecording } from "@/lib/features/video-processing/diagnostics";
+  import type { DiagnosticFrame, DiagnosticJob, DiagnosticPassage, DiagnosticRecording } from "@/lib/features/video-processing/diagnostics";
 
   type Page<T> = { items: T[]; nextCursor: string | null };
-  type Passage = { id: string; time: number; timestamp: string; direction: "entry" | "exit"; track: string };
   type Run = {
     recording: DiagnosticRecording;
     defaultVersion: string | null;
@@ -11,15 +10,17 @@
     jobs: DiagnosticJob[];
     peakVisible: number | null;
     passageCounts: { unique: number | null; entered: number; exited: number } | null;
-    crossings: Passage[];
+    crossings: DiagnosticPassage[];
     moreCrossings: boolean;
   };
   const directions = ["all", "entry", "exit"] as const;
   const directionLabels = { all: "All", entry: "Entries", exit: "Exits" };
   const recordingDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-  const passageTime = new Intl.DateTimeFormat(undefined, {
+  const passageTimeOptions: Intl.DateTimeFormatOptions = {
     month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short",
-  });
+  };
+  const passageTime = new Intl.DateTimeFormat(undefined, passageTimeOptions);
+  const trackTime = new Intl.DateTimeFormat(undefined, { ...passageTimeOptions, fractionalSecondDigits: 3 });
 
   const windowSize = 8;
   const phaseLabels = {
@@ -467,6 +468,22 @@
             </div>
           {/if}
         </div>
+        <dl class="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-[var(--ui-surface-subtle)] p-2.5 text-xs">
+          <div>
+            <dt class="font-medium text-stone-600">Clip start</dt>
+            <dd class="mt-0.5 tabular-nums"><time datetime={run.recording.sourceStart}>{passageTime.format(new Date(run.recording.sourceStart))}</time></dd>
+          </div>
+          <div>
+            <dt class="font-medium text-stone-600">Clip end</dt>
+            <dd class="mt-0.5 tabular-nums">
+              {#if run.recording.sourceEnd}
+                <time datetime={run.recording.sourceEnd}>{passageTime.format(new Date(run.recording.sourceEnd))}</time>
+              {:else}
+                Unavailable
+              {/if}
+            </dd>
+          </div>
+        </dl>
         {#if passages.length}
           <div class="mt-2 flex justify-between gap-2 border-b border-line pb-1.5 text-xs font-medium text-stone-600">
             <span>Passage / recorded at</span>
@@ -481,6 +498,20 @@
                     <span class="text-xs text-stone-600">Track {passage.track}</span>
                   </p>
                   <time class="mt-1 block text-xs tabular-nums text-stone-600" datetime={passage.timestamp}>{passageTime.format(new Date(passage.timestamp))}</time>
+                  {#if passage.trackTiming}
+                    <dl class="mt-1 space-y-0.5 text-xs text-stone-600">
+                      <div class="flex flex-wrap gap-x-1.5">
+                        <dt class="font-medium">First seen</dt>
+                        <dd><time class="tabular-nums" datetime={passage.trackTiming.firstSeen}>{trackTime.format(new Date(passage.trackTiming.firstSeen))}</time></dd>
+                      </div>
+                      <div class="flex flex-wrap gap-x-1.5">
+                        <dt class="font-medium">Last seen</dt>
+                        <dd><time class="tabular-nums" datetime={passage.trackTiming.lastSeen}>{trackTime.format(new Date(passage.trackTiming.lastSeen))}</time></dd>
+                      </div>
+                    </dl>
+                  {:else}
+                    <p class="mt-1 text-xs text-stone-600">Track timing unavailable</p>
+                  {/if}
                 </div>
                 <button type="button" class="ui-button px-2.5 tabular-nums" onclick={() => seek(passage.time)} disabled={!video || mediaError} aria-label={`Seek to ${passage.direction} at ${clock(passage.time)}`}>{clock(passage.time)}</button>
               </li>

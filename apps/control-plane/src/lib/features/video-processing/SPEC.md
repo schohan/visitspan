@@ -30,7 +30,7 @@ MongoDB is the system of record. Every tenant-owned document carries `organizati
 
 ## Door-camera proof of concept
 
-The default upload and reprocessing flow counts anonymous door passages from fixed, door-facing footage. A person who approaches and passes the bottom or lower side of the image counts as an entry. The reverse motion counts as an exit. The worker uses changes in apparent size and motion near the image edges. It leaves partial, stationary, and uncertain tracks out of the totals and shows their classifications in diagnostics.
+The default upload and reprocessing flow counts anonymous door passages from fixed, door-facing footage. A person who approaches and passes the bottom or lower side of the image counts as an entry. The reverse motion counts as an exit, including when the person is already visible in the opening frame and their track shows sustained movement away from the door. The exit timestamp is the track's first observed frame. The worker uses changes in apparent size and motion near the image edges. It excludes stationary and uncertain tracks and shows their classifications in diagnostics.
 
 Each track is anonymous and belongs to a recording run. Counting produces entry and exit totals and seekable passage timestamps. Cross-recording identity matching and visit duration are deferred. Existing line-based run history stays available in diagnostics and visit review. Integrations that still use the earlier workflow can explicitly request `mode: "line-crossing"`.
 

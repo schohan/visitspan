@@ -9,7 +9,7 @@ An immutable recording registered for one camera.
 ## Fields
 
 - `storageKey`: filesystem path the worker can read. Object storage can replace the path later; the checksum stays the identity.
-- `sourceStart`: caller-supplied recording start, or the file `creation_time` when the caller omits it. Registration fails when neither exists.
+- `sourceStart`: caller-supplied recording start or an embedded video timestamp. The browser upload uses the original file’s last-modified time if embedded metadata is missing. Registration requires a resolved timestamp.
 - `sourceEnd`: `sourceStart` plus the probed duration, or null when duration is unknown.
 - Codec, width, height, duration, and frame rate come from ffprobe.
 

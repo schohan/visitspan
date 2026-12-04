@@ -18,8 +18,8 @@
   type Membership = { id: string; role: string; status: string; teamId: string | null };
   type Access = { organization: Organization; permissions: string[] };
 
-  type View = "review" | "activity" | "recordings" | "setup";
-  const viewTitles: Record<View, string> = { review: "Review recording", activity: "Activity", recordings: "Recordings", setup: "Setup" };
+  type View = "review" | "activity" | "recordings" | "reporting" | "setup";
+  const viewTitles: Record<View, string> = { review: "Review recording", activity: "Activity", recordings: "Recordings", reporting: "Reporting chat", setup: "Setup" };
   let { initialOrg, initialRecording, initialView }: { initialOrg: string; initialRecording: string; initialView: string } = $props();
 
   let selectedOrg = $state(untrack(() => initialOrg.toLowerCase()));
@@ -53,7 +53,7 @@
   const can = (key: string) => permissions.includes(key);
 
   function parseView(value: string): View {
-    return value === "activity" || value === "recordings" || value === "setup" ? value : "review";
+    return value === "activity" || value === "recordings" || value === "reporting" || value === "setup" ? value : "review";
   }
 
   async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -103,8 +103,11 @@
       access = body;
     } else if (response.status === 403 && body.code === "INSUFFICIENT_PERMISSION") {
       // Team roles can open diagnostic links without org.view permission.
-      const { organization } = await read<{ organization: Organization }>(`${path}/processing?limit=1`, signal);
-      access = { organization, permissions: [] };
+      const [{ organization }, reporting] = await Promise.all([
+        read<{ organization: Organization }>(path + "/processing?limit=1", signal),
+        fetch(path + "/reporting/whatsapp", { signal }),
+      ]);
+      access = { organization, permissions: reporting.ok ? ["analytics.view"] : [] };
     } else {
       throw new Error(body.error ?? "Could not load the organization.");
     }

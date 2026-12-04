@@ -49,7 +49,7 @@ export function createInvite(request: Request, orgId: string): Promise<Response>
         createdBy: tenant.actor.userId,
       });
       if (process.env.NODE_ENV !== "production") {
-        const base = process.env.BETTER_AUTH_URL ?? "http://localhost:4321";
+        const base = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
         logInfo({ msg: "invite_created", inviteUrl: `${base}${created.acceptPath}` });
       }
       await auditMutation(tenant, "invite.create", "invite", created.id, null, {
@@ -151,7 +151,7 @@ export async function createInviteForNewAdmin(
   await assertSeatAvailable(db, input.organizationId, input.email);
   const created = await insertInvite(db, input);
   if (process.env.NODE_ENV !== "production") {
-    const base = process.env.BETTER_AUTH_URL ?? "http://localhost:4321";
+    const base = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
     logInfo({ msg: "invite_created", inviteUrl: `${base}${created.acceptPath}` });
   }
   await logAudit(db, {

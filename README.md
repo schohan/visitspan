@@ -77,6 +77,47 @@ uv run --project apps/execution-plane --extra counting python -m visitspan_proce
 
 The tool reports matches, misses, and false positives. It requires at least 0.90 passage F1 for each direction, using a one-second matching tolerance. See the [video-processing specification](apps/control-plane/src/lib/features/video-processing/SPEC.md) for evaluation and scope.
 
+## Reporting chat
+
+Open **Reporting chat** in a workspace with the Analytics permission. Try “How many people entered or exited on 10 Oct?” or “How many visits lasted more than 2 hours since yesterday?” The assistant asks for missing required information. The selected timezone controls which local dates are queried, and reporting uses UTC bounds internally. Entry and exit totals are observed crossings. Duration counts use completed correlated visits that ended in the requested period. Door-count-only processing supplies movement data. Replies identify incomplete coverage when some inputs have yet to be processed or footage is missing.
+
+Common English questions work with the built-in interpreter. Set `REPORTING_OPENAI_API_KEY` and `REPORTING_OPENAI_MODEL` to enable model interpretation in web chat. The model receives the question and the field being clarified. It returns structured filters for server validation. Report counts are rendered from database results.
+
+### WhatsApp pilot setup
+
+1. Configure the `REPORTING_WHATSAPP_*` values in the control plane and worker environments. Use the Meta business phone number ID and the public number in international digits. Set `REPORTING_WHATSAPP_ORGS` to the comma-separated VisitSpan organization IDs participating in the pilot. Generate a dedicated 32-byte hex storage key with `openssl rand -hex 32`.
+2. In Meta, configure the public HTTPS callback `/api/webhooks/whatsapp` and subscribe to the `messages` field. Set the matching verification token and app secret, an access token with message permissions, and the Graph API version for the configured business number. [Meta WhatsApp webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview)
+3. Start the Astro app and run `pnpm reporting-worker` as a separate process against the same MongoDB database. Keep the worker running to process inbound turns and send replies.
+4. In **Reporting chat**, opt in, generate a one-time link code, and send the prefilled message to the business number. Wait for the confirmation before asking a report question. The workspace provides link status and an unlink control.
+
+The WhatsApp adapter sends text replies within the user’s service window. Set `REPORTING_WHATSAPP_MODEL_ENABLED=1` only when the model provider is approved to process WhatsApp question text for the intended deployment. The built-in interpreter is the default on WhatsApp. [Meta service messages](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages)
+
+### Local WhatsApp testing with Whap
+
+Set these values in VisitSpan’s root `.env`. Use the same settings for the web server and reporting worker.
+
+```dotenv
+REPORTING_WHATSAPP_PROVIDER=whap
+REPORTING_WHATSAPP_API_BASE_URL=http://localhost:3010
+REPORTING_WHATSAPP_GRAPH_VERSION=v22.0
+REPORTING_WHATSAPP_PHONE_ID=621234567891
+REPORTING_WHATSAPP_ORGS=<VisitSpan organization ID>
+REPORTING_WHATSAPP_APP_SECRET=visitspan-whap-local
+REPORTING_WHATSAPP_STORAGE_KEY=<32-byte hex key from openssl rand -hex 32>
+```
+
+Whap uses the simulated recipient number as the phone ID. The settings above are sufficient for Whap. Set its webhook secret to the same value as VisitSpan’s app secret.
+
+Restart Whap from its checkout with the test number mapped to VisitSpan. The destination number in the Whap conversation must match the phone ID above. Change the callback port if VisitSpan is listening elsewhere.
+
+```sh
+WEBHOOK_URL='621234567891:http://localhost:4321/api/webhooks/whatsapp' \
+WEBHOOK_SECRET='visitspan-whap-local' \
+bun whap server --port 3010
+```
+
+Restart VisitSpan and start `pnpm reporting-worker`. In **Reporting chat**, generate a link code under **WhatsApp simulator (Whap)**. Send it in Whap from 621234567890 to 621234567891, wait for confirmation, then ask a reporting question. If Whap returns 400 from `POST /mock/simulate-message`, check `GET /mock/config` for an active mapping or fallback URL. [Whap webhook configuration](https://github.com/fdarian/whap#webhook-urls)
+
 ## Checks
 
 - Control plane uses `pnpm typecheck` and `pnpm test`.

@@ -21,10 +21,8 @@ class DoorPassage:
     point: TrackPoint
 
 
-def count_directions(
-    tracks: list[TrackPath], *, first_sample: float, last_sample: float
-) -> DirectionCounts:
-    decisions = direction_decisions(tracks, first_sample=first_sample, last_sample=last_sample)
+def count_directions(tracks: list[TrackPath], *, last_sample: float) -> DirectionCounts:
+    decisions = direction_decisions(tracks, last_sample=last_sample)
     return summarize_directions(decisions)
 
 
@@ -35,10 +33,8 @@ def summarize_directions(decisions: dict[str, str]) -> DirectionCounts:
     )
 
 
-def direction_decisions(
-    tracks: list[TrackPath], *, first_sample: float, last_sample: float
-) -> dict[str, str]:
-    return {track.track_key: _track_direction(track, first_sample, last_sample) for track in tracks}
+def direction_decisions(tracks: list[TrackPath], *, last_sample: float) -> dict[str, str]:
+    return {track.track_key: _track_direction(track, last_sample) for track in tracks}
 
 
 def door_passages(tracks: list[TrackPath], decisions: dict[str, str]) -> list[DoorPassage]:
@@ -52,7 +48,7 @@ def door_passages(tracks: list[TrackPath], decisions: dict[str, str]) -> list[Do
     return sorted(passages, key=lambda passage: passage.point.pts_seconds)
 
 
-def _track_direction(track: TrackPath, first_sample: float, last_sample: float) -> str:
+def _track_direction(track: TrackPath, last_sample: float) -> str:
     points = [point for point in track.points if point.height and point.height > 0]
     if len(points) < MIN_OBSERVATIONS:
         return "Too few observations"
@@ -65,9 +61,7 @@ def _track_direction(track: TrackPath, first_sample: float, last_sample: float) 
             return "Entered"
         return "Still visible near clip end"
     if away_from_door:
-        if points[0].pts_seconds - first_sample >= EDGE_GRACE_SECONDS:
-            return "Left"
-        return "Already visible near clip start"
+        return "Left"
     return "No sustained passage at the door"
 
 

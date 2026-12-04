@@ -48,10 +48,16 @@ export function uploadVideos(request: Request, orgId: string): Promise<Response>
       if (!location) throw new HttpError(404, "Location not found", "LOCATION_NOT_FOUND");
       const files = form.getAll("file").filter((value): value is File => value instanceof File);
       if (files.length === 0 || files.length > 8) throw new HttpError(400, "Attach 1 to 8 recordings", "VALIDATION_ERROR");
-      const sourceStart = parseOptionalDate(form.get("sourceStart"));
+      const sourceStart = parseOptionalDate(form.get("sourceStart"), "sourceStart");
+      // Multipart file parts do not include the original File.lastModified value.
+      const modifiedFields = form.getAll("fileLastModified");
+      if (modifiedFields.length !== 0 && modifiedFields.length !== files.length) {
+        throw new HttpError(400, "Send one fileLastModified field per file", "VALIDATION_ERROR");
+      }
+      const modifiedTimes = modifiedFields.map((value) => parseOptionalDate(value, "fileLastModified"));
       const pipeline = countOnly ? null : await activePipeline(tenant.db, tenant.orgId);
       const items = [];
-      for (const file of files) {
+      for (const [index, file] of files.entries()) {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const saved = await saveAndRegisterVideo(tenant.db, {
           organization: tenant.org,
@@ -60,6 +66,7 @@ export function uploadVideos(request: Request, orgId: string): Promise<Response>
           bytes,
           filename: file.name,
           sourceStart,
+          fileLastModified: modifiedTimes[index],
           pipeline,
           countOnly,
         });
@@ -222,10 +229,10 @@ async function jobsByFile(db: Db, organizationId: ObjectId, ids: ObjectId[]): Pr
   return map;
 }
 
-function parseOptionalDate(value: FormDataEntryValue | null): Date | null {
+function parseOptionalDate(value: FormDataEntryValue | null, field: string): Date | null {
   if (typeof value !== "string" || value.trim() === "") return null;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) throw new HttpError(400, "sourceStart must be a timestamp", "VALIDATION_ERROR");
+  if (Number.isNaN(date.getTime())) throw new HttpError(400, `${field} must be a timestamp`, "VALIDATION_ERROR");
   return date;
 }
 

@@ -42,6 +42,7 @@ export async function saveAndRegisterVideo(
     bytes: Uint8Array;
     filename: string;
     sourceStart?: Date | null;
+    fileLastModified?: Date | null;
     pipeline?: PipelineDoc | null;
     countOnly?: boolean;
   },
@@ -80,7 +81,7 @@ export async function saveAndRegisterVideo(
     const file = await insertUnsupported(db, input, stored, checksum, reason);
     return { file, created: true, jobs: [], unsupported: true };
   }
-  const sourceStart = input.sourceStart ?? probed.creationTime;
+  const sourceStart = input.sourceStart ?? probed.creationTime ?? input.fileLastModified;
   if (!sourceStart) {
     await unlink(stored).catch(() => undefined);
     throw new HttpError(400, "sourceStart is required when the recording has no timestamp", "SOURCE_TIME_REQUIRED");
@@ -271,7 +272,7 @@ function displayName(filename: string): string {
 
 async function insertUnsupported(
   db: Db,
-  input: { organization: OrganizationDoc; camera: CameraDoc; filename: string; sourceStart?: Date | null },
+  input: { organization: OrganizationDoc; camera: CameraDoc; filename: string; sourceStart?: Date | null; fileLastModified?: Date | null },
   stored: string,
   checksum: string,
   reason: string,
@@ -285,7 +286,7 @@ async function insertUnsupported(
     checksumSha256: checksum,
     storageKey: stored,
     byteSize: 0,
-    sourceStart: input.sourceStart ?? now,
+    sourceStart: input.sourceStart ?? input.fileLastModified ?? now,
     sourceEnd: null,
     durationSeconds: null,
     codec: null,

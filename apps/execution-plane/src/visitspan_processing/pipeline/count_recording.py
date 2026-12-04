@@ -74,7 +74,7 @@ def count_recording(
     tracks = associate_tracks(
         detections, iou_threshold=0.25, max_missed=math.ceil(sampling_fps), predict_motion=True
     )
-    decisions = direction_decisions(tracks, first_sample=0, last_sample=last_sample)
+    decisions = direction_decisions(tracks, last_sample=last_sample)
     if on_classified:
         on_classified(tracks, decisions)
     return summarize_directions(decisions), sample, len(tracks)

@@ -4,7 +4,7 @@ import { VideoCollections } from "@/lib/features/video-processing/collections";
 import { createProcessingJob, type ProcessingJobDoc } from "@/lib/features/video-processing/processing-job/jobs";
 import type { VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
 
-export const DOOR_COUNT_VERSION = "door-camera-v3";
+export const DOOR_COUNT_VERSION = "door-camera-v4";
 
 export function isDoorCountVersion(version: string): boolean {
   return version === DOOR_COUNT_VERSION || version.startsWith(`${DOOR_COUNT_VERSION}-`);

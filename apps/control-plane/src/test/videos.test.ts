@@ -18,24 +18,60 @@ const execFileAsync = promisify(execFile);
 const line = [{ name: "Entrance line", kind: "line", points: [{ x: 0.5, y: 0 }, { x: 0.5, y: 1 }], entryDirection: "positive" }];
 
 describe("recordings", () => {
+  it("uses each uploaded video's last-modified time when embedded metadata is missing", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "visitspan-upload-"));
+    const org = await freshOrg("recording-timestamps");
+    const location = await createLocation(
+      jsonRequest(`http://localhost/api/orgs/${org.orgId}/locations`, org.cookie, "POST", { name: "Lobby", timezone: "UTC" }),
+      org.orgId,
+    );
+    const camera = await createCamera(
+      jsonRequest(`http://localhost/api/orgs/${org.orgId}/cameras`, org.cookie, "POST", {
+        locationId: (await location.json()).location.id,
+        name: "Lobby camera",
+        role: "entrance",
+        source: "file",
+        storageKey: "recordings/lobby",
+      }),
+      org.orgId,
+    );
+    const cameraId = (await camera.json()).camera.id as string;
+    const embedded = "2026-03-01T15:00:00.000Z";
+    const quickTime = "2026-03-01T08:30:00-0500";
+    const firstModified = "2026-03-02T15:00:00.000Z";
+    const secondModified = "2026-03-03T15:00:00.000Z";
+    const thirdModified = "2026-03-04T15:00:00.000Z";
+    const fourthModified = "2026-03-05T15:00:00.000Z";
+    const first = path.join(directory, "first.mp4");
+    const second = path.join(directory, "second.mp4");
+    const third = path.join(directory, "third.mp4");
+    const fourth = path.join(directory, "fourth.mov");
+    await makeClip(first, 1);
+    await makeClip(second, 2, [`creation_time=${embedded}`]);
+    await makeClip(third, 3, ["com.apple.quicktime.creationdate=2026-03-01"]);
+    await makeClip(fourth, 4, [`creation_time=${embedded}`, `com.apple.quicktime.creationdate=${quickTime}`]);
+
+    const form = new FormData();
+    form.set("cameraId", cameraId);
+    const uploads = [[first, firstModified], [second, secondModified], [third, thirdModified], [fourth, fourthModified]] as const;
+    for (const [clip, modified] of uploads) {
+      form.append("file", new File([new Uint8Array(await readFile(clip))], path.basename(clip)));
+      form.append("fileLastModified", modified);
+    }
+    const response = await uploadVideos(uploadRequest(org.orgId, org.cookie, form), org.orgId);
+    expect(response.status).toBe(201);
+    expect((await response.json()).items).toMatchObject([
+      { originalName: "first.mp4", sourceStart: firstModified, directionCount: { status: "queued" } },
+      { originalName: "second.mp4", sourceStart: embedded },
+      { originalName: "third.mp4", sourceStart: thirdModified },
+      { originalName: "fourth.mov", sourceStart: "2026-03-01T13:30:00.000Z" },
+    ]);
+  });
+
   it("queues door counting without a line and shows workspace members the diagnostics", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "visitspan-upload-"));
     const clip = path.join(directory, "door.mp4");
-    await execFileAsync("ffmpeg", [
-      "-y",
-      "-hide_banner",
-      "-loglevel",
-      "error",
-      "-f",
-      "lavfi",
-      "-i",
-      "testsrc=size=160x120:rate=10:duration=2",
-      "-pix_fmt",
-      "yuv420p",
-      "-c:v",
-      "libx264",
-      clip,
-    ]);
+    await makeClip(clip, 2, ["creation_time=2026-02-28T15:00:00.000Z"]);
     const org = await freshOrg("recordings");
     const location = await createLocation(
       jsonRequest(`http://localhost/api/orgs/${org.orgId}/locations`, org.cookie, "POST", {
@@ -74,6 +110,7 @@ describe("recordings", () => {
     const blockedBody = await blocked.json();
     const blockedId = blockedBody.items[0].id as string;
     expect(blockedBody.items[0].created).toBe(true);
+    expect(blockedBody.items[0].sourceStart).toBe("2026-03-01T15:00:00.000Z");
     expect(blockedBody.items[0].directionCount).toMatchObject({ status: "queued", olderVersion: false });
     const duplicate = await uploadVideos(multipart(org.orgId, org.cookie, plainId, bytes), org.orgId);
     expect(duplicate.status).toBe(201);
@@ -198,10 +235,11 @@ describe("recordings", () => {
     const frameScope = {
       organizationId: new ObjectId(org.orgId), videoFileId: new ObjectId(videoId), processingJobId: diagnosticCount.insertedId,
     };
+    const assigned = [{ box: 0, track: "t1", decision: "entry" }];
     await db.collection(VideoCollections.diagnostics).insertMany([
-      { ...frameScope, attempt: 1, sequence: 0, time: 0, boxes: [box, box, box] },
-      { ...frameScope, attempt: 2, sequence: 0, time: 0, boxes: [box, box] },
-      { ...frameScope, attempt: 2, sequence: 1, time: 0.125, boxes: [box] },
+      { ...frameScope, attempt: 1, sequence: 0, time: 1, boxes: [box, box, box], tracks: assigned },
+      { ...frameScope, attempt: 2, sequence: 0, time: 0, boxes: [box, box], tracks: assigned },
+      { ...frameScope, attempt: 2, sequence: 1, time: 0.125, boxes: [box], tracks: assigned },
     ]);
     const withFrames = await diagnosticRun(jsonRequest(route, org.cookie, "GET"), org.orgId, videoId);
     expect(await withFrames.json()).toMatchObject({ peakVisible: 2, passageCounts: { unique: null } });
@@ -211,17 +249,41 @@ describe("recordings", () => {
       organizationId: new ObjectId(org.orgId),
       videoFileId: new ObjectId(videoId),
       processingJobId: diagnosticCount.insertedId,
-      trackKey: index === 200 ? "t2" : "t1",
+      trackKey: index === 199 || index === 200 ? "t2" : "t1",
       direction: index < 200 ? "entry" : "exit",
       sourceTimestamp: new Date(start + (index + 1) * 10),
     })));
     const timestamped = await diagnosticRun(jsonRequest(route, org.cookie, "GET"), org.orgId, videoId);
     const completed = await timestamped.json();
     expect(completed.version).toBe("door-camera-v3");
+    expect(completed.recording).toMatchObject({
+      sourceStart: "2026-03-01T15:00:00.000Z",
+      sourceEnd: "2026-03-01T15:00:02.000Z",
+    });
     expect(completed.passageCounts).toEqual({ unique: 2, entered: 200, exited: 2 });
     expect(completed.crossings).toHaveLength(200);
     expect(completed.moreCrossings).toBe(true);
-    expect(completed.crossings[0]).toMatchObject({ track: "t1", direction: "entry", time: 0.01, timestamp: "2026-03-01T15:00:00.010Z" });
+    expect(completed.crossings[0]).toMatchObject({
+      track: "t1", direction: "entry", time: 0.01, timestamp: "2026-03-01T15:00:00.010Z",
+      trackTiming: { firstSeen: "2026-03-01T15:00:00.000Z", lastSeen: "2026-03-01T15:00:00.125Z" },
+    });
+    expect(completed.crossings[199]).toMatchObject({ track: "t2", trackTiming: null });
+
+    const legacyJob = await counts.findOne({ videoFileId: frameScope.videoFileId, kind: "consolidate", status: "completed" });
+    if (!legacyJob) throw new Error("Expected a completed consolidation job");
+    const legacyScope = { ...frameScope, processingJobId: legacyJob._id };
+    await db.collection(VideoCollections.tracks).insertOne({
+      ...legacyScope, trackKey: "t1", startedAt: new Date(start + 250), endedAt: new Date(start + 1750),
+    });
+    await db.collection(VideoCollections.crossings).insertOne({
+      ...legacyScope, trackKey: "t1", direction: "entry", sourceTimestamp: new Date(start + 1000),
+    });
+    const legacyRoute = `${route}?version=${encodeURIComponent(legacyJob.pipelineVersion)}`;
+    const legacy = await diagnosticRun(jsonRequest(legacyRoute, org.cookie, "GET"), org.orgId, videoId);
+    expect((await legacy.json()).crossings[0]).toMatchObject({
+      track: "t1", time: 1,
+      trackTiming: { firstSeen: "2026-03-01T15:00:00.250Z", lastSeen: "2026-03-01T15:00:01.750Z" },
+    });
 
     const teamRole = await db.collection("roles").findOne({ name: "team_member" });
     const team = await db.collection("teams").findOne({ organizationId: new ObjectId(org.orgId) });
@@ -239,12 +301,26 @@ describe("recordings", () => {
   });
 });
 
+async function makeClip(clip: string, duration: number, metadata: string[] = []): Promise<void> {
+  await execFileAsync("ffmpeg", [
+    "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+    "-i", `testsrc=size=160x120:rate=10:duration=${duration}`,
+    "-pix_fmt", "yuv420p", "-c:v", "libx264",
+    ...metadata.flatMap((tag) => ["-metadata", tag]), "-movflags", "use_metadata_tags",
+    clip,
+  ]);
+}
+
 function multipart(orgId: string, cookie: string, cameraId: string, bytes: Buffer, mode?: string): Request {
   const form = new FormData();
   form.set("cameraId", cameraId);
   if (mode) form.set("mode", mode);
   form.set("sourceStart", "2026-03-01T15:00:00.000Z");
   form.set("file", new File([new Uint8Array(bytes)], "door.mp4", { type: "video/mp4" }));
+  return uploadRequest(orgId, cookie, form);
+}
+
+function uploadRequest(orgId: string, cookie: string, form: FormData): Request {
   return new Request(`http://localhost/api/orgs/${orgId}/videos`, {
     method: "POST",
     headers: { cookie },

@@ -23,7 +23,7 @@ async function createAuth() {
   const db = await getMongoDb();
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret) throw new Error("BETTER_AUTH_SECRET is required");
-  const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:4321";
+  const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 
   return betterAuth({
     secret,
