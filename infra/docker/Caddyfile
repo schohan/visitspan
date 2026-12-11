@@ -1,0 +1,9 @@
+# HTTPS reverse proxy for the control plane. Used when PROXY=caddy.
+#
+# PUBLIC_HOST is the host part of BETTER_AUTH_URL. Caddy requests and renews a
+# Let's Encrypt certificate for it and redirects HTTP to HTTPS. The DNS name
+# must point at this server, and ports 80 and 443 must be reachable.
+{$PUBLIC_HOST} {
+	encode zstd gzip
+	reverse_proxy control-plane:3000
+}

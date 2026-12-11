@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# One command for everything an operator does on the host.
+#
+# Setup writes a stub at <home>/bin/visitspan that runs this file, so from a
+# laptop:
+#
+#   ssh host '~/visitspan/bin/visitspan status'
+#   alias vs='ssh host ~/visitspan/bin/visitspan'      # then: vs status
+#
+# Run `visitspan help` for the command list.
+
+set -euo pipefail
+
+scripts_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+help() {
+  cat <<'EOF'
+Usage: visitspan COMMAND [ARGS]
+
+Release
+  deploy [--pull] [--skip-backup]   Build this checkout and replace the running release.
+                                    Backs up the database first. The same command installs.
+  rollback [RELEASE]                Run the previous release (or RELEASE from releases.log).
+  prune                             Remove old release images and build cache.
+
+Run
+  status [--check]                  Containers, health, disk, recent releases. Exit 1 on a problem.
+  logs [SERVICE] [-f] [--tail N]    SERVICE: cp, api, worker, reporting, db, proxy. Default: all.
+  restart                           Recreate the apps so they re-read .env. No build.
+  start                             Start stopped containers. No build.
+  stop [--all]                      Stop the apps. --all also stops MongoDB.
+  compose ARGS...                   docker compose for this stack.
+
+Data
+  backup [--local-only]             Database archive, then copy to BACKUP_REMOTE.
+  restore --yes ARCHIVE             Replace the database from an archive.
+  cron install|show|remove          Nightly backup, 5 minute health check, weekly prune.
+
+Accounts
+  pass add EMAIL [--name NAME]      Create a sign-in account.
+  pass reset EMAIL                  Set a new password. Use ssh -t for the prompt.
+
+Install
+  setup --admin-email EMAIL [...]   First install. See: visitspan setup --help
+  reset                             Wipe a -dev or -test environment. Use ssh -t.
+
+Config is ~/visitspan/.env. Edit it, then run: visitspan restart
+EOF
+}
+
+service_name() {
+  case $1 in
+    cp|control-plane|web) echo control-plane ;;
+    api|execution-api|ep) echo execution-api ;;
+    worker|execution-worker) echo execution-worker ;;
+    reporting|reporting-worker) echo reporting-worker ;;
+    db|mongo|mongodb) echo mongo ;;
+    proxy|caddy) echo caddy ;;
+    *) return 1 ;;
+  esac
+}
+
+[[ $# -gt 0 ]] || { help; exit 2; }
+cmd=$1
+shift
+
+case $cmd in
+  help|-h|--help) help ;;
+  setup) exec "$scripts_dir/initial-setup.sh" "$@" ;;
+  deploy) exec "$scripts_dir/deploy.sh" "$@" ;;
+  rollback) exec "$scripts_dir/deploy.sh" --rollback "$@" ;;
+  prune) exec "$scripts_dir/prune.sh" "$@" ;;
+  status) exec "$scripts_dir/status.sh" "$@" ;;
+  restart) exec "$scripts_dir/restart.sh" "$@" ;;
+  start) exec "$scripts_dir/restart.sh" --no-recreate "$@" ;;
+  stop) exec "$scripts_dir/stop.sh" "$@" ;;
+  backup) exec "$scripts_dir/backup.sh" "$@" ;;
+  restore) exec "$scripts_dir/restore-db.sh" "$@" ;;
+  cron) exec "$scripts_dir/cron.sh" "$@" ;;
+  pass) exec "$scripts_dir/pass.sh" "$@" ;;
+  reset) exec "$scripts_dir/reset-env.sh" "$@" ;;
+  compose) exec "$scripts_dir/compose.sh" "$@" ;;
+  logs)
+    args=()
+    if [[ $# -gt 0 && "$1" != -* ]]; then
+      svc=$(service_name "$1") || { echo "error: unknown service '$1'. Use cp, api, worker, reporting, db, or proxy." >&2; exit 1; }
+      shift
+      args=("$svc")
+    fi
+    exec "$scripts_dir/compose.sh" --profile reporting --profile proxy logs --tail 200 "$@" ${args[@]+"${args[@]}"}
+    ;;
+  *)
+    echo "error: unknown command '$cmd'" >&2
+    echo >&2
+    help >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+# One-time host setup: write the env file, create the folder layout, install
+# cron jobs, then run deploy.sh to build and start everything.
+#
+# Layout (the checkout must be <home>/app, see lib.sh):
+#
+#   ~/visitspan/.env    secrets and settings, mode 600
+#   ~/visitspan/app/    this checkout
+#   ~/visitspan/data/   recordings, models, mongo/, backups/, logs/
+#   ~/visitspan/bin/    the `visitspan` launcher
+#
+# The first run generates secrets and bootstraps an empty database. A later run
+# keeps the env file and the database and simply deploys again.
+#
+# To discard a local database: infra/scripts/stop.sh --all, then remove
+# $VISITSPAN_DATA_DIR/mongo. For a -dev or -test environment use reset-env.sh.
+#
+# Usage:
+#   infra/scripts/initial-setup.sh --admin-email you@example.com
+#   BETTER_AUTH_URL=https://visitspan.example.com \
+#     infra/scripts/initial-setup.sh --admin-email you@example.com --proxy caddy
+
+set -euo pipefail
+
+scripts_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=lib.sh
+. "$scripts_dir/lib.sh"
+
+usage() {
+  cat <<EOF
+Usage: infra/scripts/initial-setup.sh --admin-email EMAIL [options]
+
+Writes $env_file on the first run, creates the folder layout under
+$home_dir, installs cron jobs, and deploys the stack.
+
+  --admin-email EMAIL   First superadmin. Also read from BOOTSTRAP_ADMIN_EMAIL.
+  --data-dir PATH       Host directory for recordings, models, MongoDB files,
+                        and backups. Also read from VISITSPAN_DATA_DIR.
+                        Defaults to $home_dir/data.
+  --db NAME             MongoDB database name. Also read from MONGODB_DB.
+                        Defaults to visitspan. Use a -dev or -test suffix for
+                        environments you want to reset with reset-env.sh.
+  --proxy caddy         Run a Caddy container for HTTPS on ports 80 and 443.
+                        Needs BETTER_AUTH_URL=https://your-domain in the
+                        environment and DNS pointing at this server. The
+                        control plane then stays on 127.0.0.1.
+  --no-cron             Do not install the backup, health check, and prune jobs.
+
+Environment, read on the first run only: BETTER_AUTH_URL, CP_BIND, CP_PORT,
+MONGO_PORT, COMPOSE_PROJECT_NAME. The project name defaults to the name of
+$home_dir, so a second environment is another folder with another CP_PORT and
+MONGO_PORT.
+EOF
+  exit 2
+}
+
+admin_email=${BOOTSTRAP_ADMIN_EMAIL:-}
+data_dir=${VISITSPAN_DATA_DIR:-$home_dir/data}
+proxy=${PROXY:-none}
+cp_bind=${CP_BIND:-}
+cp_port=${CP_PORT:-3000}
+auth_url=${BETTER_AUTH_URL:-}
+db_name=${MONGODB_DB:-visitspan}
+install_cron=1
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -h|--help) usage ;;
+    --admin-email)
+      [[ $# -ge 2 ]] || die "--admin-email needs an email address."
+      admin_email=$2
+      shift 2
+      ;;
+    --data-dir)
+      [[ $# -ge 2 ]] || die "--data-dir needs a path."
+      data_dir=$2
+      shift 2
+      ;;
+    --db)
+      [[ $# -ge 2 ]] || die "--db needs a database name."
+      db_name=$2
+      shift 2
+      ;;
+    --proxy)
+      [[ $# -ge 2 ]] || die "--proxy needs a value (caddy or none)."
+      proxy=$2
+      shift 2
+      ;;
+    --no-cron) install_cron=0; shift ;;
+    *) die "Unknown argument: $1" ;;
+  esac
+done
+
+append_env() {
+  reject_env_value "$1" "$2"
+  printf '%s="%s"\n' "$1" "$2" >> "$env_file"
+}
+
+default_project_name() {
+  local name
+  name=$(basename "$home_dir" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_\n-' '-')
+  name=${name#"${name%%[a-z0-9]*}"}
+  printf '%s\n' "${name:-visitspan}"
+}
+
+create_env() {
+  local password auth_secret service_token camera_key project
+  [[ "$admin_email" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || die "Set a valid --admin-email."
+  [[ "$cp_port" =~ ^[0-9]+$ ]] || die "CP_PORT must be a number."
+  [[ "$db_name" =~ ^[A-Za-z0-9_-]+$ ]] || die "MONGODB_DB must contain only letters, numbers, underscores, and hyphens."
+  [[ "$proxy" == "none" || "$proxy" == "caddy" ]] || die "--proxy must be caddy or none."
+  command -v openssl >/dev/null 2>&1 || die "Install openssl."
+  project=${COMPOSE_PROJECT_NAME:-$(default_project_name)}
+
+  case $home_dir in
+    *" "*) die "The VisitSpan folder ($home_dir) cannot contain spaces." ;;
+  esac
+  mkdir -p "$home_dir" "$data_dir"
+  chmod 700 "$home_dir"
+  data_dir=$(cd "$data_dir" && pwd)
+  case $data_dir in
+    *" "*) die "The data directory cannot contain spaces." ;;
+  esac
+
+  if [[ "$proxy" == "caddy" ]]; then
+    [[ "$auth_url" == https://* ]] || die "--proxy caddy needs BETTER_AUTH_URL=https://your-domain in the environment."
+    cp_bind=${cp_bind:-127.0.0.1}
+  fi
+  if [[ -z "$auth_url" ]]; then
+    if [[ "$cp_bind" == "0.0.0.0" || "$cp_bind" == "::" ]]; then
+      auth_url="http://127.0.0.1:${cp_port}"
+      log "warning: BETTER_AUTH_URL is $auth_url. Set the public origin before operators on other machines sign in."
+    else
+      auth_url="http://${cp_bind:-127.0.0.1}:${cp_port}"
+    fi
+  fi
+  cp_bind=${cp_bind:-127.0.0.1}
+
+  password=$(openssl rand -hex 16)
+  auth_secret=$(openssl rand -hex 32)
+  service_token=$(openssl rand -hex 32)
+  camera_key=$(openssl rand -hex 32)
+  umask 077
+  cat > "$env_file" <<'EOF'
+# Generated by infra/scripts/initial-setup.sh. Later runs keep this file.
+# It lives outside the git checkout, so re-cloning ../app never loses it.
+# After editing, apply the change with: visitspan restart
+# Recordings inside the containers are /var/lib/visitspan/video-storage and
+# /var/lib/visitspan/video-artifacts. MongoDB stores those paths.
+EOF
+  append_env VISITSPAN_DATA_DIR "$data_dir"
+  append_env COMPOSE_PROJECT_NAME "$project"
+  append_env VISITSPAN_RELEASE current
+  append_env PROXY "$proxy"
+  append_env CP_BIND "$cp_bind"
+  append_env CP_PORT "$cp_port"
+  append_env MONGO_BIND "${MONGO_BIND:-127.0.0.1}"
+  append_env MONGO_PORT "${MONGO_PORT:-27017}"
+  append_env BETTER_AUTH_URL "$auth_url"
+  append_env BETTER_AUTH_SECRET "$auth_secret"
+  append_env BOOTSTRAP_ADMIN_EMAIL "$admin_email"
+  append_env BOOTSTRAP_ADMIN_PASSWORD "$password"
+  append_env CAMERA_CREDENTIAL_KEY "$camera_key"
+  append_env PROCESSING_SERVICE_TOKEN "$service_token"
+  append_env MONGODB_DB "$db_name"
+  append_env MONGODB_URI mongodb://mongo:27017
+  append_env MONGODB_POOL_SIZE 10
+  append_env RATE_LIMIT_PER_WINDOW 60
+  append_env RATE_LIMIT_WINDOW_MS 60000
+  append_env VIDEO_DETECTOR ""
+  append_env WORKER_POLL_SECONDS 2
+  append_env REPORTING_OPENAI_API_KEY ""
+  append_env REPORTING_OPENAI_MODEL gpt-4o-mini
+  append_env REPORTING_WHATSAPP_PROVIDER meta
+  append_env REPORTING_WHATSAPP_API_BASE_URL ""
+  append_env REPORTING_WHATSAPP_ORGS ""
+  append_env REPORTING_WHATSAPP_PHONE_ID ""
+  append_env REPORTING_WHATSAPP_PUBLIC_NUMBER ""
+  append_env REPORTING_WHATSAPP_APP_SECRET ""
+  append_env REPORTING_WHATSAPP_VERIFY_TOKEN ""
+  append_env REPORTING_WHATSAPP_ACCESS_TOKEN ""
+  append_env REPORTING_WHATSAPP_GRAPH_VERSION ""
+  append_env REPORTING_WHATSAPP_STORAGE_KEY ""
+  append_env REPORTING_WHATSAPP_MODEL_ENABLED 0
+  append_env BACKUP_KEEP 14
+  append_env BACKUP_REMOTE ""
+  append_env BACKUP_RECORDINGS 0
+  append_env ALERT_WEBHOOK_URL ""
+  append_env DISK_ALERT_PERCENT 90
+  append_env IMAGE_KEEP 5
+  chmod 600 "$env_file"
+  log "Wrote $env_file"
+}
+
+created=0
+if [[ -f "$env_file" ]]; then
+  log "Keeping the existing env file $env_file"
+else
+  create_env
+  created=1
+  load_env
+  log "Sign in later as $BOOTSTRAP_ADMIN_EMAIL"
+  log "Password: $BOOTSTRAP_ADMIN_PASSWORD"
+fi
+
+prepare
+ensure_dirs
+
+if [[ "$created" -eq 1 ]]; then
+  # An empty database has nothing to back up.
+  "$scripts_dir/deploy.sh" --skip-backup
+else
+  "$scripts_dir/deploy.sh"
+fi
+
+if [[ "$install_cron" -eq 1 ]]; then
+  if ! "$scripts_dir/cron.sh" install; then
+    log "warning: cron jobs were not installed. Run later: visitspan cron install"
+  fi
+fi
+
+log ""
+log "Control plane: $BETTER_AUTH_URL"
+log "Folder:        $home_dir"
+log "Data:          $VISITSPAN_DATA_DIR"
+log "Command:       $home_dir/bin/visitspan help"
+if [[ "$created" -eq 1 ]]; then
+  log "Sign in as $BOOTSTRAP_ADMIN_EMAIL"
+  log "Password: $BOOTSTRAP_ADMIN_PASSWORD"
+  log "The password is stored in $env_file. It is used only while the database has no superadmin."
+fi
+log ""
+log "Next: set BACKUP_REMOTE and ALERT_WEBHOOK_URL in $env_file, then run: visitspan restart"

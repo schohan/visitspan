@@ -6,11 +6,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _APP_ROOT = Path(__file__).resolve().parents[2]
 _WORKSPACE_ROOT = _APP_ROOT.parent.parent
-_LOCAL_ROOT = (
-    _WORKSPACE_ROOT
-    if _APP_ROOT.parent.name == "apps" and (_WORKSPACE_ROOT / "pnpm-workspace.yaml").is_file()
-    else Path.cwd()
+_IN_WORKSPACE = (
+    _APP_ROOT.parent.name == "apps" and (_WORKSPACE_ROOT / "pnpm-workspace.yaml").is_file()
 )
+_LOCAL_ROOT = _WORKSPACE_ROOT if _IN_WORKSPACE else Path.cwd()
+_ENV_FILE = _APP_ROOT / ".env" if (_APP_ROOT / "pyproject.toml").is_file() else Path.cwd() / ".env"
 
 
 def resolve_local_path(path: str | Path) -> Path:
@@ -19,7 +19,7 @@ def resolve_local_path(path: str | Path) -> Path:
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=_LOCAL_ROOT / ".env",
+        env_file=_ENV_FILE,
         extra="ignore",
     )
 

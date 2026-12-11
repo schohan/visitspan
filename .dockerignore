@@ -1,0 +1,20 @@
+# Build context for infra/docker/*.Dockerfile. The context is the repository root.
+.git
+.gstack
+**/.DS_Store
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.astro
+**/dist
+**/coverage
+data
+.env
+**/.env
+**/*.test.ts
+**/src/test
+apps/execution-plane/tests
+mock-servers
+docs

@@ -1,0 +1,124 @@
+# Operate
+
+Day-to-day commands for a server that is already installed. Every command is `visitspan ...`; see [the infra README](../README.md#one-folder-one-command) for the laptop alias or PATH entry. `visitspan help` lists them all. See [Release](release.md) to ship a new revision.
+
+## Health
+
+```bash
+visitspan status
+```
+
+This prints `docker compose ps`, the control plane `/api/health` body, data disk use, and the five newest lines of `releases.log`. It ends with `OK`, or lists the problems and exits `1`: a container missing, stopped, or unhealthy, a failed health response, or a data disk at `DISK_ALERT_PERCENT` (default 90%) or fuller. Any uptime monitor that can run a command can use that exit status.
+
+`visitspan status --check` prints nothing when healthy. It is what the five-minute cron job runs. See [Scheduled jobs](#scheduled-jobs).
+
+## Logs
+
+Pick a service by short name: `cp` (control plane), `api` (execution API), `worker` (execution worker), `reporting`, `db` (MongoDB), `proxy` (Caddy). With no name you get every service.
+
+```bash
+visitspan logs cp -f
+visitspan logs worker --tail 500
+visitspan logs
+```
+
+The last 200 lines print by default. `-f` follows and holds the SSH session open until you interrupt it. Container logs rotate at 20 MB, five files per service. Anything not covered here: `visitspan compose ...` is `docker compose` for this stack.
+
+## Change configuration
+
+All settings live in `~/visitspan/.env`. It is outside the git checkout, so a fresh clone or `git clean` never touches it. Edit it, then apply the change:
+
+```bash
+ssh user@your-server 'nano ~/visitspan/.env'
+visitspan restart
+```
+
+`restart` recreates the application containers so they read the file again. It does not rebuild images and does not restart MongoDB. It also starts the reporting worker once the `REPORTING_WHATSAPP_*` values are complete, and the Caddy proxy when `PROXY=caddy`. Changing `BETTER_AUTH_URL` or `PROXY` on a running host is a `restart` too.
+
+## Stop and start
+
+Stop the control plane, execution plane, reporting worker, and proxy. MongoDB keeps running, and its files under `~/visitspan/data/mongo` are kept either way.
+
+```bash
+visitspan stop
+```
+
+Stop MongoDB as well:
+
+```bash
+visitspan stop --all
+```
+
+Start everything again from the images already on the host:
+
+```bash
+visitspan start
+```
+
+## Accounts
+
+Create a sign-in account, or set a new password. These run inside the control plane container, so the host needs no Node. Allocate a terminal (`ssh -t`) so the password prompt works:
+
+```bash
+vst pass add teammate@example.com --name "Team Mate"
+vst pass reset you@example.com
+```
+
+A reset signs out that account's existing sessions. Both commands write an audit entry.
+
+## Back up the database
+
+`backup.sh` is the one command to run, by hand or from cron:
+
+```bash
+visitspan backup
+```
+
+It writes a gzip `mongodump` archive to `~/visitspan/data/backups` while the applications keep running, then, when `BACKUP_REMOTE` is set in the env file, copies the archives off the machine. The archive is mode `600`. Older archives are pruned according to `BACKUP_KEEP` (default `14`; `0` keeps every archive). The pre-deploy backups count toward that number.
+
+`BACKUP_REMOTE` is one of:
+
+- `rsync:user@host:/srv/backups/visitspan`: needs `rsync` and key-based SSH to that host
+- `rclone:remote:path`: needs `rclone` with that remote configured (S3, Backblaze B2, and others)
+
+Copies are additive. Files are never deleted at the destination, so a wiped local disk cannot wipe the remote copy. Prune the destination yourself. A failed dump or copy posts to `ALERT_WEBHOOK_URL`.
+
+Set `BACKUP_RECORDINGS=1` to copy `video-storage` and `video-artifacts` too. They can be large, so the first copy takes a while and later ones transfer only what changed.
+
+`visitspan backup --local-only` skips the copy. To write the archive somewhere specific, run `infra/scripts/backup-db.sh /path/to/dir` from the checkout.
+
+Because MongoDB's files live in `~/visitspan/data/mongo`, a copy of the whole `~/visitspan` folder is also a full backup, but only when the database is stopped (`visitspan stop --all`). A live copy of those files is not consistent. Use the archives.
+
+## Restore the database
+
+`restore-db.sh` checks the gzip archive, stops the application containers, runs `mongorestore --drop`, starts the applications, and waits for `/api/health`. MongoDB itself stays up. `--yes` is required.
+
+```bash
+visitspan restore --yes ~/visitspan/data/backups/visitspan-visitspan-TIMESTAMP.archive.gz
+```
+
+Collections in the archive replace the current ones. Collections that are not in the archive are left as they are.
+
+To rebuild a lost host: [prepare it](prepare-host.md), clone into `~/visitspan/app`, copy back `~/visitspan/.env` and the recordings, run [first install](first-install.md), then restore the newest archive. Keep a copy of `~/visitspan/.env` with the archives, in a password manager or other private storage. It holds secrets such as `CAMERA_CREDENTIAL_KEY` that a restored database depends on, and a regenerated file would have different values.
+
+## Scheduled jobs
+
+Setup installs three entries in the SSH user's crontab, inside a marked block that no other entry shares:
+
+| When | Command | Purpose |
+| --- | --- | --- |
+| 02:30 daily | `visitspan backup` | Database archive and the off-host copy |
+| Every 5 minutes | `visitspan status --check` | Silent when healthy. Prints the problems otherwise, and posts to `ALERT_WEBHOOK_URL` once when it turns unhealthy and once when it recovers |
+| 03:45 Sunday | `visitspan prune` | Old release images and build cache |
+
+Output goes to `~/visitspan/data/logs/cron.log`, trimmed to 2000 lines by the nightly backup.
+
+```bash
+visitspan cron show
+visitspan cron install   # safe to repeat
+visitspan cron remove
+```
+
+## Disk
+
+`visitspan prune` removes release images beyond the newest `IMAGE_KEEP` and old build cache; it runs after every deploy and weekly. Recordings under `~/visitspan/data/video-storage` and `video-artifacts` are never removed by any script. `status` warns at `DISK_ALERT_PERCENT` so you can act before the disk fills.

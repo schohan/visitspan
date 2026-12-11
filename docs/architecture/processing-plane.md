@@ -105,7 +105,7 @@ apps/execution-plane/
   tests/
 ```
 
-The execution plane uses uv, Python 3.12, Pydantic v2, pydantic-settings, PyMongo, FastAPI, pytest, and ruff. In a local checkout both apps read the root `.env` and default to paths under the root `data/` directory.
+The execution plane uses uv, Python 3.12, Pydantic v2, pydantic-settings, PyMongo, FastAPI, pytest, and ruff. In a local checkout the control plane reads `apps/control-plane/.env` and the execution plane reads `apps/execution-plane/.env`. Both default to paths under the root `data/` directory.
 
 Base install stays free of model weights. GPU and ONNX dependencies belong in an optional extra, installed on the worker image that runs inference.
 

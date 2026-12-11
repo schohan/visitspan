@@ -6,14 +6,30 @@ Two apps share that database. [The control plane](apps/control-plane/) is the As
 
 `docs/features/example/` and `apps/control-plane/src/lib/features/example/` are a mock feature folder with no collection and no routes. See `docs/platform-brief.md`.
 
+## Table of Contents
+
+- [Local](#local)
+- [Execution plane](#execution-plane)
+- [Deploy to a server](#deploy-to-a-server)
+- [Production entry points](#production-entry-points)
+- [Install the detector and process a recording](#install-the-detector-and-process-a-recording)
+- [Processing diagnostics](#processing-diagnostics)
+- [Door-count accuracy](#door-count-accuracy)
+- [Reporting chat](#reporting-chat)
+  - [WhatsApp pilot setup](#whatsapp-pilot-setup)
+  - [Local WhatsApp testing with Whap](#local-whatsapp-testing-with-whap)
+- [Checks](#checks)
+- [Scale triggers](#scale-triggers)
+
 ## Local
 
-1. Copy `.env.example` to `.env` and set `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`.
-2. `pnpm install`
-3. `pnpm seed`
-4. `./run` starts the web app and Python worker together. If the web app is already running, start the worker separately as shown below.
+1. Copy `apps/control-plane/.env.example` to `apps/control-plane/.env` and set `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`.
+2. Copy `apps/execution-plane/.env.example` to `apps/execution-plane/.env`. Use the same `MONGODB_URI` and `MONGODB_DB`, and set `PROCESSING_SERVICE_TOKEN`.
+3. `pnpm install`
+4. `pnpm seed`
+5. `./run` starts the web app and Python worker together. If the web app is already running, start the worker separately as shown below.
 
-Run the examples in this README from the repository root. Both apps use the root `.env` and `data/` defaults in the checkout.
+Run the examples in this README from the repository root. Each app reads the `.env` in its own directory. Relative `data/` paths still resolve from the repository root in a local checkout. When the apps are deployed separately, set `VIDEO_STORAGE_DIR` and `VIDEO_ARTIFACT_DIR` to the same absolute paths in both files.
 
 `GET /api/health` does not need a session. It returns 200 when MongoDB answers and a non-200 status when it does not.
 
@@ -21,7 +37,7 @@ Run the examples in this README from the repository root. Both apps use the root
 
 ## Execution plane
 
-Set `PROCESSING_SERVICE_TOKEN` for the private API. Set `VIDEO_DETECTOR=scripted-crossing` only for the scripted demo worker.
+Set `PROCESSING_SERVICE_TOKEN` in `apps/execution-plane/.env` for the private API. Set `VIDEO_DETECTOR=scripted-crossing` there only for the scripted demo worker.
 
 1. `uv sync --project apps/execution-plane --locked --extra dev`
 2. `uv run --project apps/execution-plane uvicorn visitspan_processing.api:app --host 127.0.0.1 --port 8000`
@@ -29,7 +45,39 @@ Set `PROCESSING_SERVICE_TOKEN` for the private API. Set `VIDEO_DETECTOR=scripted
 
 The API binds to localhost and rejects control routes without `Authorization: Bearer $PROCESSING_SERVICE_TOKEN`. The worker claims queued `processingJobs` and polls for new jobs. Set `WORKER_ONCE=1` to run once. A video job does not run inside an HTTP request.
 
+## Deploy to a server
+
+The supported way to run VisitSpan in production is one Docker host, installed and operated over SSH. The Compose stack runs MongoDB, the control plane, the execution plane (private API and worker), an optional WhatsApp reporting worker, and an optional Caddy proxy for HTTPS. Images are built on the server from the checkout. There is no registry.
+
+Everything lives in one folder in the SSH user's home directory, and one command, `visitspan`, does the day-to-day work:
+
+```text
+~/visitspan/
+├── .env      settings and secrets (outside the git checkout)
+├── app/      this repository
+├── data/     recordings, artifacts, models, MongoDB files, backups, logs
+└── bin/visitspan
+```
+
+```sh
+mkdir -p ~/visitspan && git clone <your-repo-url> ~/visitspan/app && cd ~/visitspan/app
+BETTER_AUTH_URL=https://visitspan.example.com \
+  infra/scripts/initial-setup.sh --admin-email you@example.com --proxy caddy
+
+visitspan status          # health, disk use, recent releases
+visitspan deploy --pull   # back up, build, migrate, replace, prune
+visitspan rollback        # run the previous release again
+visitspan backup          # database archive, copied off the machine
+visitspan logs cp -f      # follow the control plane
+```
+
+Setup also installs cron jobs for a nightly backup, a five-minute health check that alerts through a webhook, and a weekly image prune. Set `BACKUP_REMOTE` and `ALERT_WEBHOOK_URL` in `~/visitspan/.env` afterward, then run `visitspan restart`.
+
+The [infrastructure guide](infra/README.md) covers the Docker services, mounts, ports, scripts, an operations cheat sheet, and troubleshooting. Step-by-step playbooks: [prepare the host](infra/playbook/prepare-host.md), [first install](infra/playbook/first-install.md), [release and rollback](infra/playbook/release.md), [operate](infra/playbook/operate.md), and [reset a non-production environment](infra/playbook/reset-non-production.md). Every script flag is in [`infra/scripts/SCRIPTS.md`](infra/scripts/SCRIPTS.md).
+
 ## Production entry points
+
+The Docker host above uses these same entry points inside its containers. Use the commands below only if you deploy the two apps yourself, outside Docker.
 
 - **Control plane.** Install with `pnpm --filter @visitspan/control-plane install --frozen-lockfile`, build with `pnpm --filter @visitspan/control-plane build`, and start with `pnpm --filter @visitspan/control-plane start`. The build lives in `apps/control-plane/dist/`.
 - **Execution plane.** Install the worker with `uv sync --project apps/execution-plane --locked --extra counting`, then run `uv run --project apps/execution-plane --locked --extra counting python -m visitspan_processing.worker`. Start the private API as its own process using the Uvicorn command above. Set `VIDEO_COUNT_MODEL` to the installed model path and make `ffmpeg` and `ffprobe` available where used.
@@ -87,14 +135,14 @@ Common English questions work with the built-in interpreter. Set `REPORTING_OPEN
 
 1. Configure the `REPORTING_WHATSAPP_*` values in the control plane and worker environments. Use the Meta business phone number ID and the public number in international digits. Set `REPORTING_WHATSAPP_ORGS` to the comma-separated VisitSpan organization IDs participating in the pilot. Generate a dedicated 32-byte hex storage key with `openssl rand -hex 32`.
 2. In Meta, configure the public HTTPS callback `/api/webhooks/whatsapp` and subscribe to the `messages` field. Set the matching verification token and app secret, an access token with message permissions, and the Graph API version for the configured business number. [Meta WhatsApp webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview)
-3. Start the Astro app and run `pnpm reporting-worker` as a separate process against the same MongoDB database. Keep the worker running to process inbound turns and send replies.
+3. Start the Astro app and run `pnpm reporting-worker` as a separate process against the same MongoDB database. Keep the worker running to process inbound turns and send replies. On the [Docker host](#deploy-to-a-server) the `reporting-worker` service starts by itself once all `REPORTING_WHATSAPP_*` values in `~/visitspan/.env` are complete. Edit the file, then run `visitspan restart`.
 4. In **Reporting chat**, opt in, generate a one-time link code, and send the prefilled message to the business number. Wait for the confirmation before asking a report question. The workspace provides link status and an unlink control.
 
 The WhatsApp adapter sends text replies within the user’s service window. Set `REPORTING_WHATSAPP_MODEL_ENABLED=1` only when the model provider is approved to process WhatsApp question text for the intended deployment. The built-in interpreter is the default on WhatsApp. [Meta service messages](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages)
 
 ### Local WhatsApp testing with Whap
 
-Set these values in VisitSpan’s root `.env`. Use the same settings for the web server and reporting worker.
+Set these values in `apps/control-plane/.env`. Use the same settings for the web server and reporting worker.
 
 ```dotenv
 REPORTING_WHATSAPP_PROVIDER=whap
@@ -129,7 +177,7 @@ Do not add the machinery in a row until its trigger is true.
 
 | Trigger | What changes |
 | --- | --- |
-| More than one Astro instance, or rate limits must match across instances | Redis behind `consume(key, limit, window)`, HTTPS load balancing. Until then the in-process limiter is per process. Video jobs already survive a restart in `processingJobs`. The Python worker is the process that claims them. |
+| More than one Astro instance, or rate limits must match across instances | Redis behind `consume(key, limit, window)`, HTTPS load balancing. Until then the in-process limiter is per process. Video jobs already survive a restart in `processingJobs`. The Python worker is the process that claims them. On the Docker host, `visitspan compose up -d --scale execution-worker=2` adds workers without a new machine. |
 | A measured hot collection, written down with the measurement | Shard that collection by `organizationId` only. |
 | An operator needs a trace backend | OpenTelemetry export. Until then the request id in logs and `x-request-id` is enough. |
 
