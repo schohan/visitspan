@@ -130,6 +130,16 @@ uv run --project apps/execution-plane --extra counting python -m visitspan_proce
 
 The tool reports matches, misses, and false positives. It requires at least 0.90 passage F1 for each direction, using a one-second matching tolerance. See the [video-processing specification](apps/control-plane/src/lib/features/video-processing/SPEC.md) for evaluation and scope.
 
+## Account email and upload notifications
+
+Email defaults to off. To enable delivery, configure the control plane environment with a verified Resend sender in `VISITSPAN_EMAIL_FROM`, its server-side `RESEND_API_KEY`, and the public HTTPS origin in `BETTER_AUTH_URL`. Set `VISITSPAN_EMAIL_ENABLED=true` and restart the control plane. Do not put credentials in the public site configuration.
+
+Use a staging inbox first. Check the bootstrap administrator address and ensure existing users can receive mail before requiring verification. An unverified user receives a fresh link after signing in with the correct password. Verification and password recovery links expire after one hour. The account page supports password changes and signing out even without mail.
+
+In Connections, the verified connection owner can choose an alert interval and enable overdue emails. Every 15 minutes the control plane checks for missing uploads, rechecks access and sends one notice per gap. A new recording starts the next interval. Delivery failures retry on the next check. Daily traffic reports remain in Activity.
+
+Live checkout is unavailable. See the [hotel release review and Stripe sandbox guide](docs/hotel-launch.md) for test billing and release gates. Leave the placeholder flag on to hide sample prices. The admin page at `/app/admin/plans` shows readiness and checks configured plan limits.
+
 ## Public site and plans
 
 The landing page (`/`) and pricing page (`/pricing`) are written from three JSON files in `apps/control-plane/config/`:
@@ -144,7 +154,7 @@ Edit a file and save. The server reads it again on the next request, so there is
 
 `legal.json` ships as a draft that a lawyer has not reviewed. Fill in the `company` block (`{{name}}`, `{{email}}` and the other tokens in the text come from it), have the text reviewed, then set `"draft": false` to remove the notice. The sign-up form links to `/terms` and `/privacy`, so keep pages with those slugs. `/contact` uses the addresses in `site.json` and `legal.json`.
 
-In `plans.json`, set `"placeholder": false` to remove the "sample pricing" notice, `"visible": false` to hide a plan, and a `price.label` such as `"Custom"` to show text instead of a number. Plan ids `free`, `team`, `platform`, and `enterprise` match the tiers the app enforces. The seat and team numbers on the page are copy only. The superadmin page warns when they differ from the enforced tier limits. Checkout is still off.
+In `plans.json`, set `"placeholder": false` to publish the plan cards after reviewing the prices and destinations, `"visible": false` to hide a plan, and a `price.label` such as `"Custom"` to show text instead of a number. Plan ids `free`, `team`, `platform`, and `enterprise` match the tiers the app enforces. The seat and team numbers on the page are copy only. The superadmin page warns when they differ from the enforced tier limits. Checkout is still off.
 
 On a server, Compose mounts `~/visitspan/data/site-config/` as `SITE_CONFIG_DIR`, so edits survive a deploy. Copy `site.json`, `plans.json`, or `legal.json` from `apps/control-plane/config/` into that folder and edit the copy. A file that is not there falls back to the one in the image. Locally, edit `apps/control-plane/config/` directly, or set `SITE_CONFIG_DIR`.
 

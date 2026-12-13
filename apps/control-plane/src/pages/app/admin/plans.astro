@@ -1,4 +1,7 @@
 ---
+import { emailEnabled } from "@/lib/mail";
+import { stripeConfig } from "@/lib/modules/billing/checkout";
+import { loadLegal } from "@/lib/site/config";
 import AppLayout from "../../../layouts/AppLayout.astro";
 import { getMongoDb } from "@/lib/db-config";
 import { buildSiteConfigReport, isSuperadminSession } from "@/lib/site/admin";
@@ -12,6 +15,18 @@ Astro.response.headers.set("cache-control", "private, no-store");
 const allowed = await isSuperadminSession(Astro.locals.user);
 if (!allowed) Astro.response.status = 403;
 const report = allowed ? await buildSiteConfigReport(await getMongoDb()) : null;
+
+const legal = allowed ? loadLegal() : null;
+const blockers = report ? [
+  !report.ok && "Repair invalid or missing site configuration.",
+  report.drift.length && "Match displayed limits to enforced plan limits.",
+  (!legal || legal.draft || JSON.stringify(legal.company).match(/replace with|\.example/i)) && "Finalize the company details and legal pages.",
+  (!report.site || Object.values(report.site.contact).some(value => value.endsWith(".example"))) && "Configure working support and sales addresses.",
+  !emailEnabled() && "Configure email verification, recovery and overdue alerts.",
+  !process.env.BETTER_AUTH_URL?.startsWith("https://") && "Configure the public HTTPS origin.",
+  report.plans?.placeholder && "Approve pricing before publishing paid plans.",
+  "Live billing is disabled. Complete a Stripe test and production review before accepting payments.",
+].filter(Boolean) : [];
 
 function price(value: number | null | undefined): string {
   return value === null || value === undefined ? "n/a" : String(value);
@@ -42,6 +57,14 @@ function price(value: number | null | undefined): string {
             </p>
           </section>
 
+          <section class="ui-panel grid gap-2 p-5">
+            <h2 class="text-xl">Launch readiness</h2>
+            <p>Account email · {emailEnabled() ? "Enabled. Test verification and recovery before launch." : "Off. Configure a sender to enable verification, recovery and overdue alerts."}</p>
+            <p>Public pricing · {report.plans?.placeholder ? "Sample prices hidden" : report.plans ? "Published" : "Unavailable"}</p>
+            <p>Stripe test configuration · {stripeConfig() ? "Present. Organization access still requires the checkout flag." : "Unavailable"}</p>
+            <h3 class="mt-2 font-semibold">Outstanding launch checks</h3>
+            <ul class="list-disc space-y-1 pl-5 text-sm">{blockers.map(item => <li>{item}</li>)}</ul>
+          </section>
           <section class="grid gap-3" aria-labelledby="file-status">
             <h2 id="file-status" class="text-xl text-ink">Files</h2>
             <p

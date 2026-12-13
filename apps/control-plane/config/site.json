@@ -107,9 +107,9 @@
       },
       {
         "id": "live",
-        "title": "Folder sync and NVR connectors",
-        "body": "Send recordings automatically from a watched folder or recorder instead of uploading by hand.",
-        "status": "coming-soon"
+        "title": "Automatic folder sync",
+        "body": "Run the sync client on a hotel computer to send exported recordings from a dedicated camera folder. Direct NVR imports are not supported.",
+        "status": "available"
       }
     ]
   },
@@ -152,7 +152,7 @@
       },
       {
         "question": "Can I change plans later?",
-        "answer": "Yes. Plans and pricing shown here are placeholders while we finalize them. Contact us for the current terms."
+        "answer": "Online plan changes are not available yet. Your current plan appears in Setup under Billing."
       }
     ]
   },

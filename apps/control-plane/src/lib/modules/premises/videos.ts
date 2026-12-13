@@ -39,51 +39,52 @@ export function listVideos(request: Request, orgId: string): Promise<Response> {
 
 export function uploadVideos(request: Request, orgId: string): Promise<Response> {
   return withRequest(request, (ctx) =>
-    runTenant(ctx, orgId, "camera.manage", async (tenant) => {
-      const form = await request.formData();
-      const countOnly = form.get("mode") !== "line-crossing";
-      const camera = await findCameraForOrg(tenant.db, tenant.orgId, requireObjectId(String(form.get("cameraId") ?? ""), "INVALID_CAMERA_ID"));
-      if (!camera || camera.status !== "active") throw new HttpError(404, "Camera not found", "CAMERA_NOT_FOUND");
-      const location = await findLocationForOrg(tenant.db, tenant.orgId, camera.locationId);
-      if (!location) throw new HttpError(404, "Location not found", "LOCATION_NOT_FOUND");
-      const files = form.getAll("file").filter((value): value is File => value instanceof File);
-      if (files.length === 0 || files.length > 8) throw new HttpError(400, "Attach 1 to 8 recordings", "VALIDATION_ERROR");
-      const sourceStart = parseOptionalDate(form.get("sourceStart"), "sourceStart");
-      // Multipart file parts do not include the original File.lastModified value.
-      const modifiedFields = form.getAll("fileLastModified");
-      if (modifiedFields.length !== 0 && modifiedFields.length !== files.length) {
-        throw new HttpError(400, "Send one fileLastModified field per file", "VALIDATION_ERROR");
-      }
-      const modifiedTimes = modifiedFields.map((value) => parseOptionalDate(value, "fileLastModified"));
-      const pipeline = countOnly ? null : await activePipeline(tenant.db, tenant.orgId);
-      const items = [];
-      for (const [index, file] of files.entries()) {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const saved = await saveAndRegisterVideo(tenant.db, {
-          organization: tenant.org,
-          camera,
-          location,
-          bytes,
-          filename: file.name,
-          sourceStart,
-          fileLastModified: modifiedTimes[index],
-          pipeline,
-          countOnly,
-        });
-        const count = countOnly && (saved.file.status ?? "ready") === "ready"
-          ? await queueDirectionCount(tenant.db, saved.file)
-          : null;
-        const jobs = count ? [count, ...saved.jobs] : saved.jobs;
-        items.push({ ...publicVideo(saved.file, jobs), created: saved.created });
-        await auditMutation(tenant, saved.created ? "video.upload" : "video.duplicate", "videoFile", saved.file._id.toHexString(), null, {
-          status: saved.file.status ?? "ready",
-          unsupported: saved.unsupported,
-        });
-      }
-      const unsupported = items.some((item) => item.status === "unsupported");
-      return json({ items }, unsupported ? 422 : 201);
-    }),
+    runTenant(ctx, orgId, "camera.manage", async (tenant) => receiveVideos(tenant, await request.formData())),
   );
+}
+
+export async function receiveVideos(tenant: TenantContext, form: FormData): Promise<Response> {
+  const countOnly = form.get("mode") !== "line-crossing";
+  const camera = await findCameraForOrg(tenant.db, tenant.orgId, requireObjectId(String(form.get("cameraId") ?? ""), "INVALID_CAMERA_ID"));
+  if (!camera || camera.status !== "active") throw new HttpError(404, "Camera not found", "CAMERA_NOT_FOUND");
+  const location = await findLocationForOrg(tenant.db, tenant.orgId, camera.locationId);
+  if (!location) throw new HttpError(404, "Location not found", "LOCATION_NOT_FOUND");
+  const files = form.getAll("file").filter((value): value is File => value instanceof File);
+  if (files.length === 0 || files.length > 8) throw new HttpError(400, "Attach 1 to 8 recordings", "VALIDATION_ERROR");
+  const sourceStart = parseOptionalDate(form.get("sourceStart"), "sourceStart");
+  // Multipart file parts do not include the original File.lastModified value.
+  const modifiedFields = form.getAll("fileLastModified");
+  if (modifiedFields.length !== 0 && modifiedFields.length !== files.length) {
+    throw new HttpError(400, "Send one fileLastModified field per file", "VALIDATION_ERROR");
+  }
+  const modifiedTimes = modifiedFields.map((value) => parseOptionalDate(value, "fileLastModified"));
+  const pipeline = countOnly ? null : await activePipeline(tenant.db, tenant.orgId);
+  const items = [];
+  for (const [index, file] of files.entries()) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const saved = await saveAndRegisterVideo(tenant.db, {
+      organization: tenant.org,
+      camera,
+      location,
+      bytes,
+      filename: file.name,
+      sourceStart,
+      fileLastModified: modifiedTimes[index],
+      pipeline,
+      countOnly,
+    });
+    const count = countOnly && (saved.file.status ?? "ready") === "ready"
+      ? await queueDirectionCount(tenant.db, saved.file)
+      : null;
+    const jobs = count ? [count, ...saved.jobs] : saved.jobs;
+    items.push({ ...publicVideo(saved.file, jobs), created: saved.created });
+    await auditMutation(tenant, saved.created ? "video.upload" : "video.duplicate", "videoFile", saved.file._id.toHexString(), null, {
+      status: saved.file.status ?? "ready",
+      unsupported: saved.unsupported,
+    });
+  }
+  const unsupported = items.some((item) => item.status === "unsupported");
+  return json({ items }, unsupported ? 422 : 201);
 }
 
 export function reprocessVideo(request: Request, orgId: string, videoId: string): Promise<Response> {

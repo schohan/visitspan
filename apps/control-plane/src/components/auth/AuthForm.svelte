@@ -1,34 +1,47 @@
 <script lang="ts">
   import { createAuthClient } from "better-auth/client";
 
-  let { mode }: { mode: "sign-in" | "sign-up" } = $props();
+  let { mode, mail = false }: { mail?: boolean; mode: "sign-in" | "sign-up" } = $props();
   const authClient = createAuthClient();
   let name = $state("");
   let email = $state("");
   let password = $state("");
   let error = $state("");
+  let verification = $state(false);
   let pending = $state(false);
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     error = "";
     pending = true;
-    const next = new URLSearchParams(window.location.search).get("next");
-    const destination = next && next.startsWith("/") && !next.startsWith("//") ? next : "/app";
-    const result =
-      mode === "sign-up"
+    try {
+      const next = new URLSearchParams(window.location.search).get("next");
+      const destination = next && /^\/app(?:[/?#]|$)/.test(next) ? next : "/app";
+      const result = mode === "sign-up"
         ? await authClient.signUp.email({ name, email, password, callbackURL: destination })
         : await authClient.signIn.email({ email, password, callbackURL: destination });
-    pending = false;
-    if (result.error) {
-      error = result.error.message ?? "Could not continue";
-      return;
+      if (result.error?.code === "EMAIL_NOT_VERIFIED" || (!result.error && !result.data.token)) {
+        verification = true;
+        password = "";
+      } else if (result.error) {
+        error = result.error.message ?? "Could not continue";
+      } else {
+        window.location.assign(destination);
+      }
+    } catch {
+      error = "Couldn’t reach Visitspan. Try again.";
+    } finally {
+      pending = false;
     }
-    window.location.assign(destination);
   }
 </script>
 
 <form class="mx-auto flex max-w-md flex-col gap-4 px-6 py-16" onsubmit={submit}>
+  {#if verification}
+    <h1 class="text-4xl">Check your inbox</h1>
+    <p>If your account needs verification, open the link sent to {email} within one hour.</p>
+    <a class="ui-link" href="/login">Sign in again to request a new link</a>
+  {:else}
   <h1 class="text-4xl">{mode === "sign-up" ? "Create account" : "Sign in"}</h1>
   {#if mode === "sign-up"}
     <p class="text-muted">Next, add your hotel and a camera. You can export a recording later. <a class="ui-link" href="/help" target="_blank" rel="noopener">View setup guide ↗</a></p>
@@ -57,4 +70,6 @@
   <button class="ui-button ui-button--primary" disabled={pending} type="submit">
     {pending ? "Working…" : mode === "sign-up" ? "Create account" : "Sign in"}
   </button>
+  {#if mode === "sign-in" && mail}<a class="ui-link" href="/recover">Forgot your password?</a>{/if}
+  {/if}
 </form>

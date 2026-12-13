@@ -1,8 +1,9 @@
 ---
 import MarketingLayout from "../layouts/MarketingLayout.astro";
+import { emailEnabled } from "@/lib/mail";
 import AuthForm from "../components/auth/AuthForm.svelte";
 ---
 
 <MarketingLayout title="Sign in">
-  <AuthForm client:load mode="sign-in" />
+  <AuthForm client:load mode="sign-in" mail={emailEnabled()} />
 </MarketingLayout>

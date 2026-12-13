@@ -36,7 +36,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   logInfo({
     requestId,
     method: context.request.method,
-    path,
+    path: path.startsWith("/api/auth/reset-password/") ? "/api/auth/reset-password" : path,
     status: response.status,
   });
   return new Response(response.body, {

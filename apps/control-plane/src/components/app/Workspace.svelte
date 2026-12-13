@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import OrganizationForm from "./OrganizationForm.svelte";
+  import Billing from "./Billing.svelte";
   import Premises from "./Premises.svelte";
 
   type Organization = {
@@ -18,8 +19,8 @@
   type Membership = { id: string; role: string; status: string; teamId: string | null };
   type Access = { organization: Organization; permissions: string[] };
 
-  type View = "review" | "activity" | "recordings" | "reporting" | "setup";
-  const viewTitles: Record<View, string> = { review: "Review recording", activity: "Activity", recordings: "Recordings", reporting: "Reporting chat", setup: "Setup" };
+  type View = "review" | "activity" | "recordings" | "connections" | "reporting" | "setup";
+  const viewTitles: Record<View, string> = { review: "Review recording", activity: "Activity", recordings: "Recordings", connections: "Connections", reporting: "Reporting chat", setup: "Setup" };
   let { initialOrg, initialRecording, initialView }: { initialOrg: string; initialRecording: string; initialView: string } = $props();
 
   let selectedOrg = $state(untrack(() => initialOrg.toLowerCase()));
@@ -48,12 +49,11 @@
   let savingName = $state(false);
   let teamName = $state("");
   let inviteEmail = $state("");
-  let checkoutMessage = $state("");
 
   const can = (key: string) => permissions.includes(key);
 
   function parseView(value: string): View {
-    return value === "activity" || value === "recordings" || value === "reporting" || value === "setup" ? value : "review";
+    return value === "activity" || value === "recordings" || value === "connections" || value === "reporting" || value === "setup" ? value : "review";
   }
 
   async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -183,7 +183,6 @@
     notice = "";
     teamName = "";
     inviteEmail = "";
-    checkoutMessage = "";
     adminInvitePath = "";
     nameError = "";
     nameNotice = "";
@@ -300,14 +299,6 @@
       return;
     }
     await loadAdmin();
-  }
-
-  async function checkout() {
-    if (!organization) return;
-    checkoutMessage = "";
-    const response = await fetch(`/api/orgs/${organization.id}/billing/checkout`, { method: "POST" });
-    const body = await response.json();
-    checkoutMessage = body.error ?? "Checkout did not start";
   }
 
 </script>
@@ -435,14 +426,7 @@
               {/if}
 
               {#if can("billing.manage")}
-                <section class="flex flex-col gap-2">
-                  <h2 class="text-2xl">Billing</h2>
-                  <p class="text-sm text-stone-600">Checkout stays off until billing is configured.</p>
-                  <button class="w-fit ui-button" type="button" onclick={checkout}>Start checkout</button>
-                  {#if checkoutMessage}
-                    <p class="text-sm">{checkoutMessage}</p>
-                  {/if}
-                </section>
+                <Billing organizationId={organization.id} />
               {/if}
 
             </div>

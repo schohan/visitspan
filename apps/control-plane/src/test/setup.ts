@@ -14,6 +14,7 @@ export function testMongoUri(): string {
 }
 
 beforeAll(async () => {
+  process.env.VISITSPAN_EMAIL_ENABLED = "false";
   process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret";
   process.env.BETTER_AUTH_URL = "http://localhost:4321";
   process.env.BOOTSTRAP_ADMIN_EMAIL = "admin@visitspan.test";

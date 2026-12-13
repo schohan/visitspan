@@ -6,9 +6,11 @@ import { HttpError } from "@/lib/errors";
 import { runMigrations } from "@/lib/modules/rbac/migrate";
 import { seedPlatform } from "@/lib/modules/rbac/seed";
 
+let stopDaily: (() => void) | undefined;
 let bootPromise: Promise<void> | null = null;
 
 export function resetBoot(): void {
+  stopDaily?.();
   bootPromise = null;
 }
 
@@ -26,6 +28,10 @@ async function getMongoAndBoot(): Promise<void> {
   const { getMongoDb } = await import("@/lib/db-config");
   const db = await getMongoDb();
   await runBoot(db);
+  if (process.env.NODE_ENV !== "test") {
+    const { startDailyReports } = await import("@/lib/modules/premises/daily");
+    stopDaily = startDailyReports(db);
+  }
 }
 
 export async function runBoot(db: Db): Promise<void> {

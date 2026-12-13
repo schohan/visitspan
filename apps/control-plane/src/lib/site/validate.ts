@@ -249,7 +249,7 @@ export function parsePlansConfig(input: unknown): { value: PlansConfig | null; i
 }
 
 const SLUG_PATTERN = /^[a-z][a-z0-9-]{0,39}$/;
-const RESERVED_SLUGS = new Set(["api", "app", "login", "signup", "pricing", "contact", "help"]);
+const RESERVED_SLUGS = new Set(["api", "app", "login", "signup", "pricing", "contact", "help", "recover"]);
 const COMPANY_TOKENS: (keyof LegalCompany)[] = ["name", "legalName", "address", "email", "privacyEmail", "governingLaw"];
 
 /** Replaces {{name}}, {{email}}, and the other company tokens in legal text. */

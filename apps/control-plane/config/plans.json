@@ -7,7 +7,7 @@
     {
       "id": "free",
       "name": "Starter",
-      "tagline": "Try Visitspan on one premises.",
+      "tagline": "Try manual uploads at your hotel.",
       "visible": true,
       "highlighted": false,
       "badge": null,
@@ -15,18 +15,18 @@
       "limits": { "seats": 5, "teams": 3 },
       "features": [
         "Up to 5 seats and 3 teams",
-        "MP4 upload and batch processing",
+        "MP4 and MOV uploads",
         "Entry and exit counts",
         "Visit duration and occupancy",
         "Reporting chat",
-        "Community support"
+        "Setup and troubleshooting guides"
       ],
       "cta": { "label": "Start free", "href": "/signup" }
     },
     {
       "id": "team",
       "name": "Team",
-      "tagline": "For a business with a few locations.",
+      "tagline": "For hotel teams managing several entrances.",
       "visible": true,
       "highlighted": true,
       "badge": "Most popular",
@@ -35,7 +35,7 @@
       "features": [
         "Everything in Starter",
         "Up to 25 seats and 10 teams",
-        "Multiple locations and cameras",
+        "Folder sync for scheduled exports",
         "Manual review and corrections",
         "API keys",
         "WhatsApp reporting pilot",
@@ -46,7 +46,7 @@
     {
       "id": "platform",
       "name": "Platform",
-      "tagline": "For operators running many sites.",
+      "tagline": "For groups managing multiple hotels.",
       "visible": true,
       "highlighted": false,
       "badge": null,

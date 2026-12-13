@@ -24,6 +24,7 @@
     "astro": "5.18.2",
     "better-auth": "1.7.15",
     "mongodb": "6.21.0",
+    "stripe": "^23.3.0",
     "svelte": "5.57.3"
   },
   "devDependencies": {

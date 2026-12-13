@@ -24,7 +24,7 @@
 
   let {
     organizationId, locations, cameras, hasRecording, canViewLocations, canViewCameras, canManageLocations,
-    canManageCameras, loading, loadError, onretry, onlocation, oncamera, ontest, onrecordings,
+    canManageCameras, loading, loadError, onretry, onlocation, oncamera, ontest, onrecordings, onconnect,
   }: {
     organizationId: string;
     locations: Location[];
@@ -40,6 +40,7 @@
     onlocation: (item: Location) => void;
     oncamera: (item: Camera) => void;
     ontest: (id: string) => Promise<void>;
+    onconnect?: (() => void) | undefined;
     onrecordings: (upload: boolean) => void;
   } = $props();
 
@@ -66,7 +67,7 @@
   const showCameraForm = $derived(cameraForm ?? !hasCamera);
   const currentStage = $derived<Stage | null>(!hasLocation && !hasCamera ? "location" : !hasCamera ? "camera" : hasRecording === false ? "recording" : null);
   const steps = $derived([
-    { id: "location", label: "Add a location", done: hasLocation || hasCamera },
+    { id: "location", label: "Add your property", done: hasLocation || hasCamera },
     { id: "camera", label: "Add a camera", done: hasCamera },
     { id: "recording", label: "Upload a recording", done: hasRecording === true },
   ]);
@@ -178,10 +179,10 @@
       <section class="ui-panel overflow-hidden" aria-labelledby="recording-setup-heading">
         <div class="flex flex-wrap items-center justify-between gap-4 bg-[var(--ui-surface-subtle)] px-5 py-5 sm:px-6">
           <div>
-            <h2 id="recording-setup-heading" class="text-2xl">{currentStage ? "Get ready to count visits" : "Recording setup complete"}</h2>
+            <h2 id="recording-setup-heading" class="text-2xl">{currentStage ? "Set up your first hotel recording" : "Recording setup complete"}</h2>
             <p class="mt-1 text-muted">{currentStage
-              ? "Add a location and camera, then upload footage to count entries and exits."
-              : "Your workspace has a location, camera, and recording."}</p>
+              ? "Add your property and a fixed entrance camera, then try a short clip."
+              : "Open Recordings to check processing and compare the counts with your clip."}</p>
           </div>
           {#if hasCamera}
             <button id="setup-recording-action" class="ui-button ui-button--primary" type="button" onclick={() => onrecordings(!hasRecording)}>
@@ -203,6 +204,15 @@
             </li>
           {/each}
         </ol>
+        {#if hasCamera && onconnect}
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4 sm:px-6">
+            <div class="max-w-lg">
+              <h3 class="font-semibold">Send future recordings automatically</h3>
+              <p class="text-sm text-muted">For scheduled DVR or NVR exports, connect a dedicated folder on a hotel computer. Use one folder per camera.</p>
+            </div>
+            <button class="ui-button" type="button" onclick={onconnect}>Connect a folder</button>
+          </div>
+        {/if}
         <p class="border-t border-line px-5 py-3 text-sm text-muted sm:px-6">Using a DVR or NVR? <a class="ui-link" href="/help#export" target="_blank" rel="noopener">Learn how to export a recording ↗</a></p>
       </section>
     {:else if canViewCameras && canManageCameras && hasCamera}

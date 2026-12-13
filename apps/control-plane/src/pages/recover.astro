@@ -1,0 +1,12 @@
+---
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+import PasswordForm from "../components/auth/PasswordForm.svelte";
+import { emailEnabled } from "@/lib/mail";
+Astro.response.headers.set("cache-control", "private, no-store");
+Astro.response.headers.set("referrer-policy", "no-referrer");
+const reset = Astro.url.searchParams.has("token");
+---
+<MarketingLayout title="Password recovery · Visitspan">
+  {emailEnabled() ? <PasswordForm client:load mode={reset ? "reset" : "request"} invalid={Astro.url.searchParams.has("error")} /> :
+    <p class="mx-auto max-w-md px-6 py-16">Email recovery is unavailable. Contact your administrator.</p>}
+</MarketingLayout>

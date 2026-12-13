@@ -3,6 +3,8 @@
   import type { Snippet } from "svelte";
   import Onboarding from "./Onboarding.svelte";
   import ProcessingDiagnostics from "./ProcessingDiagnostics.svelte";
+  import DailyReports from "./DailyReports.svelte";
+  import Connections from "./Connections.svelte";
   import Recordings from "./Recordings.svelte";
   import Results from "./Results.svelte";
   import ReportingChat from "./ReportingChat.svelte";
@@ -79,7 +81,7 @@
     organizationName: string;
     permissions: string[];
     settings: Settings | undefined;
-    view: "review" | "activity" | "recordings" | "reporting" | "setup";
+    view: "review" | "activity" | "recordings" | "connections" | "reporting" | "setup";
     recordingId: string;
     onchanged: () => Promise<void> | void;
     organizationPicker: Snippet;
@@ -93,6 +95,7 @@
   let notice = $state("");
   let occupancy = $state<Occupancy | null>(null);
   let locations = $state<Location[]>([]);
+  const canConnect = $derived(["camera.manage", "camera.view", "apikey.create", "apikey.revoke"].every(can));
   let cameras = $state<Camera[]>([]);
   let camerasLoaded = $state(false);
   let loadingEquipment = $state(true);
@@ -222,6 +225,7 @@
   });
 
   $effect(() => {
+    if (view === "connections" && !canConnect) view = "review";
     if (view === "recordings" && !can("camera.view")) view = "review";
     if (view === "reporting" && !can("analytics.view")) view = "review";
   });
@@ -402,6 +406,9 @@
       {#if can("camera.view")}
         <button class="ui-tab" type="button" aria-current={view === "recordings" ? "page" : undefined} onclick={() => (view = "recordings")}>Recordings</button>
       {/if}
+      {#if canConnect}
+        <button class="ui-tab" type="button" aria-current={view === "connections" ? "page" : undefined} onclick={() => (view = "connections")}>Connections</button>
+      {/if}
       {#if can("analytics.view")}
         <button class="ui-tab" type="button" aria-current={view === "reporting" ? "page" : undefined} onclick={() => (view = "reporting")}>Reporting chat</button>
       {/if}
@@ -417,6 +424,13 @@
   {/if}
   {#if notice}
     <p class="text-sm">{notice}</p>
+  {/if}
+
+  {#if canConnect}
+    {#key organizationId}
+      <Connections {organizationId} {cameras} {locations} visible={view === "connections"}
+        onopen={() => view = "connections"} onsetup={() => view = "setup"} onrecordings={() => view = "recordings"} />
+    {/key}
   {/if}
 
   {#if view === "review"}
@@ -444,7 +458,11 @@
   {/if}
 
   {#if view === "activity"}
-  <h1 class="ui-page-title">Today’s activity</h1>
+  <h1 class="ui-page-title">Activity</h1>
+  {#if can("analytics.view")}
+    {#key organizationId}<DailyReports {organizationId} />{/key}
+  {/if}
+  <h2 class="text-2xl">Today’s activity</h2>
   {#if occupancy}
     <div class="grid gap-3 sm:grid-cols-4">
       <article class="ui-panel p-4">
@@ -570,7 +588,7 @@
 
   {#if view === "setup"}
   <header>
-    <h1 id="workspace-setup-heading" class="ui-page-title" tabindex="-1">Organization setup</h1>
+    <h1 id="workspace-setup-heading" class="ui-page-title" tabindex="-1">Hotel setup</h1>
     <p class="mt-1 text-muted">{organizationName}</p>
   </header>
   {@render organizationInvite()}
@@ -580,7 +598,7 @@
     loading={loadingEquipment} loadError={equipmentError} onretry={retryEquipment}
     onlocation={(item) => (locations = [...locations, item])}
     oncamera={(item) => (cameras = [...cameras, item])}
-    ontest={testCamera} onrecordings={openSetupRecordings} />
+    ontest={testCamera} onconnect={canConnect ? () => view = "connections" : undefined} onrecordings={openSetupRecordings} />
   {@render organizationSetup()}
 
   {#if can("person.view")}

@@ -1,3 +1,4 @@
+import { emailEnabled, mailConfig, sendMail } from "./mail";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { ObjectId } from "mongodb";
@@ -25,6 +26,8 @@ async function createAuth() {
   if (!secret) throw new Error("BETTER_AUTH_SECRET is required");
   const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 
+  const mail = emailEnabled();
+  if (mail) mailConfig();
   return betterAuth({
     secret,
     baseURL,
@@ -32,6 +35,26 @@ async function createAuth() {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
+      requireEmailVerification: mail,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: mail ? async ({ user, url }) => {
+        await sendMail(user.email, "Reset your Visitspan password",
+          `Choose a new password within one hour.\n\n${url}\n\nIf you did not request this change, ignore this message.`);
+      } : undefined,
+      resetPasswordTokenExpiresIn: 3600,
+    },
+    emailVerification: mail ? {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+      expiresIn: 3600,
+      async sendVerificationEmail({ user, url }) {
+        await sendMail(user.email, "Verify your Visitspan email",
+          `Confirm your email address within one hour to open your workspace.\n\n${url}\n\nIf you didn’t create a Visitspan account, ignore this message.`);
+      },
+    } : undefined,
+    user: {
+      changeEmail: { enabled: false },
     },
     rateLimit: {
       enabled: process.env.NODE_ENV === "production",
