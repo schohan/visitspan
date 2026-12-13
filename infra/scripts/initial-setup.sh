@@ -44,12 +44,17 @@ $home_dir, installs cron jobs, and deploys the stack.
                         Needs BETTER_AUTH_URL=https://your-domain in the
                         environment and DNS pointing at this server. The
                         control plane then stays on 127.0.0.1.
+  --cp-port PORT        Control plane port. Default 3000. Also read from CP_PORT.
+  --api-port PORT       Execution API port. Default 8000. Also read from EXEC_API_PORT.
+  --db-port PORT        MongoDB published port. Default 27017. Also read from MONGO_PORT.
+                        The three ports must differ. Change them later with:
+                        visitspan ports set cp=3100 api=8100 db=27117
   --no-cron             Do not install the backup, health check, and prune jobs.
 
-Environment, read on the first run only: BETTER_AUTH_URL, CP_BIND, CP_PORT,
-MONGO_PORT, COMPOSE_PROJECT_NAME. The project name defaults to the name of
-$home_dir, so a second environment is another folder with another CP_PORT and
-MONGO_PORT.
+Environment, read on the first run only: BETTER_AUTH_URL, CP_BIND,
+EXEC_API_BIND, MONGO_BIND, COMPOSE_PROJECT_NAME. The project name defaults to
+the name of $home_dir, so a second environment is another folder with its own
+ports.
 EOF
   exit 2
 }
@@ -59,6 +64,8 @@ data_dir=${VISITSPAN_DATA_DIR:-$home_dir/data}
 proxy=${PROXY:-none}
 cp_bind=${CP_BIND:-}
 cp_port=${CP_PORT:-3000}
+api_port=${EXEC_API_PORT:-8000}
+db_port=${MONGO_PORT:-27017}
 auth_url=${BETTER_AUTH_URL:-}
 db_name=${MONGODB_DB:-visitspan}
 install_cron=1
@@ -86,6 +93,21 @@ while [[ $# -gt 0 ]]; do
       proxy=$2
       shift 2
       ;;
+    --cp-port)
+      [[ $# -ge 2 ]] || die "--cp-port needs a port number."
+      cp_port=$2
+      shift 2
+      ;;
+    --api-port)
+      [[ $# -ge 2 ]] || die "--api-port needs a port number."
+      api_port=$2
+      shift 2
+      ;;
+    --db-port)
+      [[ $# -ge 2 ]] || die "--db-port needs a port number."
+      db_port=$2
+      shift 2
+      ;;
     --no-cron) install_cron=0; shift ;;
     *) die "Unknown argument: $1" ;;
   esac
@@ -104,11 +126,16 @@ default_project_name() {
 }
 
 create_env() {
-  local password auth_secret service_token camera_key project
+  local password auth_secret service_token camera_key project p
   [[ "$admin_email" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || die "Set a valid --admin-email."
-  [[ "$cp_port" =~ ^[0-9]+$ ]] || die "CP_PORT must be a number."
   [[ "$db_name" =~ ^[A-Za-z0-9_-]+$ ]] || die "MONGODB_DB must contain only letters, numbers, underscores, and hyphens."
   [[ "$proxy" == "none" || "$proxy" == "caddy" ]] || die "--proxy must be caddy or none."
+  (CP_PORT=$cp_port EXEC_API_PORT=$api_port MONGO_PORT=$db_port PROXY=$proxy validate_ports)
+  for p in "$cp_port" "$api_port" "$db_port"; do
+    if port_in_use "$p"; then
+      die "Port $p is already in use on this host. Choose another with --cp-port, --api-port, or --db-port."
+    fi
+  done
   command -v openssl >/dev/null 2>&1 || die "Install openssl."
   project=${COMPOSE_PROJECT_NAME:-$(default_project_name)}
 
@@ -152,10 +179,15 @@ EOF
   append_env COMPOSE_PROJECT_NAME "$project"
   append_env VISITSPAN_RELEASE current
   append_env PROXY "$proxy"
+  # Every port and interface in one block. Change them with: visitspan ports
+  printf '\n# --- Ports and interfaces (change with: visitspan ports set ...) ---\n' >> "$env_file"
   append_env CP_BIND "$cp_bind"
   append_env CP_PORT "$cp_port"
+  append_env EXEC_API_BIND "${EXEC_API_BIND:-127.0.0.1}"
+  append_env EXEC_API_PORT "$api_port"
   append_env MONGO_BIND "${MONGO_BIND:-127.0.0.1}"
-  append_env MONGO_PORT "${MONGO_PORT:-27017}"
+  append_env MONGO_PORT "$db_port"
+  printf '# --- end ports ---\n\n' >> "$env_file"
   append_env BETTER_AUTH_URL "$auth_url"
   append_env BETTER_AUTH_SECRET "$auth_secret"
   append_env BOOTSTRAP_ADMIN_EMAIL "$admin_email"

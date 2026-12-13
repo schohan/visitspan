@@ -70,6 +70,16 @@
   let cameraId = $state("");
   let sourceStart = $state("");
   let error = $state("");
+  let selectedFiles = $state<FileList>();
+  const fileProblem = $derived.by(() => {
+    if (!selectedFiles?.length) return "";
+    if (selectedFiles.length > 8) return "Choose up to 8 files. Upload the rest in another batch.";
+    for (const file of selectedFiles) {
+      if (!file.size) return file.name + " is empty. Export the clip again.";
+      if (!/\.(mp4|mov)$/i.test(file.name)) return file.name + " needs to be exported as MP4 or MOV.";
+    }
+    return "";
+  });
   let uploadError = $state("");
   let notice = $state("");
   let busy = $state("");
@@ -181,7 +191,7 @@
   async function upload(event: SubmitEvent) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (!(form instanceof HTMLFormElement) || !cameraId || busy) return;
+    if (!(form instanceof HTMLFormElement) || !cameraId || busy || fileProblem) return;
     busy = "upload";
     uploadError = "";
     error = "";
@@ -216,6 +226,7 @@
       : items.some((item) => item.directionCount) ? "Recordings saved. People counts will update here." : uploadNotice(items);
     const input = form.querySelector('input[type="file"]');
     if (input instanceof HTMLInputElement) input.value = "";
+    selectedFiles = undefined;
     sourceStart = "";
     search = "";
     highlighted = (unsupported[0] ?? items[0])?.id ?? "";
@@ -457,19 +468,28 @@
         </label>
         <div class="grid min-w-0 gap-1.5 text-sm">
           <label for="upload-files" class="font-semibold">Video files</label>
-          <input id="upload-files" class="ui-field w-full" name="file" type="file" accept="video/mp4,video/quicktime,.mp4,.mov" aria-describedby="file-hint" multiple required disabled={busy === "upload"} />
-          <p id="file-hint" class="text-muted">Up to 8 files in MP4 or MOV format.</p>
+          <input id="upload-files" bind:files={selectedFiles} onchange={() => uploadError = ""} class="ui-field w-full" name="file" type="file" accept="video/mp4,video/quicktime,.mp4,.mov" aria-describedby="file-hint" multiple required disabled={busy === "upload"} />
+          <p id="file-hint" class="text-muted">Up to 8 MP4 or MOV files from one camera. <a class="ui-link" href="/help#export" target="_blank" rel="noopener">Export instructions ↗</a></p>
+          {#if fileProblem}
+            <p role="alert" class="text-accent break-all">{fileProblem}</p>
+          {:else if selectedFiles?.length}
+            <ul class="grid gap-1 text-muted" aria-label="Selected recordings">
+              {#each Array.from(selectedFiles) as file}
+                <li class="flex justify-between gap-2"><span class="break-all">{file.name}</span><span class="shrink-0">{(file.size / 1000000).toFixed(1)} MB</span></li>
+              {/each}
+            </ul>
+          {/if}
         </div>
         <div class="grid min-w-0 gap-1.5 text-sm">
           <label for="upload-start" class="font-semibold">Recording start</label>
           <input id="upload-start" class="ui-field w-full" type="datetime-local" bind:this={startField} bind:value={sourceStart} aria-describedby="start-hint" disabled={busy === "upload"} />
-          <p id="start-hint" class="text-muted">Leave blank to use each video’s embedded timestamp or, if it’s missing, the file’s last-modified time.</p>
+          <p id="start-hint" class="text-muted">A manual start applies to every selected file in your browser’s time zone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Leave blank to use each video’s embedded timestamp or, if it’s missing, the file’s last-modified time.</p>
         </div>
         {#if uploadError}<p class="text-sm text-accent" role="alert">{uploadError}</p>{/if}
       </div>
       <footer class="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4 sm:px-6">
         <button class="ui-button" type="button" onclick={() => uploadDialog?.close()} disabled={busy === "upload"}>Cancel</button>
-        <button class="ui-button ui-button--primary" type="submit" disabled={busy !== ""}>
+        <button class="ui-button ui-button--primary" type="submit" disabled={busy !== "" || !!fileProblem}>
           {busy === "upload" ? "Uploading…" : "Upload and count"}
         </button>
       </footer>

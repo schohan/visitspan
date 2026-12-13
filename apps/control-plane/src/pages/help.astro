@@ -1,0 +1,41 @@
+---
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+
+const steps = [
+  { id: "property", title: "Set up your hotel", body: "Create an account and use your hotel or group name for the organization. In Setup, add a location for the property. Confirm its time zone and choose 24-hour operation if the entrance is always open." },
+  { id: "camera", title: "Add a lobby camera", body: "Choose Add camera, select the property and give the camera a recognizable name, such as Main lobby north. Choose the role that matches the doorway. Use a fixed view where you can see people on both sides of the entrance." },
+  { id: "export", title: "Export from a DVR or NVR", body: "In your recorder’s playback screen, select the matching channel and a short interval with a few people walking through the door. Note the local start time. Choose Export or Backup and save a video file to your computer. Start with MP4 and H.264 if available. Play the clip locally to check the view and time." },
+  { id: "upload", title: "Upload the recording", body: "Open Recordings, select Upload recordings and choose the matching camera. Select up to eight MP4 or MOV files. Leave the start blank to use each clip’s embedded time or file modification time. If exporting changed the timestamp, upload each clip separately and enter its start in your browser’s time zone. Select Upload and count." },
+  { id: "results", title: "Check your first counts", body: "Return to Recordings and check the status. When counts appear, select Review and compare the estimates with the clip. If entries and exits appear reversed, check the camera view and direction before uploading more. Counts describe the recorded interval, not occupied rooms or unique guests." },
+];
+---
+<MarketingLayout title="Hotel setup guide · Visitspan" current="help" description="Export hotel CCTV recordings, set up a camera and review your first entrance counts.">
+  <div class="mx-auto max-w-6xl px-6 py-10 sm:py-16">
+    <p class="text-sm font-semibold text-accent">Help center / Getting started</p>
+    <h1 class="ui-page-title mt-4 max-w-3xl text-4xl sm:text-5xl">Your first hotel recording</h1>
+    <p class="mt-4 max-w-2xl text-lg text-muted">Use a short clip you have permission to upload. Visitspan accepts manual file exports. Automatic folder sync and direct recorder imports are coming soon.</p>
+    <div class="mt-10 grid items-start gap-10 lg:grid-cols-[17rem_1fr]">
+      <nav aria-label="Guide sections" class="ui-panel grid gap-3 p-5 lg:sticky lg:top-6">
+        {steps.map(({id,title},i) => <a class="ui-link" href={'#'+id}>{i+1}. {title}</a>)}
+        <a class="ui-link" href="#troubleshooting">Troubleshooting</a>
+        <a class="ui-button ui-button--primary mt-2" href="/app">Open workspace</a>
+        <a class="ui-button" href="/signup">Create account</a>
+      </nav>
+      <article class="max-w-2xl">
+        {steps.map(({id,title,body},i) => (
+          <section id={id} class="mb-7 scroll-mt-6 border-b border-line pb-7">
+            <h2 class="flex items-center gap-3 text-2xl"><span class="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-sm text-paper">{i+1}</span>{title}</h2>
+            <p class="mt-3 leading-7 text-muted">{body}</p>
+          </section>
+        ))}
+        <h2 id="troubleshooting" class="mb-4 text-2xl">Troubleshooting</h2>
+        {[
+          ["My recorder only exports a proprietary file", "Ask your recorder administrator for a standard MP4 or MOV export using H.264 or H.265. Changing the filename extension won’t convert the video."],
+          ["I can’t find my camera", "Check the property and confirm the camera is active in Setup. If you cannot add cameras or upload files, ask your workspace administrator for access."],
+          ["My recording is marked unsupported", "Export a short MP4 clip with H.264, verify it plays on your computer and try the new file. Keep the original until you’ve checked the results."],
+          ["My recording shows the wrong time", "Compare the recorder clock with your computer’s time zone. File modification time can reflect the export time. For future uploads, enter the start manually for one clip at a time."]
+        ].map(([question,answer]) => <details class="border-b border-line py-4"><summary class="cursor-pointer font-semibold">{question}</summary><p class="mt-3 leading-7 text-muted">{answer}</p></details>)}
+      </article>
+    </div>
+  </div>
+</MarketingLayout>

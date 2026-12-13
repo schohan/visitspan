@@ -1,7 +1,21 @@
 ---
 import "../styles/theme.css";
+import { footerLegalPages, loadLegal, loadPublicSite } from "@/lib/site/config";
 
-const { title = "Visitspan" } = Astro.props;
+type Props = {
+  title?: string;
+  description?: string;
+  /** Marks the matching nav link as the current page. */
+  current?: "home" | "pricing" | "help";
+};
+
+const { title = "Visitspan", description, current } = Astro.props;
+const content = loadPublicSite();
+const brand = content?.site.brand;
+const metaDescription = description ?? brand?.description ?? "";
+const footer = content?.site.footer;
+const legalPages = footerLegalPages(loadLegal());
+const year = new Date().getFullYear();
 ---
 
 <html lang="en">
@@ -9,15 +23,50 @@ const { title = "Visitspan" } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
+    {metaDescription && <meta name="description" content={metaDescription} />}
+    <meta property="og:title" content={title} />
+    {metaDescription && <meta property="og:description" content={metaDescription} />}
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#f8f6f2" />
   </head>
-  <body>
-    <header class="flex items-center justify-between px-6 py-5">
-      <a class="ui-brand" href="/">Visitspan</a>
-      <nav class="flex gap-4 text-sm">
-        <a class="ui-link" href="/login">Sign in</a>
-        <a class="ui-link" href="/signup">Create account</a>
+  <body class="flex min-h-screen flex-col">
+    <a class="ui-button sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50" href="#main-content">Skip to content</a>
+    <header class="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-5">
+      <a class="ui-brand" href="/">{brand?.name ?? "Visitspan"}</a>
+      <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" aria-label="Main">
+        <a class="ui-tab" href="/#features">Features</a>
+        <a class="ui-tab" href="/pricing" aria-current={current === "pricing" ? "page" : undefined}>Pricing</a>
+        <a class="ui-tab" href="/help" aria-current={current === "help" ? "page" : undefined}>Help center</a>
+        <a class="ui-tab" href="/login">Sign in</a>
+        <a class="ui-button ui-button--primary" href="/signup">Create account</a>
       </nav>
     </header>
-    <slot />
+    <main id="main-content" class="flex-1" tabindex="-1">
+      <slot />
+    </main>
+    <footer class="border-t border-line bg-panel">
+      <div class="mx-auto grid max-w-6xl gap-6 px-6 py-8 text-sm text-muted">
+        <div class="flex flex-wrap items-start justify-between gap-x-10 gap-y-5">
+          <p class="max-w-xs">{footer?.note ?? "Visitspan"}</p>
+          <div class="flex flex-wrap gap-x-12 gap-y-5">
+            <nav class="grid content-start gap-2" aria-label="Footer">
+              <p class="text-xs font-semibold tracking-wide text-ink uppercase">Product</p>
+              {footer?.links.map((link) => <a class="ui-link w-fit" href={link.href}>{link.label}</a>)}
+            </nav>
+            {
+              legalPages.length > 0 && (
+                <nav class="grid content-start gap-2" aria-label="Legal">
+                  <p class="text-xs font-semibold tracking-wide text-ink uppercase">Legal</p>
+                  {legalPages.map((page) => (
+                    <a class="ui-link w-fit" href={`/${page.slug}`}>{page.footerLabel}</a>
+                  ))}
+                </nav>
+              )
+            }
+          </div>
+        </div>
+        <p class="border-t border-line pt-5 text-xs">&copy; {year} {brand?.name ?? "Visitspan"}. All rights reserved.</p>
+      </div>
+    </footer>
   </body>
 </html>

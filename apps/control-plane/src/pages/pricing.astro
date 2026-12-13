@@ -1,0 +1,29 @@
+---
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+import Pricing from "../marketing/Pricing.astro";
+import Faq from "../marketing/Faq.astro";
+import FinalCta from "../marketing/FinalCta.astro";
+import Unavailable from "../marketing/Unavailable.astro";
+import { loadPublicSite } from "@/lib/site/config";
+
+const content = loadPublicSite();
+if (!content) Astro.response.status = 503;
+---
+
+<MarketingLayout
+  title={content ? `Pricing · ${content.site.brand.name}` : "Pricing"}
+  description={content?.site.pricing.intro}
+  current="pricing"
+>
+  {
+    content ? (
+      <>
+        <Pricing copy={content.site.pricing} plans={content.plans} level="h1" />
+        <Faq {...content.site.faq} />
+        <FinalCta {...content.site.cta} />
+      </>
+    ) : (
+      <Unavailable />
+    )
+  }
+</MarketingLayout>

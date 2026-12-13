@@ -28,10 +28,13 @@ RUN pnpm install --frozen-lockfile
 
 COPY apps/control-plane/astro.config.mjs apps/control-plane/tsconfig.json apps/control-plane/
 COPY apps/control-plane/src apps/control-plane/src
+# Public site content and plans. Edited as JSON; read at request time, not build time.
+COPY apps/control-plane/config apps/control-plane/config
 RUN pnpm --filter @visitspan/control-plane build
 
 WORKDIR /app/apps/control-plane
 
+# Defaults only. Compose sets PORT from CP_PORT in the env file.
 ENV HOST=0.0.0.0
 ENV PORT=3000
 ENV NODE_ENV=production

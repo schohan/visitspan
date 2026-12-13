@@ -203,6 +203,7 @@
             </li>
           {/each}
         </ol>
+        <p class="border-t border-line px-5 py-3 text-sm text-muted sm:px-6">Using a DVR or NVR? <a class="ui-link" href="/help#export" target="_blank" rel="noopener">Learn how to export a recording ↗</a></p>
       </section>
     {:else if canViewCameras && canManageCameras && hasCamera}
       <section class="ui-panel flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6" aria-label="Recording setup">
@@ -219,7 +220,7 @@
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 id="setup-locations" class="text-2xl">Locations</h2>
-              <p class="mt-1 text-sm text-muted">The places your cameras monitor.</p>
+              <p class="mt-1 text-sm text-muted">Add each hotel as a location. Check its local time zone and opening hours.</p>
             </div>
             {#if canManageLocations && !showLocationForm}
               <button id="setup-add-location" class="ui-button" type="button" onclick={() => {
@@ -244,7 +245,7 @@
             <form class="grid gap-4" onsubmit={addLocation} aria-busy={saving === "location"}>
               <label class="grid gap-2 text-sm font-semibold">
                 Location name
-                <input class="ui-field text-base" id="setup-location-name" placeholder="e.g. Main building" bind:value={locationName} required maxlength="80" readonly={saving === "location"} />
+                <input class="ui-field text-base" id="setup-location-name" placeholder="e.g. Grand Plaza Midtown" bind:value={locationName} required maxlength="80" readonly={saving === "location"} />
               </label>
               <label class="grid gap-2 text-sm font-semibold">
                 Time zone
@@ -287,7 +288,7 @@
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 id="setup-cameras" class="text-2xl">Cameras</h2>
-              <p class="mt-1 text-sm text-muted">Use a fixed camera that faces the path people walk.</p>
+              <p class="mt-1 text-sm text-muted">Choose a fixed camera with a clear view of the doorway. Adding a camera labels your uploads. It does not sync footage automatically.</p>
             </div>
             {#if canManageCameras && hasLocation && !showCameraForm}
               <button id="setup-add-camera" class="ui-button" type="button" onclick={() => {
@@ -325,7 +326,7 @@
             <form class="grid gap-4" onsubmit={addCamera} aria-busy={saving === "camera"}>
               <label class="grid gap-2 text-sm font-semibold">
                 Camera name
-                <input class="ui-field text-base" id="setup-camera-name" placeholder="e.g. Front door" bind:value={cameraName} required maxlength="80" readonly={saving === "camera"} />
+                <input class="ui-field text-base" id="setup-camera-name" placeholder="e.g. Main lobby entrance" bind:value={cameraName} required maxlength="80" readonly={saving === "camera"} />
               </label>
               <label class="grid gap-2 text-sm font-semibold">
                 Location

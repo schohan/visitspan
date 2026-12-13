@@ -75,9 +75,59 @@ load_env() {
   set +a
 }
 
+valid_port() {
+  [[ "$1" =~ ^[0-9]+$ ]] && [[ "$1" -ge 1 && "$1" -le 65535 ]]
+}
+
+# True when something on this host already accepts connections on the port.
+port_in_use() {
+  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+}
+
+# Set KEY="value" in the env file, keeping its mode and every other line.
+# Appends the key when it is not there yet.
+set_env_var() {
+  local key=$1 value=$2 tmp
+  reject_env_value "$key" "$value"
+  [[ -f "$env_file" ]] || die "Missing $env_file."
+  tmp=$(mktemp "$env_file.XXXXXX")
+  if KEY=$key VALUE=$value awk '
+    BEGIN { key = ENVIRON["KEY"]; value = ENVIRON["VALUE"]; found = 0 }
+    index($0, key "=") == 1 { print key "=\"" value "\""; found = 1; next }
+    { print }
+    END { if (!found) print key "=\"" value "\"" }
+  ' "$env_file" > "$tmp"; then
+    chmod 600 "$tmp"
+    mv "$tmp" "$env_file"
+  else
+    rm -f "$tmp"
+    die "Could not update $env_file."
+  fi
+}
+
+# Check CP_PORT, EXEC_API_PORT, and MONGO_PORT, which must already be set.
+validate_ports() {
+  valid_port "$CP_PORT" || die "CP_PORT must be a port number from 1 to 65535."
+  valid_port "$EXEC_API_PORT" || die "EXEC_API_PORT must be a port number from 1 to 65535."
+  valid_port "$MONGO_PORT" || die "MONGO_PORT must be a port number from 1 to 65535."
+  if [[ "$CP_PORT" == "$EXEC_API_PORT" || "$CP_PORT" == "$MONGO_PORT" || "$EXEC_API_PORT" == "$MONGO_PORT" ]]; then
+    die "CP_PORT ($CP_PORT), EXEC_API_PORT ($EXEC_API_PORT), and MONGO_PORT ($MONGO_PORT) must all differ. Fix them in $env_file or run: visitspan ports set ..."
+  fi
+  if [[ "${PROXY:-none}" == "caddy" ]]; then
+    local p
+    for p in "$CP_PORT" "$EXEC_API_PORT" "$MONGO_PORT"; do
+      if [[ "$p" == "80" || "$p" == "443" ]]; then
+        die "Ports 80 and 443 belong to the Caddy proxy. Pick other ports for the services."
+      fi
+    done
+  fi
+}
+
 apply_defaults() {
   CP_BIND=${CP_BIND:-127.0.0.1}
   CP_PORT=${CP_PORT:-3000}
+  EXEC_API_BIND=${EXEC_API_BIND:-127.0.0.1}
+  EXEC_API_PORT=${EXEC_API_PORT:-8000}
   MONGO_BIND=${MONGO_BIND:-127.0.0.1}
   MONGO_PORT=${MONGO_PORT:-27017}
   MONGODB_DB=${MONGODB_DB:-visitspan}
@@ -100,8 +150,7 @@ apply_defaults() {
     PUBLIC_HOST=${PUBLIC_HOST%%:*}
   fi
   export PUBLIC_HOST=${PUBLIC_HOST:-localhost}
-  [[ "$CP_PORT" =~ ^[0-9]+$ ]] || die "CP_PORT must be a number."
-  [[ "$MONGO_PORT" =~ ^[0-9]+$ ]] || die "MONGO_PORT must be a number."
+  validate_ports
   [[ "$BACKUP_KEEP" =~ ^[0-9]+$ ]] || die "BACKUP_KEEP must be a number, or 0 to keep every archive."
   [[ "$MONGODB_DB" =~ ^[A-Za-z0-9_-]+$ ]] || die "MONGODB_DB must contain only letters, numbers, underscores, and hyphens."
   [[ -n "${VISITSPAN_DATA_DIR:-}" ]] || die "VISITSPAN_DATA_DIR is not set in $env_file."
@@ -137,6 +186,7 @@ ensure_dirs() {
     "$VISITSPAN_DATA_DIR/video-storage" \
     "$VISITSPAN_DATA_DIR/video-artifacts" \
     "$VISITSPAN_DATA_DIR/models" \
+    "$VISITSPAN_DATA_DIR/site-config" \
     "$VISITSPAN_DATA_DIR/backups" \
     "$VISITSPAN_DATA_DIR/mongo" \
     "$VISITSPAN_DATA_DIR/logs"

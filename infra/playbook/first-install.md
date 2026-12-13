@@ -28,7 +28,7 @@ ssh user@your-server 'cd ~/visitspan/app && \
   infra/scripts/initial-setup.sh --admin-email you@example.com --proxy caddy'
 ```
 
-The data directory defaults to `~/visitspan/data`, so no `--data-dir` is needed.
+The data directory defaults to `~/visitspan/data`, so no `--data-dir` is needed. The default ports are 3000 (control plane), 8000 (execution API), and 27017 (MongoDB). If any of them is taken on this host, add `--cp-port`, `--api-port`, or `--db-port`.
 
 Without a proxy, publish the control plane yourself and put your own TLS in front:
 
@@ -50,8 +50,11 @@ To run a second environment on the same host, clone into another folder named fo
 ```bash
 mkdir -p ~/visitspan-dev && git clone <your-repo-url> ~/visitspan-dev/app
 cd ~/visitspan-dev/app
-CP_PORT=3100 MONGO_PORT=27117 infra/scripts/initial-setup.sh --admin-email you@example.com --db visitspan-dev
+infra/scripts/initial-setup.sh --admin-email you@example.com --db visitspan-dev \
+  --cp-port 3100 --api-port 8100 --db-port 27117
 ```
+
+Setup refuses a port that something else already holds, so a clash shows up before anything is built. Ports can be changed later without touching files by hand: see [Change ports](operate.md#change-ports).
 
 Pass `--no-cron` on disposable environments that should not schedule backups.
 

@@ -1,0 +1,65 @@
+---
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+import { loadLegal } from "@/lib/site/config";
+import { fillCompany } from "@/lib/site/validate";
+
+// Legal pages come from config/legal.json. Fixed routes such as /login and
+// /pricing take priority over this one, and legal.json cannot use those slugs.
+const legal = loadLegal();
+const page = legal?.pages.find((candidate) => candidate.slug === Astro.params.slug);
+if (!legal || !page) return new Response(null, { status: 404 });
+
+const fill = (text: string) => fillCompany(text, legal.company);
+const updated = new Date(`${page.updated}T00:00:00Z`).toLocaleDateString("en-US", {
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+  timeZone: "UTC",
+});
+---
+
+<MarketingLayout title={`${page.title} · ${legal.company.name}`} description={fill(page.summary)}>
+  <article class="mx-auto max-w-3xl px-6 pt-10 pb-24">
+    <header class="grid gap-3">
+      <h1 class="ui-page-title text-4xl text-ink">{page.title}</h1>
+      <p class="text-sm text-muted">Last updated {updated}</p>
+      {page.summary && <p class="text-lg text-stone-700">{fill(page.summary)}</p>}
+      {
+        legal.draft && legal.draftNotice && (
+          <p class="rounded-lg border border-line bg-[var(--ui-accent-soft)] px-4 py-3 text-sm text-ink" role="note">
+            {legal.draftNotice}
+          </p>
+        )
+      }
+    </header>
+
+    {
+      page.sections.length > 1 && (
+        <nav class="ui-panel mt-8 p-5" aria-label="On this page">
+          <ol class="grid gap-1.5 text-sm sm:grid-cols-2">
+            {page.sections.map((section, index) => (
+              <li>
+                <a class="ui-link" href={`#section-${index + 1}`}>
+                  {section.heading}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )
+    }
+
+    <div class="mt-10 grid gap-10">
+      {
+        page.sections.map((section, index) => (
+          <section id={`section-${index + 1}`} class="grid scroll-mt-6 gap-3" aria-labelledby={`section-${index + 1}-title`}>
+            <h2 id={`section-${index + 1}-title`} class="text-2xl text-ink">{section.heading}</h2>
+            {section.paragraphs.map((paragraph) => (
+              <p class="leading-relaxed text-stone-700">{fill(paragraph)}</p>
+            ))}
+          </section>
+        ))
+      }
+    </div>
+  </article>
+</MarketingLayout>

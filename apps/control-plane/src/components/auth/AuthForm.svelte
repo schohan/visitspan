@@ -31,6 +31,7 @@
 <form class="mx-auto flex max-w-md flex-col gap-4 px-6 py-16" onsubmit={submit}>
   <h1 class="text-4xl">{mode === "sign-up" ? "Create account" : "Sign in"}</h1>
   {#if mode === "sign-up"}
+    <p class="text-muted">Next, add your hotel and a camera. You can export a recording later. <a class="ui-link" href="/help" target="_blank" rel="noopener">View setup guide ↗</a></p>
     <label class="flex flex-col gap-1 text-sm">
       Name
       <input class="ui-field" bind:value={name} name="name" required />
@@ -46,6 +47,12 @@
   </label>
   {#if error}
     <p class="text-sm text-accent" role="alert">{error}</p>
+  {/if}
+  {#if mode === "sign-up"}
+    <p class="text-xs text-muted">
+      By creating an account you agree to the <a class="ui-link" href="/terms">Terms of Service</a> and acknowledge the
+      <a class="ui-link" href="/privacy">Privacy Policy</a>.
+    </p>
   {/if}
   <button class="ui-button ui-button--primary" disabled={pending} type="submit">
     {pending ? "Working…" : mode === "sign-up" ? "Create account" : "Sign in"}

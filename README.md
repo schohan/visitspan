@@ -15,6 +15,7 @@ Two apps share that database. [The control plane](apps/control-plane/) is the As
 - [Install the detector and process a recording](#install-the-detector-and-process-a-recording)
 - [Processing diagnostics](#processing-diagnostics)
 - [Door-count accuracy](#door-count-accuracy)
+- [Public site and plans](#public-site-and-plans)
 - [Reporting chat](#reporting-chat)
   - [WhatsApp pilot setup](#whatsapp-pilot-setup)
   - [Local WhatsApp testing with Whap](#local-whatsapp-testing-with-whap)
@@ -69,7 +70,11 @@ visitspan deploy --pull   # back up, build, migrate, replace, prune
 visitspan rollback        # run the previous release again
 visitspan backup          # database archive, copied off the machine
 visitspan logs cp -f      # follow the control plane
+visitspan ports           # port and interface of each service
+visitspan ports set cp=3100 api=8100 db=27117 --apply   # change ports
 ```
+
+Ports are not hard-coded anywhere: the control plane (default 3000), execution API (8000), and MongoDB (27017) are three settings in one block of `~/visitspan/.env`. Choose them at install time with `--cp-port`, `--api-port`, and `--db-port`, or change them later with `visitspan ports set`, which validates them and keeps `BETTER_AUTH_URL` in step. The `pnpm dev` and `uvicorn` commands above are local development and use their own ports.
 
 Setup also installs cron jobs for a nightly backup, a five-minute health check that alerts through a webhook, and a weekly image prune. Set `BACKUP_REMOTE` and `ALERT_WEBHOOK_URL` in `~/visitspan/.env` afterward, then run `visitspan restart`.
 
@@ -124,6 +129,24 @@ uv run --project apps/execution-plane --extra counting python -m visitspan_proce
 ```
 
 The tool reports matches, misses, and false positives. It requires at least 0.90 passage F1 for each direction, using a one-second matching tolerance. See the [video-processing specification](apps/control-plane/src/lib/features/video-processing/SPEC.md) for evaluation and scope.
+
+## Public site and plans
+
+The landing page (`/`) and pricing page (`/pricing`) are written from three JSON files in `apps/control-plane/config/`:
+
+| File | Controls |
+| --- | --- |
+| `site.json` | Hero, how it works, features (`available` or `coming-soon`), privacy, FAQ, call to action, footer |
+| `plans.json` | Currency, the "sample pricing" notice, and each plan's price, limits, feature list, and button |
+| `legal.json` | Company details and the legal pages: Terms of Service (`/terms`), Privacy Policy (`/privacy`), Cookie Notice (`/cookies`). Pages with `"footer": true` are linked in the site footer. |
+
+Edit a file and save. The server reads it again on the next request, so there is no rebuild or restart. A file with a mistake is rejected as a whole: the last good version keeps serving and the problems are logged and listed on `/app/admin/plans`, which only a superadmin can open. `GET /api/admin/site-config` returns the same report.
+
+`legal.json` ships as a draft that a lawyer has not reviewed. Fill in the `company` block (`{{name}}`, `{{email}}` and the other tokens in the text come from it), have the text reviewed, then set `"draft": false` to remove the notice. The sign-up form links to `/terms` and `/privacy`, so keep pages with those slugs. `/contact` uses the addresses in `site.json` and `legal.json`.
+
+In `plans.json`, set `"placeholder": false` to remove the "sample pricing" notice, `"visible": false` to hide a plan, and a `price.label` such as `"Custom"` to show text instead of a number. Plan ids `free`, `team`, `platform`, and `enterprise` match the tiers the app enforces. The seat and team numbers on the page are copy only. The superadmin page warns when they differ from the enforced tier limits. Checkout is still off.
+
+On a server, Compose mounts `~/visitspan/data/site-config/` as `SITE_CONFIG_DIR`, so edits survive a deploy. Copy `site.json`, `plans.json`, or `legal.json` from `apps/control-plane/config/` into that folder and edit the copy. A file that is not there falls back to the one in the image. Locally, edit `apps/control-plane/config/` directly, or set `SITE_CONFIG_DIR`.
 
 ## Reporting chat
 

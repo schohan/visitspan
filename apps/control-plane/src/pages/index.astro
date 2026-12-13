@@ -1,8 +1,33 @@
 ---
 import MarketingLayout from "../layouts/MarketingLayout.astro";
 import Hero from "../marketing/Hero.svelte";
+import HowItWorks from "../marketing/HowItWorks.astro";
+import Features from "../marketing/Features.astro";
+import Privacy from "../marketing/Privacy.astro";
+import Pricing from "../marketing/Pricing.astro";
+import Faq from "../marketing/Faq.astro";
+import FinalCta from "../marketing/FinalCta.astro";
+import Unavailable from "../marketing/Unavailable.astro";
+import { loadPublicSite } from "@/lib/site/config";
+
+const content = loadPublicSite();
+if (!content) Astro.response.status = 503;
 ---
 
-<MarketingLayout title="Visitspan">
-  <Hero />
+<MarketingLayout title={content ? `${content.site.brand.name}: ${content.site.brand.tagline}` : "Visitspan"} current="home">
+  {
+    content ? (
+      <>
+        <Hero {...content.site.hero} />
+        <HowItWorks {...content.site.howItWorks} />
+        <Features {...content.site.features} />
+        <Privacy {...content.site.privacy} />
+        <Pricing copy={content.site.pricing} plans={content.plans} />
+        <Faq {...content.site.faq} />
+        <FinalCta {...content.site.cta} />
+      </>
+    ) : (
+      <Unavailable />
+    )
+  }
 </MarketingLayout>

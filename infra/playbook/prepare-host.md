@@ -40,7 +40,7 @@ sudo ufw allow 443/tcp
 sudo ufw enable
 ```
 
-Docker publishes container ports by editing `iptables` directly, so `ufw` rules do **not** protect them. The real protection is the bind address in the env file: `CP_BIND=127.0.0.1` and `MONGO_BIND=127.0.0.1` keep those ports on the server itself, and only Caddy listens on the public interfaces. Never set `MONGO_BIND` to anything else. MongoDB has no authentication.
+Docker publishes container ports by editing `iptables` directly, so `ufw` rules do **not** protect them. The real protection is the bind address in the env file: `CP_BIND`, `EXEC_API_BIND`, and `MONGO_BIND` all default to `127.0.0.1`, which keeps those ports on the server itself, and only Caddy listens on the public interfaces. Never set `MONGO_BIND` to anything else. MongoDB has no authentication. The port numbers are one block in `~/visitspan/.env`, changed with `visitspan ports`; see [Change ports](operate.md#change-ports).
 
 ## Choose the layout, HTTPS, and the public origin
 
@@ -64,7 +64,7 @@ Decide these values and keep them for the first install:
 `CP_BIND` controls where the control plane listens:
 
 - `127.0.0.1` (the default, and what `--proxy caddy` uses) accepts connections only on the server itself.
-- `0.0.0.0` publishes port `3000` on every interface. Use it only with your own proxy or firewall in front, and set `BETTER_AUTH_URL` to the origin operators actually open.
+- `0.0.0.0` publishes `CP_PORT` (default `3000`) on every interface. Use it only with your own proxy or firewall in front, and set `BETTER_AUTH_URL` to the origin operators actually open.
 
 Nothing in this layout needs `sudo`. The containers, including MongoDB and Caddy, run as the SSH user's UID and GID, so every file under `~/visitspan` belongs to that user and the folder can be copied, moved, or deleted without `sudo`.
 

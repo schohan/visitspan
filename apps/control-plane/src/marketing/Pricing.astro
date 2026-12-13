@@ -1,0 +1,29 @@
+---
+import PricingPlans from "./PricingPlans.svelte";
+import { visiblePlans } from "@/lib/site/config";
+import type { PlansConfig, SiteConfig } from "@/lib/site/types";
+
+type Props = {
+  copy: SiteConfig["pricing"];
+  plans: PlansConfig;
+  level?: "h1" | "h2";
+};
+
+const { copy, plans, level = "h2" } = Astro.props as Props;
+const Heading = level;
+---
+
+<section id="pricing" class="mx-auto max-w-6xl px-6 py-20" aria-labelledby="pricing-title">
+  <Heading id="pricing-title" class="ui-page-title max-w-2xl text-4xl text-ink">{copy.title}</Heading>
+  <p class="mt-4 max-w-2xl text-lg text-stone-700">{copy.intro}</p>
+  <div class="mt-12">
+    <PricingPlans
+      client:load
+      plans={visiblePlans(plans)}
+      currency={plans.currency}
+      placeholder={plans.placeholder}
+      notice={plans.notice}
+      yearlyNote={plans.yearlyNote}
+    />
+  </div>
+</section>

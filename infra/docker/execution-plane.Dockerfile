@@ -40,6 +40,7 @@ ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV UV_NO_SYNC=1
 
+# Default only. Compose starts uvicorn on EXEC_API_PORT from the env file.
 EXPOSE 8000
 
 CMD ["python", "-m", "visitspan_processing.worker"]

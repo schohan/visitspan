@@ -30,6 +30,9 @@ Run
   start                             Start stopped containers. No build.
   stop [--all]                      Stop the apps. --all also stops MongoDB.
   compose ARGS...                   docker compose for this stack.
+  ports                             Show the ports and interfaces of each service.
+  ports set cp=3100 api=8100 db=27117 [--apply]
+                                    Change them in .env. Keys: cp, api, db, cp-bind, api-bind, db-bind.
 
 Data
   backup [--local-only]             Database archive, then copy to BACKUP_REMOTE.
@@ -80,6 +83,7 @@ case $cmd in
   pass) exec "$scripts_dir/pass.sh" "$@" ;;
   reset) exec "$scripts_dir/reset-env.sh" "$@" ;;
   compose) exec "$scripts_dir/compose.sh" "$@" ;;
+  ports) exec "$scripts_dir/ports.sh" "$@" ;;
   logs)
     args=()
     if [[ $# -gt 0 && "$1" != -* ]]; then

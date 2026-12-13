@@ -1,0 +1,210 @@
+{
+  "draft": true,
+  "draftNotice": "Draft text. It has not been reviewed by a lawyer and is not final.",
+  "company": {
+    "name": "Visitspan",
+    "legalName": "Visitspan Inc. [replace with the legal entity name]",
+    "address": "[replace with the registered address]",
+    "email": "legal@visitspan.example",
+    "privacyEmail": "privacy@visitspan.example",
+    "governingLaw": "[replace with the governing law and venue]"
+  },
+  "pages": [
+    {
+      "slug": "terms",
+      "title": "Terms of Service",
+      "footerLabel": "Terms",
+      "updated": "2026-12-12",
+      "summary": "The rules for using {{name}}.",
+      "footer": true,
+      "sections": [
+        {
+          "heading": "1. Agreement",
+          "paragraphs": [
+            "These terms are an agreement between {{legalName}} (\"{{name}}\", \"we\") and the person or organization that creates an account (\"you\"). By creating an account or using the service you accept them. If you accept on behalf of an organization, you confirm you have authority to bind it.",
+            "{{name}} is a service for businesses. It is not intended for personal or household use."
+          ]
+        },
+        {
+          "heading": "2. The service",
+          "paragraphs": [
+            "{{name}} processes video recordings that you upload and produces counts of people entering and leaving a premises, visit records, and occupancy reports. Results are produced by automated analysis and can be wrong. You are responsible for reviewing them before you rely on them, especially for any decision that affects a person.",
+            "We may change, add, or remove features. Features marked as coming soon are not part of the service until released."
+          ]
+        },
+        {
+          "heading": "3. Accounts and access",
+          "paragraphs": [
+            "You must give accurate information and keep your sign-in details secret. You are responsible for activity under your account, including activity by people you invite and by API keys you create. Tell us promptly at {{email}} if you think an account has been compromised."
+          ]
+        },
+        {
+          "heading": "4. Your recordings and your legal duties",
+          "paragraphs": [
+            "You own your recordings and the data derived from them. You give us permission to store and process them only to provide the service to you, and as described in the Privacy Policy.",
+            "You are responsible for having a lawful basis to record and process video of people at your premises. That includes any notices, signage, consents, works council or employee consultation, and retention limits that apply where you operate. You must not upload recordings you have no right to use.",
+            "{{name}} does not identify people by their face unless you turn on an identity feature. If you do, you are responsible for any consent and other legal requirements for biometric data."
+          ]
+        },
+        {
+          "heading": "5. Acceptable use",
+          "paragraphs": [
+            "You must not use the service to break the law, to monitor people in places where they have a reasonable expectation of privacy such as toilets or changing rooms, to make a consequential decision about a person based only on an automated result, or to attack, overload, or reverse engineer the service. You must not share your account in a way that bypasses seat limits."
+          ]
+        },
+        {
+          "heading": "6. Plans, fees, and billing",
+          "paragraphs": [
+            "Some plans are free and some are paid. Prices shown on the website may be placeholders until billing is switched on. Paid plans, if any, will be described in an order or at checkout before you are charged. Unless we agree otherwise in writing, fees are charged in advance, are not refundable, and exclude taxes.",
+            "Seat and team limits on your plan are enforced by the service."
+          ]
+        },
+        {
+          "heading": "7. Availability and support",
+          "paragraphs": [
+            "We aim to keep the service available but do not promise it will be uninterrupted or error free. We may suspend access for maintenance, security reasons, or if you break these terms. Support levels depend on your plan."
+          ]
+        },
+        {
+          "heading": "8. Intellectual property",
+          "paragraphs": [
+            "We own the service, including its software, models, and documentation. We grant you a limited, non-exclusive, non-transferable right to use it during your subscription. Feedback you give us may be used without obligation."
+          ]
+        },
+        {
+          "heading": "9. Confidentiality and data protection",
+          "paragraphs": [
+            "Each of us will protect the other's non-public information with reasonable care. Our handling of personal data is described in the Privacy Policy. If a data processing agreement is required for your use, contact {{privacyEmail}}."
+          ]
+        },
+        {
+          "heading": "10. Disclaimers and liability",
+          "paragraphs": [
+            "The service is provided \"as is\" and \"as available\". To the extent the law allows, we disclaim all implied warranties, including accuracy of automated results and fitness for a particular purpose.",
+            "To the extent the law allows, neither of us is liable for indirect or consequential loss, and our total liability to you is limited to the fees you paid us in the 12 months before the claim. Nothing in these terms limits liability that cannot be limited by law."
+          ]
+        },
+        {
+          "heading": "11. Ending the agreement",
+          "paragraphs": [
+            "You can stop using the service and ask us to delete your organization at any time. We may end or suspend your access if you materially breach these terms. After the agreement ends we delete your data as described in the Privacy Policy."
+          ]
+        },
+        {
+          "heading": "12. Changes to these terms",
+          "paragraphs": [
+            "We may update these terms. If a change is material we will tell you before it takes effect. Using the service after the change means you accept it."
+          ]
+        },
+        {
+          "heading": "13. Governing law and contact",
+          "paragraphs": [
+            "These terms are governed by {{governingLaw}}. Questions about these terms: {{email}}, {{legalName}}, {{address}}."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "privacy",
+      "title": "Privacy Policy",
+      "footerLabel": "Privacy",
+      "updated": "2026-12-12",
+      "summary": "What {{name}} collects, why, and the choices you have.",
+      "footer": true,
+      "sections": [
+        {
+          "heading": "1. Who this covers",
+          "paragraphs": [
+            "This policy covers two groups. Visitors to our website and the people who hold accounts with us are people whose data we handle for our own purposes, and for that data {{legalName}} is the controller. People who appear in recordings uploaded by our customers are people whose data we handle on the customer's behalf. For that data the customer is the controller and we are its processor. If you appear in a customer's recording, contact that customer first."
+          ]
+        },
+        {
+          "heading": "2. What we collect",
+          "paragraphs": [
+            "Account data: your name, email address, and sign-in credentials. Passwords are stored in hashed form.",
+            "Organization data: organization, team, location, and camera names and settings, your members and their roles, and API keys, which are stored as hashes.",
+            "Recordings and derived data: video files you upload, sampled frames, detected people and their tracks, entry and exit events, and visit records. By default people are counted anonymously. We do not create face identity data unless you turn on an identity feature.",
+            "Usage and technical data: request logs with a request id, IP address, and timing, and audit records of changes made in your organization.",
+            "Messages: if you use reporting chat or the WhatsApp reporting pilot, we process the questions you send and the answers we return."
+          ]
+        },
+        {
+          "heading": "3. How we use it",
+          "paragraphs": [
+            "To provide and secure the service, process your recordings, produce your reports, support you, enforce plan limits, and meet legal duties. We do not sell personal data, and we do not use your recordings to advertise to you or anyone else."
+          ]
+        },
+        {
+          "heading": "4. Service providers",
+          "paragraphs": [
+            "We use hosting and infrastructure providers to run the service. If you switch on optional features, the data they need is sent to the provider you chose: for example, an AI language model provider to interpret reporting questions, and Meta's WhatsApp Business platform for WhatsApp reporting. We do not send video to these providers.",
+            "We may disclose data when the law requires it or to protect people or the service."
+          ]
+        },
+        {
+          "heading": "5. Retention",
+          "paragraphs": [
+            "Your organization controls how long recordings, frames, and derived data are kept, within the limits of your plan. When retention ends or you delete data, we remove it from the live system. Backups are overwritten on their normal cycle. Account and audit records are kept while your account is open and for a reasonable period after, as needed for security and legal reasons."
+          ]
+        },
+        {
+          "heading": "6. Security",
+          "paragraphs": [
+            "Each organization's data is separated from others, access is controlled by roles, and changes are logged. No system is perfectly secure. Tell us at {{privacyEmail}} if you find a problem."
+          ]
+        },
+        {
+          "heading": "7. Your rights",
+          "paragraphs": [
+            "Depending on where you live, you may have the right to access, correct, delete, or export your personal data, to object to or restrict some uses, and to complain to your data protection authority. For account data, write to {{privacyEmail}}. For data in a customer's recordings, write to the customer."
+          ]
+        },
+        {
+          "heading": "8. International transfers",
+          "paragraphs": [
+            "Data may be processed in countries other than your own. Where the law requires it, we use safeguards such as standard contractual clauses."
+          ]
+        },
+        {
+          "heading": "9. Children",
+          "paragraphs": [
+            "The service is for businesses and is not directed at children. We do not knowingly create accounts for children."
+          ]
+        },
+        {
+          "heading": "10. Changes and contact",
+          "paragraphs": [
+            "We will post changes here and update the date above. Contact: {{privacyEmail}}, {{legalName}}, {{address}}."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "cookies",
+      "title": "Cookie Notice",
+      "footerLabel": "Cookies",
+      "updated": "2026-12-12",
+      "summary": "The cookies {{name}} sets and why.",
+      "footer": true,
+      "sections": [
+        {
+          "heading": "What we use",
+          "paragraphs": [
+            "{{name}} sets only the cookies it needs to keep you signed in and keep your session secure. These strictly necessary cookies do not need your consent, and they are removed when you sign out or when the session expires.",
+            "We do not use advertising or tracking cookies, and we do not load third-party analytics on this website."
+          ]
+        },
+        {
+          "heading": "Controlling cookies",
+          "paragraphs": [
+            "You can block or delete cookies in your browser settings. If you block the sign-in cookie you will not be able to sign in. If we add optional cookies later, we will ask before setting them and update this notice."
+          ]
+        },
+        {
+          "heading": "Questions",
+          "paragraphs": ["Contact {{privacyEmail}}."]
+        }
+      ]
+    }
+  ]
+}

@@ -2,11 +2,17 @@
 #
 # mongo              database for both planes; files in $VISITSPAN_DATA_DIR/mongo
 # control-plane      Astro server, published on CP_BIND:CP_PORT
-# execution-api      private processing API, only on the Compose network
+# execution-api      private processing API; published on EXEC_API_BIND:EXEC_API_PORT
+#                    (loopback by default) and reachable on the Compose network
 # execution-worker   claims processingJobs; scale this service to add workers
 # seed               one-shot bootstrap, profile "setup"
 # reporting-worker   WhatsApp replies, profile "reporting"
 # caddy              HTTPS reverse proxy on 80/443, profile "proxy" (PROXY=caddy)
+#
+# Ports are set once, in the env file: CP_PORT, EXEC_API_PORT, MONGO_PORT, with
+# CP_BIND, EXEC_API_BIND, MONGO_BIND choosing the interface. Change them with
+# `visitspan ports`. MongoDB always listens on 27017 inside the network; only
+# its published port changes.
 #
 # Image names are prefixed with COMPOSE_PROJECT_NAME, which setup derives from
 # the folder name, so two environments on one host do not share image tags.
@@ -84,18 +90,26 @@ services:
     environment:
       <<: *paths
       HOST: 0.0.0.0
-      PORT: "3000"
+      # The one CP_PORT setting is the port the server listens on, the port
+      # published on the host, the health check target, and the proxy upstream.
+      PORT: ${CP_PORT:-3000}
       NODE_ENV: production
-    volumes: *media
+      # Public site content and plans. A file missing here falls back to the
+      # copy bundled in the image.
+      SITE_CONFIG_DIR: /var/lib/visitspan/site-config
+    volumes:
+      - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/video-storage:/var/lib/visitspan/video-storage
+      - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/video-artifacts:/var/lib/visitspan/video-artifacts
+      - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/site-config:/var/lib/visitspan/site-config:ro
     ports:
-      - ${CP_BIND:-127.0.0.1}:${CP_PORT:-3000}:3000
+      - ${CP_BIND:-127.0.0.1}:${CP_PORT:-3000}:${CP_PORT:-3000}
     depends_on:
       mongo:
         condition: service_healthy
     working_dir: /app/apps/control-plane
     command: ["node", "dist/server/entry.mjs"]
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:3000/api/health"]
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:${CP_PORT:-3000}/api/health"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -156,13 +170,18 @@ services:
       PYTHONUNBUFFERED: "1"
       PYTHONDONTWRITEBYTECODE: "1"
     volumes: *execution-media
+    # EXEC_API_PORT is the port uvicorn listens on, the port published on
+    # EXEC_API_BIND (loopback by default, for debugging), and the health check
+    # target. The control plane and workers do not call this API; they use MongoDB.
+    ports:
+      - ${EXEC_API_BIND:-127.0.0.1}:${EXEC_API_PORT:-8000}:${EXEC_API_PORT:-8000}
     depends_on:
       mongo:
         condition: service_healthy
     working_dir: /app/apps/execution-plane
-    command: ["python", "-m", "uvicorn", "visitspan_processing.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["python", "-m", "uvicorn", "visitspan_processing.api:app", "--host", "0.0.0.0", "--port", "${EXEC_API_PORT:-8000}"]
     healthcheck:
-      test: ["CMD-SHELL", "curl --fail --silent --show-error --header \"Authorization: Bearer $$PROCESSING_SERVICE_TOKEN\" http://127.0.0.1:8000/health"]
+      test: ["CMD-SHELL", "curl --fail --silent --show-error --header \"Authorization: Bearer $$PROCESSING_SERVICE_TOKEN\" http://127.0.0.1:${EXEC_API_PORT:-8000}/health"]
       interval: 15s
       timeout: 5s
       retries: 8
@@ -203,6 +222,7 @@ services:
     logging: *logging
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      CP_PORT: ${CP_PORT:-3000}
       XDG_DATA_HOME: /caddy/data
       XDG_CONFIG_HOME: /caddy/config
     ports:

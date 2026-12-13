@@ -1,0 +1,196 @@
+{
+  "brand": {
+    "name": "Visitspan",
+    "tagline": "Visitor traffic insights for hotels",
+    "description": "Visitspan turns the CCTV recordings you already have into entry and exit counts, visit durations, and occupancy reports."
+  },
+  "contact": {
+    "email": "hello@visitspan.example",
+    "salesEmail": "sales@visitspan.example"
+  },
+  "hero": {
+    "eyebrow": "Hotel entrance analytics",
+    "headline": "See when your hotel lobby gets busy.",
+    "subheadline": "Upload recordings from your existing cameras to estimate entries and exits. See peak hours and plan front desk coverage around them.",
+    "primaryCta": {
+      "label": "Create account",
+      "href": "/signup"
+    },
+    "secondaryCta": {
+      "label": "See setup guide",
+      "href": "/help"
+    },
+    "highlights": [
+      "Upload exported MP4 or MOV files",
+      "Anonymous counting by default",
+      "No live stream required"
+    ]
+  },
+  "howItWorks": {
+    "title": "From recording to answer in four steps",
+    "steps": [
+      {
+        "title": "Add your hotel",
+        "body": "Create a workspace, add your property as a location and register a lobby camera."
+      },
+      {
+        "title": "Export a short clip",
+        "body": "Export an MP4 or MOV recording from a fixed entrance camera on your DVR or NVR."
+      },
+      {
+        "title": "Upload and count",
+        "body": "Choose the matching camera in Recordings and confirm the start time."
+      },
+      {
+        "title": "Review the results",
+        "body": "Check estimated entries and exits against the footage before analyzing a longer period."
+      }
+    ]
+  },
+  "features": {
+    "title": "What Visitspan does",
+    "intro": "Everything below ships in the product today unless it is marked as coming soon.",
+    "items": [
+      {
+        "id": "counts",
+        "title": "Entry and exit counts",
+        "body": "Detects people crossing a door line and records each entry and exit with a time and a confidence score.",
+        "status": "available"
+      },
+      {
+        "id": "visits",
+        "title": "Visit duration",
+        "body": "Pairs entries with exits across cameras to build visits, so you can see how long people stay.",
+        "status": "available"
+      },
+      {
+        "id": "occupancy",
+        "title": "Occupancy analytics",
+        "body": "See how busy a location is by hour and day, with coverage showing which periods have recordings.",
+        "status": "available"
+      },
+      {
+        "id": "existing-cameras",
+        "title": "Use the cameras you have",
+        "body": "Process recorded H.264 and H.265 video from existing infrastructure. Nothing to install on the camera side.",
+        "status": "available"
+      },
+      {
+        "id": "review",
+        "title": "Review and correct",
+        "body": "Check uncertain detections, fix events and visits by hand, and keep an audit trail of every change.",
+        "status": "available"
+      },
+      {
+        "id": "reporting-chat",
+        "title": "Ask in plain language",
+        "body": "Ask reporting questions in chat, for example how many people entered on Tuesday. WhatsApp reporting is available as a pilot.",
+        "status": "available"
+      },
+      {
+        "id": "teams",
+        "title": "Teams, roles, and API keys",
+        "body": "Invite your team, assign roles from admin to read-only viewer, and use API keys for your own tools.",
+        "status": "available"
+      },
+      {
+        "id": "reprocess",
+        "title": "Reprocess with newer pipelines",
+        "body": "Run the same recording again under a new pipeline version. The previous result stays active until you switch.",
+        "status": "available"
+      },
+      {
+        "id": "identity",
+        "title": "Categories and optional identity",
+        "body": "Label people as employees, visitors, contractors, or your own categories. Face identity stays off unless you turn it on.",
+        "status": "coming-soon"
+      },
+      {
+        "id": "live",
+        "title": "Folder sync and NVR connectors",
+        "body": "Send recordings automatically from a watched folder or recorder instead of uploading by hand.",
+        "status": "coming-soon"
+      }
+    ]
+  },
+  "privacy": {
+    "title": "Built to be private",
+    "body": "Visitspan counts people without identifying them. Face identity is optional and off by default. Every organization's data is isolated, and you decide how long recordings and derived data are kept.",
+    "points": [
+      "Anonymous counting by default",
+      "Tenant isolation on every query",
+      "Configurable retention for video and frames",
+      "Role-based access and audit logs"
+    ]
+  },
+  "pricing": {
+    "title": "Plans for hotels and groups",
+    "intro": "Start free and move up when you need more people, teams, or support."
+  },
+  "faq": {
+    "title": "Questions",
+    "items": [
+      {
+        "question": "Do I need new cameras?",
+        "answer": "No. Visitspan works from recordings your existing cameras already make. Export or copy the MP4 or MOV files from your recorder and upload them."
+      },
+      {
+        "question": "Is it real time?",
+        "answer": "Not yet. Visitspan processes recorded video in batches, which keeps setup simple. Live streams are not part of the current release."
+      },
+      {
+        "question": "Does it identify people?",
+        "answer": "By default it only counts anonymous people crossing a line. Identity features are optional and are not enabled unless you configure them."
+      },
+      {
+        "question": "How accurate are the counts?",
+        "answer": "Our target is at least 90% F1 for entries and exits separately on labeled clips. You can review and correct any event, and the corrections are kept."
+      },
+      {
+        "question": "What video can I upload?",
+        "answer": "MP4 or MOV files encoded as H.264 or H.265. Other readable files are stored but not processed."
+      },
+      {
+        "question": "Can I change plans later?",
+        "answer": "Yes. Plans and pricing shown here are placeholders while we finalize them. Contact us for the current terms."
+      }
+    ]
+  },
+  "cta": {
+    "title": "Try one lobby recording",
+    "body": "Create an account, upload one recording, and review the results before you decide anything.",
+    "primary": {
+      "label": "Create account",
+      "href": "/signup"
+    },
+    "secondary": {
+      "label": "Read the setup guide",
+      "href": "/help"
+    }
+  },
+  "footer": {
+    "note": "Visitspan. Visitor traffic insights for hotels.",
+    "links": [
+      {
+        "label": "Help center",
+        "href": "/help"
+      },
+      {
+        "label": "Pricing",
+        "href": "/pricing"
+      },
+      {
+        "label": "Contact",
+        "href": "/contact"
+      },
+      {
+        "label": "Sign in",
+        "href": "/login"
+      },
+      {
+        "label": "Create account",
+        "href": "/signup"
+      }
+    ]
+  }
+}

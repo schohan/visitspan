@@ -1,0 +1,47 @@
+---
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+import Unavailable from "../marketing/Unavailable.astro";
+import { loadLegal, loadPublicSite } from "@/lib/site/config";
+
+const content = loadPublicSite();
+const company = loadLegal()?.company;
+if (!content) Astro.response.status = 503;
+
+const channels = content
+  ? [
+      { title: "General questions", body: "Help with your account, the product, or a recording.", email: content.site.contact.email },
+      { title: "Sales", body: "Plans, pricing, and larger deployments.", email: content.site.contact.salesEmail },
+      ...(company
+        ? [{ title: "Privacy and legal", body: "Data requests, security reports, and terms.", email: company.privacyEmail }]
+        : []),
+    ]
+  : [];
+---
+
+<MarketingLayout
+  title={content ? `Contact · ${content.site.brand.name}` : "Contact"}
+  description="How to reach the team."
+>
+  {
+    content ? (
+      <section class="mx-auto max-w-4xl px-6 pt-10 pb-24">
+        <h1 class="ui-page-title text-4xl text-ink">Contact us</h1>
+        <p class="mt-4 max-w-2xl text-lg text-stone-700">Email is the fastest way to reach us. Choose the address that fits.</p>
+        <ul class="mt-10 grid gap-5 sm:grid-cols-3">
+          {channels.map((channel) => (
+            <li class="ui-panel grid content-start gap-2 p-6">
+              <h2 class="font-sans text-lg font-semibold text-ink">{channel.title}</h2>
+              <p class="text-sm text-muted">{channel.body}</p>
+              <a class="ui-link break-all text-sm" href={`mailto:${channel.email}`}>
+                {channel.email}
+              </a>
+            </li>
+          ))}
+        </ul>
+        {company && <p class="mt-10 text-sm text-muted">{company.legalName}, {company.address}</p>}
+      </section>
+    ) : (
+      <Unavailable />
+    )
+  }
+</MarketingLayout>

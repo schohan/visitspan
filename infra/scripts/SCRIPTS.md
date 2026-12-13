@@ -20,6 +20,7 @@ Host scripts for installing, operating, backing up, and releasing VisitSpan with
   - [`prune.sh`](#prunesh)
   - [`pass.sh`](#passsh)
   - [`reset-env.sh`](#reset-envsh)
+  - [`ports.sh`](#portssh)
   - [`compose.sh`](#composesh)
   - [`lib.sh`](#libsh)
 - [Env file settings](#env-file-settings)
@@ -33,6 +34,7 @@ All scripts run from any working directory and resolve paths from their own loca
 - **One folder:** Everything an environment owns is under one folder. See [Layout](#layout).
 - **Shared media paths:** Both planes mount `$VISITSPAN_DATA_DIR/video-storage` and `$VISITSPAN_DATA_DIR/video-artifacts` at `/var/lib/visitspan/video-storage` and `/var/lib/visitspan/video-artifacts`, matching the absolute paths stored in MongoDB.
 - **Database:** MongoDB runs as the Compose `mongo` service as the host user, with its files in `$VISITSPAN_DATA_DIR/mongo`, bound to `127.0.0.1:27017` by default without authentication.
+- **Ports:** `CP_PORT`, `EXEC_API_PORT`, and `MONGO_PORT` in one block of the env file are the only place ports are set. Compose, the health checks, and the Caddy proxy read them. Change them with [`ports.sh`](#portssh).
 - **Optional reporting worker:** Starts automatically when all required `REPORTING_WHATSAPP_*` variables are configured in the env file.
 - **Optional HTTPS proxy:** A Caddy container on ports 80 and 443 when `PROXY=caddy`.
 - **One install and update path:** `deploy.sh`. `initial-setup.sh` only prepares the folder and the env file, then calls it.
@@ -80,6 +82,8 @@ visitspan pass add EMAIL         # pass.sh
 visitspan setup --admin-email E  # initial-setup.sh
 visitspan reset                  # reset-env.sh
 visitspan compose ps             # compose.sh
+visitspan ports                  # ports.sh show
+visitspan ports set cp=3100 --apply   # ports.sh set
 ```
 
 ---
@@ -93,15 +97,16 @@ First-time host setup for a clean database. Generates `<home>/.env` (mode `600`)
 ```bash
 infra/scripts/initial-setup.sh --admin-email you@example.com
 BETTER_AUTH_URL=https://visitspan.example.com infra/scripts/initial-setup.sh --admin-email you@example.com --proxy caddy
-CP_PORT=3100 MONGO_PORT=27117 infra/scripts/initial-setup.sh --admin-email you@example.com --db visitspan-dev
+infra/scripts/initial-setup.sh --admin-email you@example.com --db visitspan-dev --cp-port 3100 --api-port 8100 --db-port 27117
 ```
 
 - `--admin-email EMAIL` (or `BOOTSTRAP_ADMIN_EMAIL`): Initial superadmin account email.
 - `--data-dir PATH` (or `VISITSPAN_DATA_DIR`): Host directory for recordings, artifacts, models, MongoDB files, and backups (defaults to `<home>/data`).
 - `--db NAME` (or `MONGODB_DB`): MongoDB database name (defaults to `visitspan`; use a `-dev` or `-test` suffix for environments you want to clear with [`reset-env.sh`](reset-env.sh)).
 - `--proxy caddy|none` (or `PROXY`): Serve HTTPS through Caddy on ports 80 and 443. Requires `BETTER_AUTH_URL=https://...` in the environment and keeps the control plane on `127.0.0.1`.
+- `--cp-port PORT` (or `CP_PORT`), `--api-port PORT` (or `EXEC_API_PORT`), `--db-port PORT` (or `MONGO_PORT`): Control plane, execution API, and MongoDB published ports. Default `3000`, `8000`, `27017`. They must differ, and none may be in use on the host. They are written to a labelled ports block in the env file; change them later with [`ports.sh`](#portssh).
 - `--no-cron`: Do not install the cron jobs.
-- Read from the environment on the first run only: `BETTER_AUTH_URL`, `CP_BIND`, `CP_PORT`, `MONGO_PORT`, `COMPOSE_PROJECT_NAME`.
+- Read from the environment on the first run only: `BETTER_AUTH_URL`, `CP_BIND`, `EXEC_API_BIND`, `MONGO_BIND`, `COMPOSE_PROJECT_NAME`.
 
 ---
 
@@ -281,6 +286,36 @@ infra/scripts/reset-env.sh --remove-images
 
 ---
 
+### `ports.sh`
+
+**File:** [ports.sh](ports.sh)
+
+Shows or changes the ports and interfaces, which all live in one labelled block of the env file. Works without Docker running, so you can fix a clash before starting the stack.
+
+| Key | Setting | Meaning |
+| --- | --- | --- |
+| `cp=PORT` | `CP_PORT` | Control plane: listen port, published port, health check, proxy upstream |
+| `api=PORT` | `EXEC_API_PORT` | Execution API: the same |
+| `db=PORT` | `MONGO_PORT` | MongoDB published host port. Inside the network it stays `mongo:27017` |
+| `cp-bind=ADDR` | `CP_BIND` | Control plane interface |
+| `api-bind=ADDR` | `EXEC_API_BIND` | Execution API interface |
+| `db-bind=ADDR` | `MONGO_BIND` | MongoDB interface. Keep `127.0.0.1` |
+
+```bash
+infra/scripts/ports.sh
+infra/scripts/ports.sh set cp=3100 api=8100 db=27117
+infra/scripts/ports.sh set cp=3100 --apply
+infra/scripts/ports.sh set cp-bind=0.0.0.0 --apply
+```
+
+- Validates every value (1 to 65535), requires the three ports to differ, refuses 80 and 443 when `PROXY=caddy`, and refuses a new port that is already in use on the host.
+- Updates `BETTER_AUTH_URL` to the new control plane port when there is no proxy and it has the usual `http://host:port` form. A custom origin is left alone.
+- Prints each change as `KEY: old -> new`, and does nothing when the values already match.
+- `--apply`: Run [`restart.sh`](#restartsh) afterward. Without it the file is saved and the containers keep their old ports until `visitspan restart`.
+- `--force`: Skip the port-in-use check.
+
+---
+
 ### `compose.sh`
 
 **File:** [compose.sh](compose.sh)
@@ -310,8 +345,9 @@ Shared Bash library sourced by the scripts above (not executed directly). Provid
 | `VISITSPAN_DATA_DIR` | `<home>/data` | Host directory for everything stateful. Absolute, no spaces. |
 | `COMPOSE_PROJECT_NAME` | folder name | Prefix for containers and images. Lowercase letters, numbers, `-`, `_`. |
 | `PROXY` | `none` | `caddy` serves HTTPS on 80/443 for the host in `BETTER_AUTH_URL`. |
-| `CP_BIND`, `CP_PORT` | `127.0.0.1`, `3000` | Where the control plane is published. |
-| `MONGO_BIND`, `MONGO_PORT` | `127.0.0.1`, `27017` | Where MongoDB is published. Keep it on `127.0.0.1`. |
+| `CP_BIND`, `CP_PORT` | `127.0.0.1`, `3000` | Control plane interface and port (listen, publish, health check, proxy upstream). |
+| `EXEC_API_BIND`, `EXEC_API_PORT` | `127.0.0.1`, `8000` | Execution API interface and port (same rule). |
+| `MONGO_BIND`, `MONGO_PORT` | `127.0.0.1`, `27017` | MongoDB interface and published port. Keep it on `127.0.0.1`. |
 | `BACKUP_KEEP` | `14` | Archives kept locally. `0` keeps all. |
 | `BACKUP_REMOTE` | empty | `rsync:...` or `rclone:...` destination for archives. |
 | `BACKUP_RECORDINGS` | `0` | `1` also copies recordings and artifacts. |

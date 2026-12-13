@@ -1,0 +1,154 @@
+---
+import AppLayout from "../../../layouts/AppLayout.astro";
+import { getMongoDb } from "@/lib/db-config";
+import { buildSiteConfigReport, isSuperadminSession } from "@/lib/site/admin";
+
+if (!Astro.locals.user) {
+  const query = new URLSearchParams({ next: Astro.url.pathname });
+  return Astro.redirect(`/login?${query}`);
+}
+Astro.response.headers.set("cache-control", "private, no-store");
+
+const allowed = await isSuperadminSession(Astro.locals.user);
+if (!allowed) Astro.response.status = 403;
+const report = allowed ? await buildSiteConfigReport(await getMongoDb()) : null;
+
+function price(value: number | null | undefined): string {
+  return value === null || value === undefined ? "n/a" : String(value);
+}
+---
+
+<AppLayout title="Site and plans · Visitspan" wide>
+  <div class="grid gap-8 py-8">
+    <div class="grid gap-2">
+      <a class="ui-link w-fit text-sm" href="/app">Back to workspace</a>
+      <h1 class="ui-page-title text-3xl text-ink">Site, plans, and legal pages</h1>
+    </div>
+
+    {
+      !report ? (
+        <p class="text-sm text-accent" role="alert">Only a superadmin can view this page.</p>
+      ) : (
+        <>
+          <section class="ui-panel grid gap-3 p-5 sm:p-6" aria-labelledby="how-to-edit">
+            <h2 id="how-to-edit" class="text-xl text-ink">How to change the public site</h2>
+            <p class="text-sm text-stone-700">
+              The landing page, pricing page, and legal pages read three JSON files: site.json, plans.json, and legal.json. Edit them on the server and save. Changes appear on
+              the next page load. You do not need to rebuild or restart. If a file has a mistake, the last good version
+              keeps serving and the problem is listed below.
+            </p>
+            <p class="text-sm text-muted">
+              Folder: <code class="break-all">{report.dir}</code>. Set <code>SITE_CONFIG_DIR</code> to use another folder.
+            </p>
+          </section>
+
+          <section class="grid gap-3" aria-labelledby="file-status">
+            <h2 id="file-status" class="text-xl text-ink">Files</h2>
+            <p
+              class:list={["text-sm font-semibold", report.ok ? "text-stone-700" : "text-accent"]}
+              role={report.ok ? "status" : "alert"}
+            >
+              {report.ok ? "All files are valid." : "At least one file has problems. See below."}
+            </p>
+            <ul class="grid gap-3 md:grid-cols-3">
+              {
+                report.files.map((file) => (
+                  <li class="ui-panel grid content-start gap-2 p-5" data-file={file.file}>
+                    <div class="flex items-center justify-between gap-3">
+                      <h3 class="font-semibold text-ink">{file.file}</h3>
+                      <span
+                        class:list={[
+                          "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                          file.issues.length === 0 ? "bg-stone-100 text-stone-700" : "bg-[var(--ui-accent-soft)] text-accent",
+                        ]}
+                      >
+                        {file.issues.length === 0 ? "Valid" : file.stale ? "Invalid, serving last good version" : "Invalid"}
+                      </span>
+                    </div>
+                    <p class="text-xs break-all text-muted">{file.path}</p>
+                    <p class="text-xs text-muted">
+                      Last modified {file.modifiedAt ? new Date(file.modifiedAt).toUTCString() : "unknown"}
+                    </p>
+                    {file.issues.length > 0 && (
+                      <ul class="grid gap-1 text-sm text-accent">
+                        {file.issues.map((issue) => (
+                          <li>
+                            <code>{issue.path}</code> {issue.message}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))
+              }
+            </ul>
+          </section>
+
+          {
+            report.drift.length > 0 && (
+              <section class="ui-panel grid gap-2 border-accent p-5 sm:p-6" aria-labelledby="drift" role="alert">
+                <h2 id="drift" class="text-xl text-ink">Limits differ from what the app enforces</h2>
+                <p class="text-sm text-stone-700">
+                  The pricing page shows seat or team limits that do not match the tier limits stored in the database.
+                  Customers will be held to the enforced numbers.
+                </p>
+                <ul class="grid gap-1 text-sm">
+                  {report.drift.map((row) => (
+                    <li>
+                      <strong>{row.planId}</strong> {row.field}: page shows {row.shown}, app enforces {row.enforced}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          }
+
+          {
+            report.plans && (
+              <section class="grid gap-3" aria-labelledby="plans-table">
+                <h2 id="plans-table" class="text-xl text-ink">Plans as served</h2>
+                <p class="text-sm text-muted">
+                  {report.plans.placeholder ? "Marked as placeholder pricing." : "Not marked as placeholder."} Currency {report.plans.currency}.
+                </p>
+                <div class="ui-panel overflow-x-auto">
+                  <table class="w-full min-w-[40rem] text-left text-sm">
+                    <thead class="border-b border-line text-xs tracking-wide text-muted uppercase">
+                      <tr>
+                        <th class="px-4 py-3">Plan</th>
+                        <th class="px-4 py-3">Id</th>
+                        <th class="px-4 py-3">Visible</th>
+                        <th class="px-4 py-3">Monthly</th>
+                        <th class="px-4 py-3">Yearly (per month)</th>
+                        <th class="px-4 py-3">Seats</th>
+                        <th class="px-4 py-3">Teams</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-line">
+                      {report.plans.plans.map((plan) => (
+                        <tr>
+                          <td class="px-4 py-3 font-semibold text-ink">{plan.name}</td>
+                          <td class="px-4 py-3"><code>{plan.id}</code></td>
+                          <td class="px-4 py-3">{plan.visible ? "Yes" : "Hidden"}</td>
+                          <td class="px-4 py-3">{plan.price.label ?? price(plan.price.monthly)}</td>
+                          <td class="px-4 py-3">{plan.price.label ?? price(plan.price.yearly)}</td>
+                          <td class="px-4 py-3">{plan.limits.seats}</td>
+                          <td class="px-4 py-3">{plan.limits.teams}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )
+          }
+
+          <p class="text-sm text-muted">
+            <a class="ui-link" href="/" target="_blank" rel="noopener">View landing page</a> ·
+            <a class="ui-link" href="/pricing" target="_blank" rel="noopener">View pricing page</a> ·
+            <a class="ui-link" href="/terms" target="_blank" rel="noopener">View terms</a>
+          </p>
+        </>
+      )
+    }
+  </div>
+</AppLayout>

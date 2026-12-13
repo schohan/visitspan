@@ -12,7 +12,8 @@ Everything for running VisitSpan on a single Docker host that you reach over SSH
   - [Services](#services)
   - [Images and tags](#images-and-tags)
   - [Mounts and paths](#mounts-and-paths)
-  - [Networking and ports](#networking-and-ports)
+  - [Ports and interfaces](#ports-and-interfaces)
+  - [Networking](#networking)
   - [Runtime behavior](#runtime-behavior)
   - [Everyday Docker commands](#everyday-docker-commands)
   - [Scaling workers](#scaling-workers)
@@ -53,6 +54,8 @@ vs deploy --pull     # ship the latest commit
 vs rollback          # go back one release
 vs backup            # database archive, copied off the machine
 vs logs cp -f        # follow the control plane
+vs ports             # which port each service uses
+vs ports set cp=3100 api=8100 --apply   # change ports, in one place
 ```
 
 ## What is in this folder
@@ -122,7 +125,7 @@ The stack is defined in [`docker/compose.yaml`](docker/compose.yaml). Scripts al
 | --- | --- | --- | --- | --- | --- |
 | `mongo` | `mongo:7` | always | Database for both planes. Runs as your user. | `MONGO_BIND:MONGO_PORT` (default `127.0.0.1:27017`) | `mongosh` ping |
 | `control-plane` | `<project>-control-plane` | always | Astro server: sessions, organizations, uploads, results. | `CP_BIND:CP_PORT` (default `127.0.0.1:3000`) | `GET /api/health` |
-| `execution-api` | `<project>-execution-plane` | always | Private FastAPI service. Compose network only. | none | `GET /health` with the service token |
+| `execution-api` | `<project>-execution-plane` | always | Private FastAPI service, token-protected. | `EXEC_API_BIND:EXEC_API_PORT` (default `127.0.0.1:8000`) | `GET /health` with the service token |
 | `execution-worker` | `<project>-execution-plane` | always | Claims `processingJobs` and writes results. | none | MongoDB ping |
 | `reporting-worker` | `<project>-control-plane` | `reporting` | WhatsApp replies. Started only when `REPORTING_WHATSAPP_*` is complete. | none | process check |
 | `seed` | `<project>-control-plane` | `setup` | One-shot bootstrap: migrations, platform roles, first superadmin. Runs as root, once per deploy. | none | none |
@@ -154,11 +157,54 @@ Inside the containers the media paths are always the same, because MongoDB store
 
 There are no named Docker volumes. Every byte of state is under `~/visitspan/data`. (The `mongo:7` image also creates an anonymous, empty volume for `/data/configdb`; it holds nothing this stack uses.)
 
-### Networking and ports
+### Ports and interfaces
 
-- All services share one Compose network. They reach each other by service name: the applications use `mongo:27017`, Caddy forwards to `control-plane:3000`, and the private API is `execution-api:8000` on that network. The control plane and the workers coordinate through MongoDB (`processingJobs`).
-- Only `control-plane` (when `CP_BIND` allows), `mongo` (loopback by default), and `caddy` publish ports to the host. `execution-api` is never published.
-- **MongoDB has no authentication.** Keep `MONGO_BIND=127.0.0.1`. Docker publishes ports by editing `iptables`, so `ufw` rules do not protect them; the bind address does.
+Every port the stack publishes is set in **one block of `~/visitspan/.env`**. Nothing else in the repository, compose file, or scripts hard-codes them: the compose file, health checks, and Caddy proxy all read these settings.
+
+| Service | Port | Interface | Default | One port means |
+| --- | --- | --- | --- | --- |
+| Control plane | `CP_PORT` | `CP_BIND` | `3000` on `127.0.0.1` | The server listens on it in its container, it is published on the host, and the health check and Caddy upstream use it |
+| Execution API | `EXEC_API_PORT` | `EXEC_API_BIND` | `8000` on `127.0.0.1` | The same: uvicorn, the published port, and the health check |
+| MongoDB | `MONGO_PORT` | `MONGO_BIND` | `27017` on `127.0.0.1` | Only the published host port. Inside the network MongoDB is always `mongo:27017`, so `MONGODB_URI` never changes |
+
+The three ports must all differ, and none may be 80 or 443 when `PROXY=caddy`.
+
+See what is configured:
+
+```bash
+visitspan ports
+```
+
+```text
+SERVICE         INTERFACE    PORT   ADDRESS                            SETTINGS
+Control plane   127.0.0.1    3000   http://127.0.0.1:3000/             CP_BIND, CP_PORT
+Execution API   127.0.0.1    8000   http://127.0.0.1:8000/health       EXEC_API_BIND, EXEC_API_PORT
+MongoDB         127.0.0.1    27017  mongodb://127.0.0.1:27017          MONGO_BIND, MONGO_PORT
+```
+
+Change them:
+
+```bash
+visitspan ports set cp=3100 api=8100 db=27117 --apply
+visitspan ports set cp-bind=0.0.0.0 --apply      # also: api-bind=, db-bind=
+```
+
+`ports set` checks that each value is a valid port, that the three differ, and that any new port is free on the host (`--force` skips that last check). It edits only the ports block, keeps the file mode, and, when there is no proxy and `BETTER_AUTH_URL` is the usual `http://host:port` form, updates its port too. A custom origin is never rewritten. Without `--apply` the file is saved and the containers keep their old ports until `visitspan restart`. Editing the block by hand and running `visitspan restart` is equivalent.
+
+Choose ports at install time with `--cp-port`, `--api-port`, and `--db-port` on `initial-setup.sh`. A second environment on the same host needs its own three ports.
+
+What to know when you change them:
+
+- **Control plane.** Anything that used the old port (a firewall rule, a reverse proxy you run yourself, bookmarks) must follow. Behind Caddy, nothing public changes, since operators use 443.
+- **Execution API.** Nothing in the stack calls it over the network (the control plane and workers coordinate through MongoDB), so changing it affects only anything you run by hand against it. Requests need `Authorization: Bearer $PROCESSING_SERVICE_TOKEN`.
+- **MongoDB.** Changing `MONGO_PORT` recreates the `mongo` container, so the database restarts briefly. Applications keep working because they use the internal address. Update any desktop client or tunnel you use to reach it.
+- **Local development** (`pnpm dev`, the `uvicorn` command in the root README) is separate and keeps its own ports.
+
+### Networking
+
+- All services share one Compose network. They reach each other by service name: the applications use `mongo:27017`, Caddy forwards to `control-plane:<CP_PORT>`, and the private API is `execution-api:<EXEC_API_PORT>`. The control plane and the workers coordinate through MongoDB (`processingJobs`).
+- Only `control-plane`, `execution-api`, and `mongo` (each on its configured interface, loopback by default) and `caddy` publish ports to the host.
+- **MongoDB has no authentication.** Keep `MONGO_BIND=127.0.0.1`. Docker publishes ports by editing `iptables`, so `ufw` rules do not protect them; the bind address does. The same goes for `EXEC_API_BIND`: it is token-protected, but there is no reason to expose it.
 - With `PROXY=caddy`, keep `CP_BIND=127.0.0.1` so Caddy is the only public entry. Caddy gets and renews a Let's Encrypt certificate for the host in `BETTER_AUTH_URL`, which needs DNS pointing at the server and ports 80 and 443 open.
 
 ### Runtime behavior
@@ -216,6 +262,7 @@ All scripts live in [`scripts/`](scripts), run from any directory, and find the 
 | `visitspan prune` | `prune.sh` | Remove old release images and build cache |
 | `visitspan pass add\|reset EMAIL` | `pass.sh` | Create an account or reset a password (inside the container) |
 | `visitspan reset` | `reset-env.sh` | Wipe a `-dev` or `-test` environment |
+| `visitspan ports [set ...]` | `ports.sh` | Show or change the ports and interfaces, all in one `.env` block |
 | `visitspan compose ...` | `compose.sh` | `docker compose` for this stack |
 
 Shared helpers (folder and env resolution, model download, image tagging, pruning, alerts) are in `lib.sh`.
@@ -256,6 +303,7 @@ A failed build changes nothing that is running. A failed migration or health che
 | Ship a change | `visitspan deploy --pull`, then `visitspan status`. |
 | Release looks wrong | `visitspan rollback`. If the data is affected, `visitspan restore --yes <pre-deploy archive>`. |
 | Changed `.env` | `visitspan restart`. |
+| Port clash or new port needed | `visitspan ports`, then `visitspan ports set cp=3100 --apply`. |
 | Alert fired | `visitspan status`, then `visitspan logs <service> --tail 300`. |
 | Someone is locked out | `vst pass reset email@example.com`. |
 | Disk filling | `visitspan prune`, `docker system df`, check `data/video-storage` and `data/backups`. |
@@ -272,8 +320,9 @@ The full runbook for each task is in the [playbooks](#playbooks).
 | --- | --- | --- |
 | `BETTER_AUTH_URL` | from setup | The origin operators open. Becomes the Caddy host when `PROXY=caddy`. |
 | `PROXY` | `none` | `caddy` serves HTTPS on 80/443. |
-| `CP_BIND`, `CP_PORT` | `127.0.0.1`, `3000` | Where the control plane is published. |
-| `MONGO_BIND`, `MONGO_PORT` | `127.0.0.1`, `27017` | Where MongoDB is published. Keep loopback. |
+| `CP_BIND`, `CP_PORT` | `127.0.0.1`, `3000` | Control plane interface and port. See [Ports and interfaces](#ports-and-interfaces). |
+| `EXEC_API_BIND`, `EXEC_API_PORT` | `127.0.0.1`, `8000` | Execution API interface and port. |
+| `MONGO_BIND`, `MONGO_PORT` | `127.0.0.1`, `27017` | MongoDB interface and published port. Keep loopback. |
 | `VISITSPAN_DATA_DIR` | `~/visitspan/data` | Everything stateful. Absolute, no spaces. |
 | `COMPOSE_PROJECT_NAME` | folder name | Prefix for containers and image names. |
 | `BACKUP_KEEP` | `14` | Archives kept locally. `0` keeps all. |
@@ -298,7 +347,9 @@ Keep a private copy of `.env` with your backups. It holds secrets such as `CAMER
 | MongoDB will not start, `permission denied` in its log | `ls -ln ~/visitspan/data/mongo` must show your UID. If it was created with `sudo`, `sudo chown -R "$USER": ~/visitspan/data`. |
 | Uploads or jobs fail with permission errors | Same cause for `video-storage` and `video-artifacts`. Containers run as your UID, so those directories must be yours. |
 | Caddy has no certificate | DNS for the host must point at this server and ports 80 and 443 must be reachable. `visitspan logs proxy`. |
-| `port is already allocated` | Another environment or service uses `CP_PORT` or `MONGO_PORT`. Set different ones in `.env` and `visitspan restart`. |
+| `port is already allocated`, or setup says a port is in use | Another environment or service has that port. `visitspan ports` shows ours; `visitspan ports set cp=... api=... db=... --apply` picks new ones. |
+| `ports set` says the ports must differ | `CP_PORT`, `EXEC_API_PORT`, and `MONGO_PORT` are host ports on the same machine, so each needs its own number. |
+| After changing the control plane port, the sign-in page redirects to the old one | `BETTER_AUTH_URL` still names the old port. `ports set` updates the usual form; a custom origin you set by hand has to be edited, then `visitspan restart`. |
 | Jobs stay `running` after a worker restart | A job left running stays until it is retried from the product. |
 | Reporting worker not running | The `REPORTING_WHATSAPP_*` set is incomplete. Fill it in, then `visitspan restart`. |
 | No alerts arrive | `ALERT_WEBHOOK_URL` is empty or unreachable. Test: `curl -d test "$ALERT_WEBHOOK_URL"`. The health check logs to `data/logs/cron.log` regardless. |

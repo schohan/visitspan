@@ -341,6 +341,7 @@
         </label>
         {#if superadmin}
           <button id="new-organization" class="ui-button" type="button" onclick={() => (creating = true)}>New organization</button>
+          <a class="ui-button" href="/app/admin/plans">Site and plans</a>
         {/if}
       </div>
     {/snippet}

@@ -35,6 +35,28 @@ visitspan restart
 
 `restart` recreates the application containers so they read the file again. It does not rebuild images and does not restart MongoDB. It also starts the reporting worker once the `REPORTING_WHATSAPP_*` values are complete, and the Caddy proxy when `PROXY=caddy`. Changing `BETTER_AUTH_URL` or `PROXY` on a running host is a `restart` too.
 
+## Change ports
+
+The control plane, execution API, and MongoDB ports are one block in `~/visitspan/.env`, and nothing else hard-codes them. See what is set:
+
+```bash
+visitspan ports
+```
+
+Change any of them, and apply the change in one step:
+
+```bash
+visitspan ports set cp=3100 api=8100 db=27117 --apply
+visitspan ports set cp-bind=0.0.0.0 --apply      # also api-bind=, db-bind=
+```
+
+- The command checks each value, requires the three ports to differ, and refuses one that is already in use on the host (`--force` overrides that check). When there is no proxy, it also moves the port inside `BETTER_AUTH_URL`. It never rewrites a custom origin, and it warns if you publish MongoDB beyond loopback.
+- Without `--apply` the file is saved and nothing running changes until `visitspan restart`.
+- Editing the block in `~/visitspan/.env` by hand and running `visitspan restart` does the same thing.
+- A MongoDB port change recreates the `mongo` container, so the database restarts briefly. The apps reach it as `mongo:27017` inside the network, so they are unaffected.
+- Behind the Caddy proxy, operators still use 443, so a control plane port change is invisible to them. Without a proxy, tell people the new address and update any firewall rule that named the old port.
+- Check the result with `visitspan status`, which also confirms the control plane answers on its new port.
+
 ## Stop and start
 
 Stop the control plane, execution plane, reporting worker, and proxy. MongoDB keeps running, and its files under `~/visitspan/data/mongo` are kept either way.
