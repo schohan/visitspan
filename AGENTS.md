@@ -1,46 +1,48 @@
 # Visitspan
 
-Counts people entering and leaving a property from recorded security-camera video, for hotels. Stage: proof of concept, preparing for the first users.
-Real users or data: no. Ask before assuming this is still true.
+Counts and reviews hotel visits from recorded camera video, for the organizations that own the cameras. Stage: proof of concept.
+Real users or data: no.
 
 ## Commands
 
-- Run: `./run` (web app and worker). First-time setup is in `README.md`.
-- Check the web app: `pnpm typecheck && pnpm test && pnpm build`
-- Check the main journeys in a browser: `pnpm build && pnpm test:browser`. `PLAYWRIGHT_CHANNEL=chrome` uses your installed Chrome.
-- Check the worker, from `apps/execution-plane`: `uv run --extra dev ruff check . && uv run --extra dev ruff format --check . && uv run --extra dev pytest`
-- Check the scripts: `shellcheck run infra/scripts/visitspan infra/scripts/*.sh`
+- Run: `./run` (first-time setup is in `README.md`)
+- Check: `./check` (types, tests, build, lint, scripts). `./check browser` runs the main journeys in a real browser. `./check all` adds the image builds and scans, as CI does
 - Release and roll back: `infra/playbook/release.md`
-
-The worker's database tests need `mongod` on the path, or `TEST_MONGODB_URI`.
 
 ## Where things live
 
-- `apps/control-plane/`: Astro app. Sessions, organizations, uploads, reports and screens.
-  - `src/pages/`: thin routes. Read input, then call a function in `lib/`.
-  - `src/lib/modules/<module>/`: organizations, members, invitations, billing and premises.
-  - `src/lib/features/<feature>/`: video processing and the reporting assistant.
-  - `src/lib/middleware/tenant.ts`: sign-in, tenant and permission checks.
-- `apps/execution-plane/`: Python worker and its private API. It owns running video jobs.
-- `infra/`: images, Compose stack, release scripts and playbooks.
-- `docs/architecture/processing-plane.md`: how the two apps share MongoDB.
+- `apps/control-plane/`: the Astro and Svelte web app, in TypeScript
+  - `src/lib/features/<feature>/`: product features
+  - `src/lib/modules/<module>/`: organizations, invites, roles, premises, billing
+  - `src/pages/api/`: thin routes. They call a service in `src/lib/`
+  - `src/lib/middleware/tenant.ts`: sign-in, tenant and permission checks
+  - `src/styles/theme.css`, `src/components/ui/`: design tokens and shared components
+  - `src/test/`: tests against a temporary MongoDB. `e2e/`: the browser journeys
+- `apps/execution-plane/`: the Python worker that processes video, and its private API
+- `infra/`: images, Compose, host scripts and runbooks. Start at `infra/README.md`
+- `docs/platform-brief.md`: tenants, collections, and what is not built yet
+- `docs/architecture/processing-plane.md`: how the two apps share work
 
 ## Rules
 
-- Private routes go through `withRequest` and `runTenant`, with the permission they need.
-- Every query on tenant-owned data includes `organizationId`.
+- Every query on a tenant-owned collection filters `organizationId`.
+- Private tenant routes go through `runTenant` with a permission, then validate input and call the service. Changes write an audit record.
+- The two apps share one MongoDB database. When a stored field or job status changes, change the TypeScript and Python code together.
+- Video work runs in a `processingJobs` job, never inside a request, and must be safe to run twice.
 - People can grant only the permissions they already hold.
-- The two apps share document shapes. Change both, and both test suites, together.
-- Change indexes and stored data only through a numbered migration that is safe to run again.
-- Long work runs in `processingJobs`, safe to run twice. A worker writes results only while it holds the job.
-- Never commit or log a secret, an invitation link or a stream address.
-- Outside services are mocked in tests. Tests never use a real database.
+- A worker writes results only while it holds the job.
+- Tests never use a real database or a paid service.
+- Never commit or log a secret, an invitation link or a stream address. Add each new setting, with a placeholder, to the matching `.env.example`.
+- Change stored data only through a migration that is safe to run again.
+- Before UI work, reuse the tokens and components above. Add a missing piece once, to the shared folder.
 
 ## Working
 
-- Plan first for changes with several steps or a design choice.
-- Make the smallest change that fixes the root cause. Report unrelated problems; don't fix them here.
-- Start a fix with a test that fails.
-- Done means run and checked. Say what you didn't check.
-- Update the README, playbook or feature document in the same change.
-- Ask first: production, deleting data, spending money, messaging people, credentials.
+- Work on a branch and open a pull request. `main` takes only changes that pass CI.
+- Stage files by name and check `git status` first. Never add everything at once.
+- Plan first when a change has several steps or a design choice.
+- Make the smallest change that fixes the root cause. Report unrelated problems instead of fixing them in the same change.
+- A bug fix comes with a test that failed before it. Never weaken a test to make it pass.
+- Done means run and checked. Say what you did not check.
+- Update the matching document or runbook in the same change.
+- Ask a person first: anything in production, deleting data, spending money, messaging people, credentials or access.

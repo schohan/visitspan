@@ -7,6 +7,7 @@ Two apps share that database. [The control plane](apps/control-plane/) is the As
 ## Table of Contents
 
 - [Local](#local)
+- [Make a change](#make-a-change)
 - [Execution plane](#execution-plane)
 - [Deploy to a server](#deploy-to-a-server)
 - [Production entry points](#production-entry-points)
@@ -33,6 +34,19 @@ Run the examples in this README from the repository root. Each app reads the `.e
 `GET /api/health` returns 200 while the web app is running. `GET /api/ready` returns 200 only when MongoDB answers and every migration has been applied. Neither needs a session.
 
 Accounts are by invitation. Set `VISITSPAN_SIGNUP=open` in the web app's `.env` to let anyone sign up.
+
+## Make a change
+
+Changes reach `main` through a pull request that passes CI. The project's rules are in [AGENTS.md](AGENTS.md).
+
+```sh
+git switch -c my-change           # start a branch
+git status                        # see what changed
+git add <files>                   # stage only the files you mean
+git commit -m "Say what changed"
+git push -u origin HEAD
+gh pr create --fill               # open the pull request
+```
 
 ## Execution plane
 
