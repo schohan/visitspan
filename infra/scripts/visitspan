@@ -42,6 +42,7 @@ Run
 Data
   backup [--local-only]             Database archive, then copy to BACKUP_REMOTE.
   restore --yes ARCHIVE             Replace the database from an archive. Needs --env.
+  restore-files --yes               Copy recordings back from BACKUP_REMOTE. Needs --env.
   cron install|show|remove          Nightly backup, 5 minute health check, weekly prune.
 
 Accounts
@@ -92,6 +93,7 @@ case $cmd in
   stop) exec "$scripts_dir/stop.sh" "$@" ;;
   backup) exec "$scripts_dir/backup.sh" "$@" ;;
   restore) exec "$scripts_dir/restore-db.sh" "$@" ;;
+  restore-files) exec "$scripts_dir/restore-files.sh" "$@" ;;
   cron) exec "$scripts_dir/cron.sh" "$@" ;;
   pass) exec "$scripts_dir/pass.sh" "$@" ;;
   reset) exec "$scripts_dir/reset-env.sh" "$@" ;;

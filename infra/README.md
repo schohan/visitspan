@@ -261,6 +261,7 @@ All scripts live in [`scripts/`](scripts), run from any directory, and find the 
 | `visitspan logs [svc] [-f]` | `compose.sh` | Container logs |
 | `visitspan backup [--local-only]` | `backup.sh` → `backup-db.sh` | Database archive, then the off-host copy |
 | `visitspan --env NAME restore --yes FILE` | `restore-db.sh` | Replace the database from an archive, also one from another environment |
+| `visitspan --env NAME restore-files --yes` | `restore-files.sh` | Copy recordings back from `BACKUP_REMOTE` |
 | `visitspan cron install\|show\|remove` | `cron.sh` | Nightly backup, 5-minute health check, weekly prune |
 | `visitspan prune` | `prune.sh` | Remove old release images and build cache |
 | `visitspan pass add\|reset EMAIL` | `pass.sh` | Create an account or reset a password (inside the container) |

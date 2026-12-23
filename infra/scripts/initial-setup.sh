@@ -135,14 +135,16 @@ default_project_name() {
 }
 
 create_env() {
-  local password auth_secret service_token camera_key root_password app_password email_enabled project p
+  local password auth_secret service_token camera_key root_password app_password email_enabled backup_recordings project p
   email_enabled=true
+  backup_recordings=1
   case $environment in
     production) db_name=${db_name:-visitspan} ;;
     staging) db_name=${db_name:-visitspan-staging} ;;
     development)
       db_name=${db_name:-visitspan-dev}
       email_enabled=false
+      backup_recordings=0
       ;;
     *) die "Say which environment this is: --env development, staging or production." ;;
   esac
@@ -229,6 +231,7 @@ EOF
   append_env VISITSPAN_EMAIL_FROM ""
   append_env RESEND_API_KEY ""
   append_env RATE_LIMIT_PER_WINDOW 60
+  append_env RATE_LIMIT_ORG_PER_WINDOW 600
   append_env RATE_LIMIT_WINDOW_MS 60000
   append_env VIDEO_DETECTOR ""
   append_env WORKER_POLL_SECONDS 2
@@ -247,7 +250,7 @@ EOF
   append_env REPORTING_WHATSAPP_MODEL_ENABLED 0
   append_env BACKUP_KEEP 14
   append_env BACKUP_REMOTE ""
-  append_env BACKUP_RECORDINGS 0
+  append_env BACKUP_RECORDINGS "$backup_recordings"
   append_env ALERT_WEBHOOK_URL ""
   append_env DISK_ALERT_PERCENT 90
   append_env IMAGE_KEEP 5

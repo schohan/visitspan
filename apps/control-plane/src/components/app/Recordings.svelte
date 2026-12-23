@@ -123,9 +123,11 @@
   $effect(() => {
     const pending = videos.some(isPending);
     if (!pending || busy) return;
+    // One request is made per 50 recordings, so check a longer list less often.
+    const pages = Math.max(1, Math.ceil(videos.length / 50));
     const timer = setInterval(() => {
       void load();
-    }, 4000);
+    }, 4000 * pages);
     return () => clearInterval(timer);
   });
 

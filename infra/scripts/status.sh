@@ -25,8 +25,9 @@ the data disk is too full, recordings wait but no video job has started for an h
 or (staging and production) the newest backup is over 26 hours old.
 
   --check   Print nothing when healthy. When something is wrong, print the
-            problems, exit 1, and post to ALERT_WEBHOOK_URL on the change from
-            healthy to unhealthy (and again on recovery), not every run.
+            problems, exit 1, and post to ALERT_WEBHOOK_URL when the
+            problems change (and on recovery), not every run. An alert that
+            could not be sent is tried again on the next run.
 EOF
   exit 2
 }
@@ -136,15 +137,25 @@ if [[ "$check_only" -eq 1 ]]; then
   fi
   if [[ ${#problems[@]} -gt 0 ]]; then
     printf '%s PROBLEM %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$summary"
-    if [[ "$previous" != "fail" ]]; then
-      send_alert "PROBLEM: $summary" || printf 'warning: the alert could not be sent\n'
+    # Alert when the problems change, not on every check. Numbers are left out,
+    # so a disk going from 91% to 92% is not a new problem.
+    current=${summary//[0-9]/}
+    if [[ "$previous" != "$current" ]]; then
+      if send_alert "PROBLEM: $summary"; then
+        printf '%s\n' "$current" > "$state_file"
+      else
+        # The state stays as it was, so the next check tries again.
+        printf 'warning: the alert could not be sent\n'
+      fi
     fi
-    echo fail > "$state_file"
     exit 1
   fi
-  if [[ "$previous" == "fail" ]]; then
+  if [[ "$previous" != "ok" ]]; then
     printf '%s RECOVERED\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    send_alert "Recovered. All services are healthy." || true
+    if ! send_alert "Recovered. All services are healthy."; then
+      printf 'warning: the alert could not be sent\n'
+      exit 0
+    fi
   fi
   echo ok > "$state_file"
   exit 0
