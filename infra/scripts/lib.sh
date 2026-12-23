@@ -563,6 +563,7 @@ prune_images() {
 
 # Post a one-line message to ALERT_WEBHOOK_URL when it is set. Plain text works
 # for ntfy.sh and similar. Slack and Discord webhooks get their JSON shape.
+# Never stops the caller by itself: use `|| true` where a lost alert must not matter.
 send_alert() {
   local msg=$1 url=${ALERT_WEBHOOK_URL:-} body
   [[ -n "$url" ]] || return 0
@@ -576,10 +577,10 @@ send_alert() {
   esac
   case $url in
     *hooks.slack.com*|*discord*)
-      curl --silent --show-error --max-time 10 -H 'Content-Type: application/json' -d "$body" "$url" >/dev/null || true
+      curl --fail --silent --show-error --max-time 10 -H 'Content-Type: application/json' -d "$body" "$url" >/dev/null
       ;;
     *)
-      curl --silent --show-error --max-time 10 -d "$body" "$url" >/dev/null || true
+      curl --fail --silent --show-error --max-time 10 -d "$body" "$url" >/dev/null
       ;;
   esac
 }

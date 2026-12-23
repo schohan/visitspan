@@ -58,6 +58,12 @@ main() {
           shift
         fi
         ;;
+      --)
+        # Whatever follows is a commit, never an option. The CI key relies on this.
+        [[ $# -eq 2 && -z "$commit" ]] || die "Give one commit after --."
+        commit=${2:--}
+        shift 2
+        ;;
       -*) die "Unknown argument: $1" ;;
       *)
         [[ -z "$commit" ]] || die "Only one commit can be given."
@@ -84,6 +90,7 @@ main() {
     release=$(release_id)
   else
     [[ -n "$commit" ]] || die "Give the commit to release, for example: visitspan deploy 3f9c2a1b7d04"
+    [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || die "Not a commit id: $commit"
     [[ -n "$IMAGE_REGISTRY" ]] || die "Set IMAGE_REGISTRY in $env_file, for example ghcr.io/OWNER."
     switch_to_commit "$commit" "$skip_backup"
     commit=$(git -C "$root_dir" rev-parse HEAD)

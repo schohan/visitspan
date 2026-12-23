@@ -8,7 +8,7 @@ Day-to-day commands for a server that is already installed. Every command is `vi
 visitspan status
 ```
 
-This prints `docker compose ps`, the control plane `/api/ready` answer, data disk use, and the five newest lines of `releases.log`. It ends with `OK`, or lists the problems and exits `1`: a container missing, stopped, or unhealthy, a failed ready response, or a data disk at `DISK_ALERT_PERCENT` (default 90%) or fuller. Any uptime monitor that can run a command can use that exit status.
+This prints `docker compose ps`, the control plane `/api/ready` answer, data disk use, and the five newest lines of `releases.log`. It ends with `OK`, or lists the problems and exits `1`: a container missing, stopped, or unhealthy, a failed ready response, a data disk at `DISK_ALERT_PERCENT` (default 90%) or fuller, recordings waiting while no video job has started for an hour, or, in staging and production, no database backup in the last 26 hours. It also shows how many video jobs failed in the last day. Any uptime monitor that can run a command can use that exit status.
 
 `visitspan status --check` prints nothing when healthy. It is what the five-minute cron job runs. See [Scheduled jobs](#scheduled-jobs).
 

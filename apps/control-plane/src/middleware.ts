@@ -15,7 +15,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const finish = (response: Response): Response => {
     const headers = new Headers(response.headers);
     headers.set("x-request-id", requestId);
-    for (const [name, value] of Object.entries(securityHeaders(settings.origin.startsWith("https://")))) headers.set(name, value);
+    for (const [name, value] of Object.entries(securityHeaders(settings.origin.startsWith("https://"), settings.environment === "staging"))) headers.set(name, value);
     logInfo({
       requestId,
       method: context.request.method,

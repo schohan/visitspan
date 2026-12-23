@@ -91,6 +91,8 @@ describe("responses", () => {
   });
 
   it("sets security headers and limits request bodies outside uploads", () => {
+    expect(securityHeaders(true, true)["x-robots-tag"]).toContain("noindex");
+    expect(securityHeaders(true)).not.toHaveProperty("x-robots-tag");
     const headers = securityHeaders(true);
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");

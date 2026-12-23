@@ -14,6 +14,7 @@
     "typecheck": "astro check",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "test:staging": "playwright test --config playwright.staging.config.ts",
     "seed": "node --import tsx src/scripts/bootstrap.ts",
     "reporting-worker": "node --import tsx src/reporting-worker.ts"
   },

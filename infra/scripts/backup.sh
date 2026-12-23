@@ -70,7 +70,7 @@ trim_cron_log() {
 }
 
 fail() {
-  send_alert "Backup failed: $1"
+  send_alert "Backup failed: $1" || true
   die "$1"
 }
 

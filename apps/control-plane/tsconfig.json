@@ -1,6 +1,6 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "src/**/*", "e2e/**/*", "playwright.config.ts"],
+  "include": [".astro/types.d.ts", "src/**/*", "e2e/**/*", "playwright.config.ts", "playwright.staging.config.ts"],
   "exclude": ["dist"],
   "compilerOptions": {
     "baseUrl": ".",

@@ -257,6 +257,7 @@ All scripts live in [`scripts/`](scripts), run from any directory, and find the 
 | `visitspan restart` | `restart.sh` | Recreate the apps so they re-read `.env`. No build |
 | `visitspan start` / `stop [--all]` | `restart.sh --no-recreate` / `stop.sh` | Start stopped containers / stop the apps (and MongoDB with `--all`) |
 | `visitspan status [--check]` | `status.sh` | Health report. Exit 1 on any problem. `--check` is the silent cron form |
+| `visitspan alert-test` | `alert-test.sh` | Send one test alert |
 | `visitspan logs [svc] [-f]` | `compose.sh` | Container logs |
 | `visitspan backup [--local-only]` | `backup.sh` → `backup-db.sh` | Database archive, then the off-host copy |
 | `visitspan --env NAME restore --yes FILE` | `restore-db.sh` | Replace the database from an archive, also one from another environment |
@@ -375,6 +376,7 @@ Step-by-step SSH workflows. They assume the `visitspan` alias or PATH entry abov
 | --- | --- | --- |
 | Prepare the host | [prepare-host.md](playbook/prepare-host.md) | The server does not yet have Docker, git, a firewall, or a checkout. |
 | First install | [first-install.md](playbook/first-install.md) | The checkout exists and VisitSpan has never been installed on that host. |
+| Set up staging | [staging.md](playbook/staging.md) | A second server that receives every merge to `main`. |
 | Release | [release.md](playbook/release.md) | Ship a new revision, or go back to the previous one. |
 | Operate | [operate.md](playbook/operate.md) | Health, logs, config changes, backups, restore, accounts, scheduled jobs. |
 | Reset a non-production environment | [reset-non-production.md](playbook/reset-non-production.md) | A `-dev` or `-test` database should be discarded and the env file removed. |
