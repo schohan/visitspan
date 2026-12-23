@@ -1,10 +1,9 @@
 import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
 import { HttpError, json } from "@/lib/errors";
-import { logInfo } from "@/lib/log";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
 import { checkUserRateLimit } from "@/lib/middleware/rate-limit";
-import { auditMutation, requireAuth, runTenant, withRequest } from "@/lib/middleware/tenant";
+import { auditMutation, requireAuth, rolePermissions, runTenant, withRequest } from "@/lib/middleware/tenant";
 import { generateInviteToken } from "@/lib/modules/apikey/keys";
 import { assertSeatAvailable, syncSeats } from "@/lib/modules/billing/seats";
 import { assertCanJoinOrganization } from "@/lib/modules/membership/service";
@@ -40,6 +39,11 @@ export function createInvite(request: Request, orgId: string): Promise<Response>
       }
       const roleDoc = await tenant.db.collection("roles").findOne({ name: role });
       if (!roleDoc) throw new HttpError(400, "Unknown role", "ROLE_NOT_FOUND");
+      for (const permission of await rolePermissions(tenant.db, [roleDoc._id])) {
+        if (!tenant.permissions.has(permission)) {
+          throw new HttpError(403, "You can only invite people to roles you could hold yourself", "ROLE_NOT_GRANTABLE");
+        }
+      }
       await assertSeatAvailable(tenant.db, tenant.orgId, email);
       const created = await insertInvite(tenant.db, {
         organizationId: tenant.orgId,
@@ -48,14 +52,9 @@ export function createInvite(request: Request, orgId: string): Promise<Response>
         teamId,
         createdBy: tenant.actor.userId,
       });
-      if (process.env.NODE_ENV !== "production") {
-        const base = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
-        logInfo({ msg: "invite_created", inviteUrl: `${base}${created.acceptPath}` });
-      }
       await auditMutation(tenant, "invite.create", "invite", created.id, null, {
         email,
         role,
-        acceptPath: created.acceptPath,
       });
       return json({ invite: { id: created.id, email, role, expiresAt: created.expiresAt, acceptPath: created.acceptPath } }, 201);
     }),
@@ -150,10 +149,6 @@ export async function createInviteForNewAdmin(
 ): Promise<{ id: string; acceptPath: string }> {
   await assertSeatAvailable(db, input.organizationId, input.email);
   const created = await insertInvite(db, input);
-  if (process.env.NODE_ENV !== "production") {
-    const base = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
-    logInfo({ msg: "invite_created", inviteUrl: `${base}${created.acceptPath}` });
-  }
   await logAudit(db, {
     organizationId: input.organizationId,
     actor: { userId: input.createdBy.toHexString(), type: "user" },
@@ -161,7 +156,7 @@ export async function createInviteForNewAdmin(
     resourceType: "invite",
     resourceId: created.id,
     before: null,
-    after: { email: input.email, acceptPath: created.acceptPath },
+    after: { email: input.email },
     metadata: { ip: "", userAgent: "", correlationId: input.requestId },
   });
   return { id: created.id, acceptPath: created.acceptPath };

@@ -1,6 +1,7 @@
 import { metrics, type InterpretText, type ParsedInput, type RequiredField } from "./contracts";
 import { dateExpression } from "./time";
 import { isRecord } from "@/lib/validate";
+import { settings } from "@/lib/settings";
 
 const fieldTypes = {
   metric: { enum: [...metrics, null] },
@@ -77,8 +78,8 @@ function cleanModelResult(value: unknown): ParsedInput {
 }
 
 export function textInterpreter(modelAllowed = true): InterpretText {
-  const apiKey = process.env.REPORTING_OPENAI_API_KEY?.trim();
-  const model = process.env.REPORTING_OPENAI_MODEL?.trim();
+  const apiKey = settings.openAiKey;
+  const model = settings.openAiModel;
   return async (text, awaiting) => {
     const literal = literalInput(text, awaiting);
     if (!modelAllowed || !apiKey || !model || literal.unsupported) return literal;

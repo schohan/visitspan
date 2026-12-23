@@ -22,6 +22,8 @@ beforeAll(async () => {
   process.env.RATE_LIMIT_PER_WINDOW = "60";
   process.env.RATE_LIMIT_WINDOW_MS = "60000";
   process.env.NODE_ENV = "test";
+  process.env.VISITSPAN_ENV = "development";
+  process.env.CAMERA_TEST_ALLOW_PRIVATE = "true";
   server = await MongoMemoryServer.create({
     binary: { version: "7.0.21" },
   });

@@ -1,6 +1,6 @@
-import "./load-env";
 import type { Db } from "mongodb";
 import { MongoClient } from "mongodb";
+import { settings } from "@/lib/settings";
 
 let client: MongoClient | null = null;
 let database: Db | null = null;
@@ -11,12 +11,11 @@ export function setMongoDb(db: Db | null): void {
 
 export async function getMongoDb(): Promise<Db> {
   if (database) return database;
-  const uri = process.env.MONGODB_URI;
+  const uri = settings.mongoUri;
   if (!uri) throw new Error("MONGODB_URI is required");
   if (!client) {
-    const maxPoolSize = Number(process.env.MONGODB_POOL_SIZE ?? 10);
     const next = new MongoClient(uri, {
-      maxPoolSize: Number.isFinite(maxPoolSize) ? maxPoolSize : 10,
+      maxPoolSize: settings.mongoPoolSize,
       retryWrites: true,
     });
     try {
@@ -27,7 +26,7 @@ export async function getMongoDb(): Promise<Db> {
     }
     client = next;
   }
-  database = client.db(process.env.MONGODB_DB ?? "visitspan");
+  database = client.db(settings.mongoDb);
   return database;
 }
 

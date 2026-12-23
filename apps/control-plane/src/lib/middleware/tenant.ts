@@ -1,7 +1,7 @@
 import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
 import { getAuth } from "@/lib/auth";
-import { HttpError, json, jsonError, safeErrorMessage } from "@/lib/errors";
+import { HttpError, jsonError, safeErrorMessage } from "@/lib/errors";
 import { logError, logInfo } from "@/lib/log";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
 import { checkRateLimit } from "@/lib/middleware/rate-limit";
@@ -42,9 +42,8 @@ export async function withRequest(
     if (error instanceof HttpError) {
       response = jsonError(error.status, error.message, error.code);
     } else {
-      const detail = safeErrorMessage(error);
-      logError({ requestId, msg: detail });
-      response = json({ error: "Unexpected error", detail, code: "INTERNAL" }, 500);
+      logError({ requestId, msg: safeErrorMessage(error) });
+      response = jsonError(500, "Unexpected error", "INTERNAL");
     }
   }
   const headers = new Headers(response.headers);
@@ -126,6 +125,14 @@ export async function resolveTenantContext(
   return { org };
 }
 
+/** Everything a role allows, as stored. */
+export async function rolePermissions(db: Db, roleIds: ObjectId[]): Promise<Set<string>> {
+  const links = await db.collection("rolePermissions").find({ roleId: { $in: roleIds } }).toArray();
+  const permissionIds = links.map((link) => link.permissionId as ObjectId);
+  const permissions = await db.collection("permissions").find({ _id: { $in: permissionIds } }).toArray();
+  return new Set(permissions.map((permission) => String(permission.key)));
+}
+
 export async function permissionSet(db: Db, actor: Actor, orgId: ObjectId): Promise<Set<string>> {
   const held = await heldPermissions(db, actor.userId, orgId);
   if (actor.type === "apikey") {
@@ -144,11 +151,7 @@ async function heldPermissions(db: Db, userId: ObjectId, orgId: ObjectId): Promi
     .find({ userId, organizationId: orgId, ...activeMembershipClause() })
     .toArray();
   if (memberships.length === 0) return new Set();
-  const roleIds = memberships.map((membership) => membership.roleId as ObjectId);
-  const links = await db.collection("rolePermissions").find({ roleId: { $in: roleIds } }).toArray();
-  const permissionIds = links.map((link) => link.permissionId as ObjectId);
-  const permissions = await db.collection("permissions").find({ _id: { $in: permissionIds } }).toArray();
-  return new Set(permissions.map((permission) => String(permission.key)));
+  return rolePermissions(db, memberships.map((membership) => membership.roleId as ObjectId));
 }
 
 export async function isSuperadmin(db: Db, userId: ObjectId): Promise<boolean> {

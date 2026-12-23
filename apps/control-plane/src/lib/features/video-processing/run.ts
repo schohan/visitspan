@@ -18,6 +18,7 @@ import { mergeSegmentTracks } from "@/lib/features/video-processing/segments";
 import { associateTracks, insertTracks, type Detection, type TrackDoc, type TrackPath } from "@/lib/features/video-processing/tracks/associate";
 import { findVideoFile, type VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
 import { correlateVisits, insertVisits, type VisitDoc, type VisitEvent } from "@/lib/features/video-processing/visit/correlate";
+import { settings } from "@/lib/settings";
 
 export async function runVideoWorker(db: Db, detector: PersonDetector | null): Promise<void> {
   if (process.env.VIDEO_PROCESSING !== "1" || !detector) return;
@@ -320,7 +321,7 @@ function emptyResult(): NonNullable<ProcessingJobDoc["result"]> {
 }
 
 function defaultArtifactRoot(): string {
-  return resolveLocalPath(process.env.VIDEO_ARTIFACT_DIR?.trim() || "data/video-artifacts");
+  return resolveLocalPath(settings.videoArtifactDir);
 }
 
 function selectDetector(

@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { settings } from "@/lib/settings";
 
 type Bucket = { count: number; resetAt: number };
 
@@ -34,21 +35,15 @@ export async function consume(
 }
 
 export async function checkRateLimit(orgId: ObjectId, userId: ObjectId): Promise<{ ok: boolean }> {
-  const limit = positiveInt(process.env.RATE_LIMIT_PER_WINDOW, 60);
-  const windowMs = positiveInt(process.env.RATE_LIMIT_WINDOW_MS, 60_000);
+  const limit = settings.rateLimit;
+  const windowMs = settings.rateWindowMs;
   const org = await consume(`org:${orgId.toHexString()}`, limit, windowMs);
   if (!org.ok) return org;
   return consume(`user:${userId.toHexString()}`, limit, windowMs);
 }
 
 export async function checkUserRateLimit(userId: ObjectId): Promise<{ ok: boolean }> {
-  const limit = positiveInt(process.env.RATE_LIMIT_PER_WINDOW, 60);
-  const windowMs = positiveInt(process.env.RATE_LIMIT_WINDOW_MS, 60_000);
+  const limit = settings.rateLimit;
+  const windowMs = settings.rateWindowMs;
   return consume(`user:${userId.toHexString()}`, limit, windowMs);
-}
-
-function positiveInt(value: string | undefined, fallback: number): number {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed < 1) return fallback;
-  return Math.floor(parsed);
 }

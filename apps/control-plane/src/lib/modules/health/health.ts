@@ -8,8 +8,7 @@ export async function healthResponse(): Promise<Response> {
     await db.command({ ping: 1 });
     return json({ ok: true });
   } catch (error) {
-    const detail = safeErrorMessage(error);
-    logError({ code: "DB_UNAVAILABLE", msg: detail });
-    return json({ ok: false, error: "Database unavailable", detail, code: "DB_UNAVAILABLE" }, 503);
+    logError({ code: "DB_UNAVAILABLE", msg: safeErrorMessage(error) });
+    return json({ ok: false, error: "Database unavailable", code: "DB_UNAVAILABLE" }, 503);
   }
 }

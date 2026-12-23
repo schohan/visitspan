@@ -17,9 +17,10 @@ import { registerVideoFile, type VideoFileDoc } from "@/lib/features/video-proce
 import { resolveLocalPath } from "@/lib/load-env";
 import { PremisesCollections, type CameraDoc, type DetectionZone, type LocationDoc, type PipelineDoc } from "@/lib/modules/premises/documents";
 import type { OrganizationDoc } from "@/lib/types";
+import { settings } from "@/lib/settings";
 
 export function videoStorageDir(): string {
-  return resolveLocalPath(process.env.VIDEO_STORAGE_DIR?.trim() || "data/video-storage");
+  return resolveLocalPath(settings.videoStorageDir);
 }
 
 export function boundaryFromZones(zones: DetectionZone[]): Boundary | null {

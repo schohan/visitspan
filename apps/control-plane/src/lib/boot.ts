@@ -5,6 +5,7 @@ import { logAudit } from "@/lib/middleware/audit";
 import { HttpError } from "@/lib/errors";
 import { runMigrations } from "@/lib/modules/rbac/migrate";
 import { seedPlatform } from "@/lib/modules/rbac/seed";
+import { settings } from "@/lib/settings";
 
 let stopDaily: (() => void) | undefined;
 let bootPromise: Promise<void> | null = null;
@@ -28,7 +29,7 @@ async function getMongoAndBoot(): Promise<void> {
   const { getMongoDb } = await import("@/lib/db-config");
   const db = await getMongoDb();
   await runBoot(db);
-  if (process.env.NODE_ENV !== "test") {
+  if (!settings.isTest) {
     const { startDailyReports } = await import("@/lib/modules/premises/daily");
     stopDaily = startDailyReports(db);
   }
@@ -51,8 +52,8 @@ async function ensureSuperadmin(db: Db): Promise<void> {
   });
   if (existing) return;
 
-  const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
-  const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
+  const email = settings.bootstrapEmail;
+  const password = settings.bootstrapPassword;
   if (!email || !password) {
     throw new Error("BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD are required when no superadmin exists");
   }

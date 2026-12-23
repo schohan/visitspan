@@ -1,8 +1,9 @@
 ---
 import MarketingLayout from "../layouts/MarketingLayout.astro";
+import { settings } from "@/lib/settings";
 import AuthForm from "../components/auth/AuthForm.svelte";
 ---
 
 <MarketingLayout title="Create account">
-  <AuthForm client:load mode="sign-up" />
+  <AuthForm client:load mode="sign-up" open={settings.signupOpen} />
 </MarketingLayout>

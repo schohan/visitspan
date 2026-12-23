@@ -1,12 +1,12 @@
+import { settings } from "@/lib/settings";
+
 export function emailEnabled() {
-  return process.env.VISITSPAN_EMAIL_ENABLED === "true";
+  return settings.emailEnabled;
 }
 
 export function mailConfig() {
-  const key = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.VISITSPAN_EMAIL_FROM?.trim();
-  const origin = process.env.BETTER_AUTH_URL;
-  if (!emailEnabled() || !key || !from || !origin || (process.env.NODE_ENV === "production" && !origin.startsWith("https://"))) {
+  const { resendKey: key, emailFrom: from, origin } = settings;
+  if (!emailEnabled() || !key || !from || (settings.environment !== "development" && !origin.startsWith("https://"))) {
     throw new Error("Check VISITSPAN_EMAIL_FROM, RESEND_API_KEY and BETTER_AUTH_URL before enabling email.");
   }
   return { key, from, origin: new URL(origin).origin };

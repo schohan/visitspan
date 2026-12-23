@@ -1,8 +1,10 @@
-import { emailEnabled, mailConfig, sendMail } from "./mail";
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "@/lib/db-config";
+import { emailEnabled, mailConfig, sendMail } from "@/lib/mail";
+import { settings } from "@/lib/settings";
 
 let authPromise: ReturnType<typeof createAuth> | null = null;
 
@@ -22,9 +24,9 @@ export function getAuth(): ReturnType<typeof createAuth> {
 
 async function createAuth() {
   const db = await getMongoDb();
-  const secret = process.env.BETTER_AUTH_SECRET;
+  const secret = settings.authSecret;
   if (!secret) throw new Error("BETTER_AUTH_SECRET is required");
-  const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+  const baseURL = settings.origin;
 
   const mail = emailEnabled();
   if (mail) mailConfig();
@@ -57,9 +59,25 @@ async function createAuth() {
       changeEmail: { enabled: false },
     },
     rateLimit: {
-      enabled: process.env.NODE_ENV === "production",
+      enabled: settings.isProductionBuild,
     },
     database: mongodbAdapter(db),
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        // Only requests from outside carry ctx.request. Setup and `visitspan pass` do not.
+        if (ctx.path !== "/sign-up/email" || !ctx.request || settings.signupOpen) return;
+        const email = typeof ctx.body?.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
+        const invite = email && await (await getMongoDb()).collection("invites").findOne({
+          email, acceptedAt: null, expiresAt: { $gt: new Date() },
+        });
+        if (!invite) {
+          throw new APIError("FORBIDDEN", {
+            code: "INVITATION_REQUIRED",
+            message: "Accounts are by invitation. Use the email address your invitation was sent to.",
+          });
+        }
+      }),
+    },
     databaseHooks: {
       user: {
         create: {

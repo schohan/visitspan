@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "start": "node dist/server/entry.mjs",
+    "start": "node --import tsx src/server.ts",
     "preview": "astro preview",
     "typecheck": "astro check",
     "test": "vitest run",

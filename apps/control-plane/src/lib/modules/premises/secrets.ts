@@ -1,10 +1,11 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
 import { HttpError } from "@/lib/errors";
+import { settings } from "@/lib/settings";
 
 let cached: { secret: string; key: Buffer } | null = null;
 
 function credentialKey(): Buffer {
-  const secret = process.env.CAMERA_CREDENTIAL_KEY || process.env.BETTER_AUTH_SECRET || "";
+  const secret = settings.cameraKey;
   if (secret.length < 16) {
     throw new HttpError(500, "Camera credential key is not configured", "CREDENTIAL_KEY_MISSING");
   }

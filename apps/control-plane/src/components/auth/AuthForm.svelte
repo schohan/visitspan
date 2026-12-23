@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { createAuthClient } from "better-auth/client";
 
-  let { mode, mail = false }: { mail?: boolean; mode: "sign-in" | "sign-up" } = $props();
+  let { mode, mail = false, open = false }: { mail?: boolean; open?: boolean; mode: "sign-in" | "sign-up" } = $props();
   const authClient = createAuthClient();
   let name = $state("");
   let email = $state("");
@@ -9,6 +10,9 @@
   let error = $state("");
   let verification = $state(false);
   let pending = $state(false);
+  // Keeps ?next= so an invited person returns to their invitation.
+  let signupHref = $state("/signup");
+  onMount(() => { signupHref = `/signup${window.location.search}`; });
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -44,6 +48,7 @@
   {:else}
   <h1 class="text-4xl">{mode === "sign-up" ? "Create account" : "Sign in"}</h1>
   {#if mode === "sign-up"}
+    {#if !open}<p>Accounts are by invitation. Use the email address your invitation was sent to.</p>{/if}
     <p class="text-muted">Next, add your hotel and a camera. You can export a recording later. <a class="ui-link" href="/help" target="_blank" rel="noopener">View setup guide ↗</a></p>
     <label class="flex flex-col gap-1 text-sm">
       Name
@@ -71,5 +76,6 @@
     {pending ? "Working…" : mode === "sign-up" ? "Create account" : "Sign in"}
   </button>
   {#if mode === "sign-in" && mail}<a class="ui-link" href="/recover">Forgot your password?</a>{/if}
+  {#if mode === "sign-in"}<a class="ui-link" href={signupHref}>Have an invitation? Create your account</a>{/if}
   {/if}
 </form>

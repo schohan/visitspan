@@ -3,6 +3,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { logError } from "@/lib/log";
 import type { ConfigFileName, ConfigIssue, LegalConfig, PlansConfig, SiteConfig } from "./types";
 import { parseLegalConfig, parsePlansConfig, parseSiteConfig } from "./validate";
+import { settings } from "@/lib/settings";
 
 /**
  * Public site content and plans live in JSON files so a superadmin can change
@@ -46,7 +47,7 @@ export function bundledConfigDir(): string {
  * override just plans.json.
  */
 export function configDir(): string {
-  const override = process.env.SITE_CONFIG_DIR?.trim();
+  const override = settings.siteConfigDir;
   if (override) return isAbsolute(override) ? override : resolve(process.cwd(), override);
   return bundledConfigDir();
 }

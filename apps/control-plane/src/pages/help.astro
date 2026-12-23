@@ -1,4 +1,5 @@
 ---
+import { settings } from "@/lib/settings";
 import MarketingLayout from "../layouts/MarketingLayout.astro";
 
 const steps = [
@@ -20,7 +21,7 @@ const steps = [
         <a class="ui-link" href="#sync">Automatic folder sync</a>
         <a class="ui-link" href="#troubleshooting">Troubleshooting</a>
         <a class="ui-button ui-button--primary mt-2" href="/app">Open workspace</a>
-        <a class="ui-button" href="/signup">Create account</a>
+        {settings.signupOpen && <a class="ui-button" href="/signup">Create account</a>}
       </nav>
       <article class="max-w-2xl">
         {steps.map(({id,title,body},i) => (

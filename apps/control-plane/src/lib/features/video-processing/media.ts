@@ -2,15 +2,16 @@ import { execFile } from "node:child_process";
 import { basename } from "node:path";
 import { promisify } from "node:util";
 import { resolveLocalPath } from "@/lib/load-env";
+import { settings } from "@/lib/settings";
 
 const execFileAsync = promisify(execFile);
 
 export function ffmpegPath(): string {
-  return mediaToolPath(process.env.FFMPEG_PATH?.trim() || "ffmpeg");
+  return mediaToolPath(settings.ffmpegPath);
 }
 
 export function ffprobePath(): string {
-  return mediaToolPath(process.env.FFPROBE_PATH?.trim() || "ffprobe");
+  return mediaToolPath(settings.ffprobePath);
 }
 
 function mediaToolPath(command: string): string {

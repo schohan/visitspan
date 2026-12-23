@@ -1,3 +1,4 @@
+import { settings } from "@/lib/settings";
 export const DEFAULT_SAMPLING_FPS = 5;
 export const DEFAULT_SEGMENT_SECONDS = 300;
 export const DEFAULT_OVERLAP_SECONDS = 5;
@@ -34,7 +35,7 @@ export function defaultSnapshot(samplingFps: number, identityEnabled: boolean): 
     identityEnabled,
     detection: {
       strategy: "single",
-      providers: process.env.VIDEO_DETECTOR === "scripted-crossing"
+      providers: settings.demoDetector
         ? [{ name: "scripted-crossing", model: "scripted" }]
         : [{ name: "opencv-yolox", model: "2022nov" }],
     },

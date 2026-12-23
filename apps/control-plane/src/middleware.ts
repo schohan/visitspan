@@ -2,7 +2,9 @@ import { defineMiddleware } from "astro:middleware";
 import { getAuth } from "@/lib/auth";
 import { bootOnce } from "@/lib/boot";
 import { jsonError, safeErrorMessage } from "@/lib/errors";
-import { logInfo } from "@/lib/log";
+import { logError, logInfo } from "@/lib/log";
+import { bodyLimitError, securityHeaders } from "@/lib/middleware/http";
+import { settings } from "@/lib/settings";
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const incoming = context.request.headers.get("x-request-id")?.trim();
@@ -10,13 +12,28 @@ export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.requestId = requestId;
   const path = context.url.pathname;
 
+  const finish = (response: Response): Response => {
+    const headers = new Headers(response.headers);
+    headers.set("x-request-id", requestId);
+    for (const [name, value] of Object.entries(securityHeaders(settings.origin.startsWith("https://")))) headers.set(name, value);
+    logInfo({
+      requestId,
+      method: context.request.method,
+      path: path.startsWith("/api/auth/reset-password/") ? "/api/auth/reset-password" : path,
+      status: response.status,
+    });
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  };
+
+  const tooLarge = bodyLimitError(context.request);
+  if (tooLarge) return finish(tooLarge);
+
   if ((path.startsWith("/api") && path !== "/api/health") || path.startsWith("/app")) {
     try {
       await bootOnce();
     } catch (error) {
-      if (path.startsWith("/api")) {
-        return jsonError(500, safeErrorMessage(error), "BOOT_FAILED");
-      }
+      logError({ requestId, code: "BOOT_FAILED", msg: safeErrorMessage(error) });
+      if (path.startsWith("/api")) return finish(jsonError(503, "Visitspan is not ready", "BOOT_FAILED"));
     }
   }
 
@@ -30,18 +47,5 @@ export const onRequest = defineMiddleware(async (context, next) => {
     context.locals.session = null;
   }
 
-  const response = await next();
-  const headers = new Headers(response.headers);
-  headers.set("x-request-id", requestId);
-  logInfo({
-    requestId,
-    method: context.request.method,
-    path: path.startsWith("/api/auth/reset-password/") ? "/api/auth/reset-password" : path,
-    status: response.status,
-  });
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
+  return finish(await next());
 });

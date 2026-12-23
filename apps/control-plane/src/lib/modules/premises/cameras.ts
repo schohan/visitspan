@@ -173,12 +173,13 @@ export function testCameraConnection(request: Request, orgId: string, cameraId: 
       if (!before) throw new HttpError(404, "Camera not found", "CAMERA_NOT_FOUND");
       if (before.status !== "active") throw new HttpError(409, "Camera is inactive", "CAMERA_INACTIVE");
       const checkedAt = new Date();
-      const result = await probeCamera(tenant.db, tenant.orgId, before);
+      const probed = await probeCamera(tenant.db, tenant.orgId, before);
+      const result = probed === "blocked" ? "offline" : probed;
       const health: CameraHealth = {
         status: result,
         lastCheckedAt: checkedAt,
         lastSuccessfulConnection: result === "online" ? checkedAt : before.health.lastSuccessfulConnection,
-        detail: result === "online" ? null : before.stream.source === "file" ? "File source has no network stream" : "unreachable",
+        detail: result === "online" ? null : before.stream.source === "file" ? "File source has no network stream" : probed === "blocked" ? "This address is on a private network, so it cannot be tested from here" : "unreachable",
       };
       if (result === "online" && before.stream.source === "file") {
         health.detail = "File source has no network stream";
@@ -195,7 +196,7 @@ export function testCameraConnection(request: Request, orgId: string, cameraId: 
   );
 }
 
-async function probeCamera(db: Db, organizationId: ObjectId, camera: CameraDoc): Promise<"online" | "offline"> {
+async function probeCamera(db: Db, organizationId: ObjectId, camera: CameraDoc): Promise<"online" | "offline" | "blocked"> {
   if (camera.stream.source === "file") return camera.stream.path ? "online" : "offline";
   const secret = await db.collection<CameraSecretDoc>(PremisesCollections.secrets).findOne({
     organizationId,

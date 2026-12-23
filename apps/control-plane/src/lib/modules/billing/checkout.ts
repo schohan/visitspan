@@ -8,6 +8,7 @@ import { loadPublicSite } from "@/lib/site/config";
 import type { BillingDoc, PlanName } from "@/lib/types";
 import { isRecord, parseObjectId, readJson } from "@/lib/validate";
 import { billingFor } from "./seats";
+import { settings } from "@/lib/settings";
 
 type Account = BillingDoc & {
   providerStatus?: string;
@@ -18,12 +19,12 @@ const plans = ["team", "platform"] as const;
 const intervals = ["monthly", "yearly"] as const;
 
 export function stripeConfig() {
-  const secret = process.env.STRIPE_SECRET_KEY ?? "";
-  const webhook = process.env.STRIPE_WEBHOOK_SECRET ?? "";
-  const base = process.env.BETTER_AUTH_URL;
-  if (import.meta.env.PROD || process.env.NODE_ENV === "production" || !secret.startsWith("sk_test_") || !webhook.startsWith("whsec_") || !base) return null;
+  const secret = settings.stripeSecret;
+  const webhook = settings.stripeWebhookSecret;
+  const base = settings.origin;
+  if (import.meta.env.PROD || settings.isProductionBuild || !secret.startsWith("sk_test_") || !webhook.startsWith("whsec_") || !base) return null;
   const prices = plans.flatMap(plan => intervals.map(interval => ({
-    plan, interval, id: process.env[`STRIPE_${plan.toUpperCase()}_${interval.toUpperCase()}`] ?? "",
+    plan, interval, id: settings.stripePrice(plan, interval),
   }))).filter(row => /^price_[a-zA-Z0-9]+$/.test(row.id));
   if (!prices.length || new Set(prices.map(p => p.id)).size !== prices.length) return null;
   return { secret, webhook, prices, origin: new URL(base).origin };

@@ -52,11 +52,10 @@ describe("phase 0", () => {
     await expect(down.json()).resolves.toEqual({
       ok: false,
       error: "Database unavailable",
-      detail: "down",
       code: "DB_UNAVAILABLE",
     });
     const leakedBody = await leaked.json();
-    expect(leakedBody.detail).toBe("database_error");
+    expect(leakedBody).not.toHaveProperty("detail");
     expect(JSON.stringify(leakedBody)).not.toContain("mongodb");
   });
 
