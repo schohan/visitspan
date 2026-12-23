@@ -9,6 +9,7 @@ Two apps share that database. [The control plane](apps/control-plane/) is the As
 ## Table of Contents
 
 - [Local](#local)
+- [Make a change](#make-a-change)
 - [Execution plane](#execution-plane)
 - [Deploy to a server](#deploy-to-a-server)
 - [Production entry points](#production-entry-points)
@@ -35,6 +36,19 @@ Run the examples in this README from the repository root. Each app reads the `.e
 `GET /api/health` does not need a session. It returns 200 when MongoDB answers and a non-200 status when it does not.
 
 `pnpm worker` connects, finds no job, and exits 0. It does not serve HTTP. Leave `VIDEO_PROCESSING` unset. The Python worker owns execution.
+
+## Make a change
+
+Changes reach `main` through a pull request that passes CI. The project's rules are in [AGENTS.md](AGENTS.md).
+
+```sh
+git switch -c my-change           # start a branch
+git status                        # see what changed
+git add <files>                   # stage only the files you mean
+git commit -m "Say what changed"
+git push -u origin HEAD
+gh pr create --fill               # open the pull request
+```
 
 ## Execution plane
 
