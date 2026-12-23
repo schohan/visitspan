@@ -23,7 +23,7 @@
     "@better-auth/mongo-adapter": "1.7.31",
     "astro": "7.5.3",
     "better-auth": "1.7.31",
-    "mongodb": "6.21.0",
+    "mongodb": "7.10.1",
     "stripe": "^23.3.0",
     "svelte": "5.63.0"
   },

@@ -12,3 +12,12 @@ packageExtensions:
   "@astrojs/astro2tsx@0.1.3":
     dependencies:
       "@emnapi/runtime": 1.11.3
+
+# domutils reaches us only through Astro's SVG optimizer (svgo), which runs at
+# build time on SVG files in this repository. No request or upload reaches it.
+# css-select needs domutils 3 or lower, so the fixed 4.1.0 cannot be forced.
+# Remove these when Astro's svgo moves on.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-67qx-9g9r-35qr
