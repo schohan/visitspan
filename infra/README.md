@@ -137,7 +137,7 @@ Profile services are not started by a bare `compose up`. The scripts start them 
 
 ### Images and tags
 
-- **Control plane** ([Dockerfile](docker/control-plane.Dockerfile)): Node 20, pnpm, the Astro production build, `ffmpeg`, `curl`. It keeps the workspace install and source because the seed and the reporting worker are TypeScript entry points run with `tsx`.
+- **Control plane** ([Dockerfile](docker/control-plane.Dockerfile)): Node 24, pnpm, the Astro production build, `ffmpeg`, `curl`. It keeps the workspace install and source because the seed and the reporting worker are TypeScript entry points run with `tsx`.
 - **Execution plane** ([Dockerfile](docker/execution-plane.Dockerfile)): `uv`, Python 3.12, the `counting` extra, `ffmpeg`, OpenCV system libraries. One image runs both the API and the worker. The YOLOX weights are **not** in the image; they are mounted from `data/models` so the checksum is verified on the host without a rebuild.
 - **Tags.** Each image has `:current` (what runs), `:previous` (the release before it), and one tag per release (git short SHA, `-dirty` suffix for a modified tree, or a UTC timestamp outside git). The release tags are what `visitspan rollback <release>` uses. `IMAGE_KEEP` (default 5) release tags are kept; older ones and build cache are pruned after each deploy.
 - Application images use `pull_policy: never`, so Compose never looks for them in a registry.

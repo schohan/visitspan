@@ -5,3 +5,10 @@ onlyBuiltDependencies:
   - esbuild
   - mongodb-memory-server
   - sharp
+
+# astro2tsx (the type checker's parser) crashes unless this runtime matches the
+# @emnapi/core version it pins, and it does not declare it. Remove once it does.
+packageExtensions:
+  "@astrojs/astro2tsx@0.1.3":
+    dependencies:
+      "@emnapi/runtime": 1.11.3

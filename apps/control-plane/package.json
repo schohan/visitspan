@@ -18,23 +18,23 @@
     "reporting-worker": "node --import tsx src/reporting-worker.ts"
   },
   "dependencies": {
-    "@astrojs/node": "9.5.5",
-    "@astrojs/svelte": "7.2.5",
+    "@astrojs/node": "11.2.2",
+    "@astrojs/svelte": "9.1.7",
     "@better-auth/mongo-adapter": "1.7.15",
-    "astro": "5.18.2",
+    "astro": "7.5.3",
     "better-auth": "1.7.15",
     "mongodb": "6.21.0",
     "stripe": "^23.3.0",
-    "svelte": "5.57.3"
+    "svelte": "5.63.0"
   },
   "devDependencies": {
-    "@astrojs/check": "0.9.6",
-    "@tailwindcss/vite": "4.3.3",
+    "@astrojs/check": "0.9.12",
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "^24.19.2",
     "mongodb-memory-server": "10.4.3",
-    "tailwindcss": "4.3.3",
+    "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
-    "vitest": "3.2.4"
+    "vitest": "5.1.2"
   }
 }

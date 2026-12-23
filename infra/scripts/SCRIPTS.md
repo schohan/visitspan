@@ -362,7 +362,7 @@ After editing the file, run `visitspan restart`.
 - [../docker/compose.yaml](../docker/compose.yaml) — Service definitions for `mongo`, `control-plane`, `execution-api`, `execution-worker`, `seed`, `reporting-worker`, and `caddy`.
 - [../docker/Caddyfile](../docker/Caddyfile) — HTTPS reverse proxy configuration used when `PROXY=caddy`.
 - [../docker/.env.example](../docker/.env.example) — Documented template for `<home>/.env`.
-- [../docker/control-plane.Dockerfile](../docker/control-plane.Dockerfile) — Control plane image (Node 20, pnpm, Astro standalone build, `ffmpeg`).
+- [../docker/control-plane.Dockerfile](../docker/control-plane.Dockerfile) — Control plane image (Node 24, pnpm, Astro standalone build, `ffmpeg`).
 - [../docker/execution-plane.Dockerfile](../docker/execution-plane.Dockerfile) — Execution plane image (`uv`, Python 3.12, `counting` extra, `ffmpeg`).
 
 ## Host Playbooks
