@@ -31,6 +31,7 @@ from visitspan_processing.jobs import (
     hand_back_job,
     release_next_stage,
 )
+from visitspan_processing.logs import job_fields
 from visitspan_processing.pipeline.bytetrack import associate_bytetrack
 from visitspan_processing.pipeline.count_recording import count_recording
 from visitspan_processing.pipeline.crossings import detect_crossings, insert_crossings
@@ -156,6 +157,7 @@ def _run_claimed_job(
                 leftCount=counts.left,
             )
             complete_job(db, job, OpenCVPeople.name, OpenCVPeople.model_version, result)
+            logger.info("direction count completed", extra=job_fields(job, frames=frames))
             return
         if kind == "normalize":
             _run_normalize(db, job, ffmpeg_path)
@@ -177,20 +179,20 @@ def _run_claimed_job(
         _run_inference(db, job, lease, detector)
     except LeaseLost:
         # The rows now belong to the worker that took over.
-        logger.warning("video job taken over jobId=%s", job["_id"])
+        logger.warning("video job taken over", extra=job_fields(job))
         raise
     except WorkerStopped:
         if lease.still_held():
             clear_derived(db, job)
             hand_back_job(db, job)
-            logger.info("video job handed back jobId=%s", job["_id"])
+            logger.info("video job handed back", extra=job_fields(job))
         raise
     except Exception as error:
         message = str(error) or "Video processing failed"
         if lease.still_held():
             clear_derived(db, job, keep_diagnostics=True)
             fail_job(db, job, message)
-        logger.error("video job failed jobId=%s error=%s", job["_id"], message)
+        logger.error("video job failed", extra=job_fields(job, error=message))
         raise
 
 
@@ -264,7 +266,7 @@ def _run_extract(
     result["frameCount"] = len(frames)
     complete_job(db, job, "extract", "1", result)
     release_next_stage(db, job)
-    logger.info("extract job completed jobId=%s frames=%s", job["_id"], len(frames))
+    logger.info("extract job completed", extra=job_fields(job, frames=len(frames)))
 
 
 def _run_inference(
@@ -312,7 +314,7 @@ def _run_inference(
     result["trackCount"] = len(paths)
     complete_job(db, job, chosen.name, chosen.model_version, result)
     release_next_stage(db, job)
-    logger.info("inference job completed jobId=%s tracks=%s", job["_id"], len(paths))
+    logger.info("inference job completed", extra=job_fields(job, tracks=len(paths)))
 
 
 def _write_events(
@@ -337,7 +339,7 @@ def _write_events(
     result["eventCount"] = len(events)
     complete_job(db, job, detector_name, detector_version, result)
     release_next_stage(db, job)
-    logger.info("consolidate job completed jobId=%s events=%s", job["_id"], len(events))
+    logger.info("consolidate job completed", extra=job_fields(job, events=len(events)))
 
 
 def _write_visits(db: Database, job: dict[str, Any], lease: JobLease) -> None:
@@ -368,7 +370,7 @@ def _write_visits(db: Database, job: dict[str, Any], lease: JobLease) -> None:
     result["visitCount"] = len(drafts)
     complete_job(db, job, "correlate", "1", result)
     release_next_stage(db, job)
-    logger.info("correlate job completed jobId=%s visits=%s", job["_id"], len(drafts))
+    logger.info("correlate job completed", extra=job_fields(job, visits=len(drafts)))
 
 
 def _write_findings(db: Database, job: dict[str, Any], lease: JobLease) -> None:
@@ -396,7 +398,7 @@ def _write_findings(db: Database, job: dict[str, Any], lease: JobLease) -> None:
     if findings:
         db[FINDINGS].insert_many(findings)
     complete_job(db, job, "review", "1", _empty_result())
-    logger.info("review job completed jobId=%s findings=%s", job["_id"], len(findings))
+    logger.info("review job completed", extra=job_fields(job, findings=len(findings)))
 
 
 def _video(db: Database, job: dict[str, Any]) -> dict[str, Any]:

@@ -47,6 +47,7 @@ export async function saveAndRegisterVideo(
     fileLastModified?: Date | null;
     pipeline?: PipelineDoc | null;
     countOnly?: boolean;
+    requestId?: string;
   },
 ): Promise<{ file: VideoFileDoc; created: boolean; jobs: ProcessingJobDoc[]; unsupported: boolean }> {
   const directory = path.join(videoStorageDir(), input.organization._id.toHexString(), input.camera._id.toHexString());
@@ -105,6 +106,7 @@ export async function saveAndRegisterVideo(
     location: input.location,
     file: named,
     pipeline: input.pipeline ?? null,
+    requestId: input.requestId,
   });
   return { file: named, created: registered.created, jobs, unsupported: false };
 }
@@ -118,6 +120,7 @@ export async function queueVideoJobs(
     file: VideoFileDoc;
     pipeline: PipelineDoc | null;
     pipelineVersion?: string;
+    requestId?: string;
   },
 ): Promise<ProcessingJobDoc[]> {
   const boundary = boundaryFromZones(input.camera.zones);
@@ -143,6 +146,7 @@ export async function queueVideoJobs(
     samplingFps,
     boundary,
     snapshot,
+    requestId: input.requestId,
   };
   if (normalizeFirst) {
     await stage(db, shared, {
@@ -202,6 +206,7 @@ async function stage(
     samplingFps: number;
     boundary: Boundary;
     snapshot: PipelineSnapshot;
+    requestId?: string;
   },
   job: {
     segmentIndex: number;

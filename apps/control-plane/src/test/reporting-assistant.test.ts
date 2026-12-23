@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getMongoDb } from "@/lib/db-config";
 import { VideoCollections } from "@/lib/features/video-processing/collections";
 import { literalInput, textInterpreter } from "@/lib/features/reporting-assistant/interpreter";
+import { reserveAiRequest } from "@/lib/features/reporting-assistant/usage";
 import { prepareTurn } from "@/lib/features/reporting-assistant/processor";
 import { reportingWindow } from "@/lib/features/reporting-assistant/time";
 import { queryReport, webTurn } from "@/lib/features/reporting-assistant/web";
@@ -86,9 +87,24 @@ describe("reporting assistant", () => {
       }) } }] });
     });
     vi.stubGlobal("fetch", fetchModel);
-    expect(await textInterpreter()("What was inbound footfall on the preceding day?"))
+    expect(await textInterpreter(true, async () => true)("What was inbound footfall on the preceding day?"))
       .toEqual({ metric: "entries", period: "yesterday" });
     expect(fetchModel).toHaveBeenCalledOnce();
+  });
+
+  it("stops asking the AI model at the monthly limit, and still answers", async () => {
+    const db = await getMongoDb();
+    vi.stubEnv("REPORTING_OPENAI_API_KEY", "test-key");
+    vi.stubEnv("REPORTING_OPENAI_MODEL", "fixture-model");
+    vi.stubEnv("REPORTING_AI_MONTHLY_REQUESTS", "2");
+    const fetchModel = vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify({ metric: "exits" }) } }] }));
+    vi.stubGlobal("fetch", fetchModel);
+    const january = new Date("2031-01-31T23:00:00Z");
+    const ask = (now: Date) => textInterpreter(true, () => reserveAiRequest(db, now))("How many entered yesterday?");
+    const answers = await Promise.all([ask(january), ask(january), ask(january), ask(january)]);
+    expect(fetchModel).toHaveBeenCalledTimes(2);
+    expect(answers.map((answer) => answer.metric).sort()).toEqual(["entries", "entries", "exits", "exits"]);
+    expect((await ask(new Date("2031-02-01T00:00:00Z"))).metric).toBe("exits");
   });
 
   it("keeps web clarification state in the authorized conversation and reads exact report counts", async () => {

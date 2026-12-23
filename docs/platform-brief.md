@@ -37,6 +37,7 @@ Tenant-scoped. Every query includes `organizationId`:
 - `invites`
 - `billingAccounts`
 - `apiKeys`
+- `aiUsage`: AI requests per month, for the whole server
 - `auditLogs`
 
 Better Auth keeps credentials in its own `user`, `session`, `account`, and `verification` collections. Application users live in `users`, linked by `authUserId`.

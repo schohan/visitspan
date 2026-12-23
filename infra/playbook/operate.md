@@ -24,6 +24,13 @@ visitspan logs
 
 The last 200 lines print by default. `-f` follows and holds the SSH session open until you interrupt it. Container logs rotate at 20 MB, five files per service. Anything not covered here: `visitspan compose ...` is `docker compose` for this stack.
 
+Each line from the web app and the worker is JSON. To follow one upload from the browser to the worker, take the `x-request-id` header of the response, or the `requestId` in the web app's log, and look for it in both:
+
+```bash
+visitspan logs cp --tail all | grep REQUEST_ID
+visitspan logs worker --tail all | grep REQUEST_ID
+```
+
 ## Change configuration
 
 All settings live in `~/visitspan/.env`. It is outside the git checkout, so a fresh clone or `git clean` never touches it. Edit it, then apply the change:

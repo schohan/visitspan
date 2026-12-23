@@ -8,7 +8,7 @@ import type { ProcessingJobDoc } from "@/lib/features/video-processing/processin
 import type { TrackDoc } from "@/lib/features/video-processing/tracks/associate";
 import type { VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
 import { resolveLocalPath } from "@/lib/load-env";
-import { requireAuth, resolveTenantContext, withRequest, type RequestContext } from "@/lib/middleware/tenant";
+import { permissionSet, requireAuth, resolveTenantContext, withRequest, type RequestContext } from "@/lib/middleware/tenant";
 import type { OrganizationDoc } from "@/lib/types";
 import { pageArgs, requireObjectId } from "@/lib/validate";
 
@@ -31,14 +31,17 @@ export type DiagnosticPassage = {
 type StoredCrossing = { sourceTimestamp: Date; direction: "entry" | "exit"; trackKey: string };
 
 export function diagnosticRecordings(request: Request, orgId: string): Promise<Response> {
-  return workspaceResponse(request, orgId, async ({ db }, org) => {
+  return workspaceResponse(request, orgId, null, async ({ db }, org, permissions) => {
+    const organization = { id: org._id.toHexString(), name: org.name };
+    // The workspace reads the organization's name here for roles without org.view.
+    if (!permissions.has("camera.view")) return json({ organization, items: [], nextCursor: null });
     const organizationId = requireObjectId(orgId, "INVALID_ORG_ID");
     const { cursor, limit } = pageArgs(new URL(request.url));
     const files = await db.collection<VideoFileDoc>(VideoCollections.files).find({
       organizationId, status: { $ne: "deleted" }, ...(cursor ? { _id: { $lt: cursor } } : {}),
     }).sort({ _id: -1 }).limit(limit).toArray();
     return json({
-      organization: { id: org._id.toHexString(), name: org.name },
+      organization,
       items: files.map(recordingDetails),
       nextCursor: files.length === limit ? files.at(-1)?._id.toHexString() ?? null : null,
     });
@@ -46,7 +49,7 @@ export function diagnosticRecordings(request: Request, orgId: string): Promise<R
 }
 
 export function diagnosticRun(request: Request, orgId: string, videoId: string): Promise<Response> {
-  return workspaceResponse(request, orgId, async (ctx) => {
+  return workspaceResponse(request, orgId, "camera.view", async (ctx) => {
     const file = await findRecording(ctx, orgId, videoId);
     const base = scope(file);
     const stored = await ctx.db.collection<ProcessingJobDoc>(VideoCollections.jobs).find(base)
@@ -141,7 +144,7 @@ async function peakPeopleSeen(db: Db, base: ReturnType<typeof scope>, jobs: Proc
 }
 
 export function diagnosticSamples(request: Request, orgId: string, videoId: string): Promise<Response> {
-  return workspaceResponse(request, orgId, async (ctx) => {
+  return workspaceResponse(request, orgId, "camera.view", async (ctx) => {
     const file = await findRecording(ctx, orgId, videoId);
     const params = new URL(request.url).searchParams;
     const id = requireObjectId(params.get("job") ?? "", "INVALID_JOB_ID");
@@ -161,7 +164,7 @@ export function diagnosticSamples(request: Request, orgId: string, videoId: stri
 }
 
 export function diagnosticMedia(request: Request, orgId: string, videoId: string): Promise<Response> {
-  return workspaceResponse(request, orgId, async (ctx) => {
+  return workspaceResponse(request, orgId, "camera.view", async (ctx) => {
     const file = await findRecording(ctx, orgId, videoId);
     const key = file.normalizedKey || file.storageKey;
     if (!key || file.status === "unsupported" || file.status === "incoming") {
@@ -209,13 +212,16 @@ function byteRange(range: string, size: number): { start: number; end: number } 
 async function workspaceResponse(
   request: Request,
   orgId: string,
-  run: (ctx: RequestContext, organization: OrganizationDoc) => Promise<Response>,
+  permission: string | null,
+  run: (ctx: RequestContext, organization: OrganizationDoc, permissions: Set<string>) => Promise<Response>,
 ): Promise<Response> {
   const response = await withRequest(request, async (ctx) => {
     const actor = await requireAuth(ctx);
     if (actor.type !== "user") throw new HttpError(403, "Workspace session required", "INSUFFICIENT_PERMISSION");
     const { org } = await resolveTenantContext(ctx.db, orgId, actor);
-    return run(ctx, org);
+    const permissions = await permissionSet(ctx.db, actor, org._id);
+    if (permission && !permissions.has(permission)) throw new HttpError(403, "Missing permission", "INSUFFICIENT_PERMISSION");
+    return run(ctx, org, permissions);
   });
   response.headers.set("cache-control", "private, no-store");
   return response;

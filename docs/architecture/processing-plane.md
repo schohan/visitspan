@@ -49,7 +49,7 @@ The control plane builds as an Astro standalone Node server. The execution plane
 
 ## Handoff
 
-The handoff is the `processingJobs` document. Astro calls `createProcessingJob`. The Python worker claims it with one atomic update: the oldest job that is `queued`, or `running` with an expired lease.
+The handoff is the `processingJobs` document. Its `requestId` is the web request that queued it, and the worker repeats it on its log lines. Astro calls `createProcessingJob`. The Python worker claims it with one atomic update: the oldest job that is `queued`, or `running` with an expired lease.
 
 A claim sets `status: running`, `startedAt`, a new `leaseId` and `leaseUntil`, and adds one to `attempt` and `claims`. The worker renews the lease in the background. It writes results only while its `leaseId` is still on the job, so a worker that was paused or cut off cannot overwrite the worker that replaced it.
 

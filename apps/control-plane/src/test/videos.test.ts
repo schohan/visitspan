@@ -160,6 +160,9 @@ describe("recordings", () => {
 
     const uploaded = await uploadVideos(multipart(org.orgId, org.cookie, cameraId, bytes, "line-crossing"), org.orgId);
     expect(uploaded.status).toBe(201);
+    const requestId = uploaded.headers.get("x-request-id");
+    expect(requestId).toBeTruthy();
+    expect(await db.collection(VideoCollections.jobs).countDocuments({ organizationId: new ObjectId(org.orgId), requestId })).toBeGreaterThan(0);
     const uploadedBody = await uploaded.json();
     const videoId = uploadedBody.items[0].id as string;
     expect(uploadedBody.items[0].originalName).toBe("door.mp4");
@@ -296,7 +299,11 @@ describe("recordings", () => {
     const listRoute = `http://localhost/api/orgs/${org.orgId}/processing?limit=1`;
     const teamList = await diagnosticRecordings(jsonRequest(listRoute, org.cookie, "GET"), org.orgId);
     expect(teamList.status).toBe(200);
-    expect((await teamList.json()).organization).toEqual({ id: org.orgId, name: expect.any(String) });
+    // A team member has no camera.view: they learn the organization's name, and nothing about its recordings.
+    expect(await teamList.json()).toEqual({ organization: { id: org.orgId, name: expect.any(String) }, items: [], nextCursor: null });
+    for (const watch of [diagnosticMedia, diagnosticRun, diagnosticSamples]) {
+      expect((await watch(jsonRequest(route, org.cookie, "GET"), org.orgId, videoId)).status).toBe(403);
+    }
     expect((await diagnosticRecordings(jsonRequest(listRoute, outsider.cookie, "GET"), org.orgId)).status).toBe(403);
   });
 });

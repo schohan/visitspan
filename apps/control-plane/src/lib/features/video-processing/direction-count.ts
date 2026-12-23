@@ -10,7 +10,7 @@ export function isDoorCountVersion(version: string): boolean {
   return version === DOOR_COUNT_VERSION || version.startsWith(`${DOOR_COUNT_VERSION}-`);
 }
 
-export async function queueDirectionCount(db: Db, file: VideoFileDoc, refresh = false): Promise<ProcessingJobDoc> {
+export async function queueDirectionCount(db: Db, file: VideoFileDoc, refresh = false, requestId?: string): Promise<ProcessingJobDoc> {
   if (!file.durationSeconds || file.durationSeconds <= 0) {
     throw new HttpError(422, "The recording must have a known duration", "VIDEO_UNSUPPORTED");
   }
@@ -28,12 +28,13 @@ export async function queueDirectionCount(db: Db, file: VideoFileDoc, refresh = 
     samplingFps: 8,
     kind: "direction-count",
     emitEvents: false,
+    requestId,
   })).job : current;
   if (job.status !== "failed") return job;
   await jobs.updateOne(
     { _id: job._id, organizationId: file.organizationId, status: "failed" },
     {
-      $set: { status: "queued", error: null, startedAt: null, completedAt: null, result: null, claims: 0 },
+      $set: { status: "queued", error: null, startedAt: null, completedAt: null, result: null, claims: 0, ...(requestId ? { requestId } : {}) },
       $unset: { diagnosticsStage: "" },
     },
   );

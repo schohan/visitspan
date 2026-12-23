@@ -10,6 +10,7 @@ from pymongo.errors import PyMongoError
 
 from visitspan_processing import shutdown
 from visitspan_processing.collections import JOBS
+from visitspan_processing.logs import job_fields
 
 logger = logging.getLogger("visitspan_processing")
 
@@ -107,7 +108,7 @@ class JobLease:
             try:
                 self.renew()
             except PyMongoError:
-                logger.warning("could not renew lease jobId=%s", self._job["_id"])
+                logger.warning("could not renew lease", extra=job_fields(self._job))
 
     def renew(self) -> None:
         until = datetime.now(UTC) + timedelta(seconds=LEASE_SECONDS)
