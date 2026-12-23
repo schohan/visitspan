@@ -1,0 +1,71 @@
+# Known vulnerabilities that were accepted on 2026-12-23, after the upgrades.
+#
+# `./check dependencies` fails on anything not listed here, so new ones stay visible.
+# This list should only shrink: delete an entry in the pull request that upgrades the
+# package. Every entry expires on 2027-03-31, and the scan then fails until the
+# package is upgraded or a person agrees to a new date and reason.
+
+[[IgnoredVulns]]
+id = "GHSA-qmhq-mh7j-xr7c"
+ignoreUntil = 2027-03-31
+reason = "mongodb: MongoDB Node.js driver SRV validation can redirect database traffic outside the expected domain. Only the test database (mongodb-memory-server) uses this old driver. The app uses 7.x."
+
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+ignoreUntil = 2027-03-31
+reason = "domutils: domutils: Many nodes from deeply nested or wide documents cause excessive CPU use in removeSubsets(). Astro reads the project's own page source with it, never visitor input. Upgrade when Astro's parser allows it."
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+ignoreUntil = 2027-03-31
+reason = "domutils: domutils: Nested feed items multiply media objects in getFeed(). Astro reads the project's own page source with it, never visitor input. Upgrade when Astro's parser allows it."
+
+[[IgnoredVulns]]
+id = "GHSA-77w5-j825-v4qm"
+ignoreUntil = 2027-03-31
+reason = "mongodb: MongoDB Node.js driver timeout can expose other users’ database replies. Only the test database (mongodb-memory-server) uses this old driver. The app uses 7.x."
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+ignoreUntil = 2027-03-31
+reason = "css-what: css-what: Deeply nested selectors overflow the parser call stack. Astro reads the project's own page source with it, never visitor input. Upgrade when Astro's parser allows it."
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+ignoreUntil = 2027-03-31
+reason = "css-what: css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers). Astro reads the project's own page source with it, never visitor input. Upgrade when Astro's parser allows it."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+ignoreUntil = 2027-03-31
+reason = "css-what: css-what: Serializing deeply nested selector ASTs exhausts the call stack. Astro reads the project's own page source with it, never visitor input. Upgrade when Astro's parser allows it."
+
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+ignoreUntil = 2027-03-31
+reason = "domutils: domutils: Deeply nested documents overflow the call stack in findOne(), existsOne() and getElementById(). Astro reads the project's own page source with it, never visitor input. Upgrade when Astro's parser allows it."
+
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+ignoreUntil = 2027-03-31
+reason = "domutils: domutils: Deeply nested documents overflow the call stack during text extraction. Astro reads the project's own page source with it, never visitor input. Upgrade when Astro's parser allows it."
+
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+ignoreUntil = 2027-03-31
+reason = "domutils: domutils: Comparing the positions of deeply nested nodes takes quadratic time. Astro reads the project's own page source with it, never visitor input. Upgrade when Astro's parser allows it."
+
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+ignoreUntil = 2027-03-31
+reason = "domutils: domutils: Deeply nested documents make find() and findAll() take quadratic time. Astro reads the project's own page source with it, never visitor input. Upgrade when Astro's parser allows it."
+
+[[IgnoredVulns]]
+id = "GHSA-c5cf-gf4q-92vj"
+ignoreUntil = 2027-03-31
+reason = "mongodb: MongoDB Node.js Driver: OIDC ENVIRONMENT confusion bypasses ALLOWED_HOSTS and leaks human-callback bearer tokens. Only the test database (mongodb-memory-server) uses this old driver. The app uses 7.x."
+
+[[IgnoredVulns]]
+id = "GHSA-rfgr-cjwv-66j6"
+ignoreUntil = 2027-03-31
+reason = "semver: node-semver has Regular Expression Denial of Service (ReDoS) in range parsing. Only the test database (mongodb-memory-server) uses it."

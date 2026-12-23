@@ -1,9 +1,10 @@
 name: ci
 
+# Every job runs a command from ./check, so a failure here can be repeated locally.
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
 
 permissions:
   contents: read
@@ -14,121 +15,148 @@ concurrency:
 
 jobs:
   web:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version-file: .nvmrc
+          persist-credentials: false
+      # The pnpm version comes from packageManager in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc # Same major version as infra/docker/control-plane.Dockerfile.
           cache: pnpm
-      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
+      - run: ./check web
 
   browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - uses: astral-sh/setup-uv@v10
-      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.9.26 # Same as infra/docker/execution-plane.Dockerfile.
+          python-version: "3.12"
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
       - run: pnpm install --frozen-lockfile
-      - run: uv sync --project apps/execution-plane --locked --extra counting
       - run: pnpm --filter @visitspan/control-plane exec playwright install --with-deps chromium
-      - run: pnpm build
-      - run: pnpm test:browser
+      - run: ./check browser
 
-  worker:
-    runs-on: ubuntu-latest
+  python:
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
-    services:
-      mongo:
-        image: mongo:7.0.21
-        ports: ["27017:27017"]
-        options: >-
-          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'"
-          --health-interval 5s --health-timeout 5s --health-retries 20
-    env:
-      TEST_MONGODB_URI: mongodb://127.0.0.1:27017
-    defaults:
-      run:
-        working-directory: apps/execution-plane
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
-      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
-      - run: uv sync --locked --extra dev --extra counting
-      - run: uv run --no-sync ruff check .
-      - run: uv run --no-sync ruff format --check .
-      - run: uv run --no-sync pytest
-
-  images:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      matrix:
-        image: [control-plane, execution-plane]
-    steps:
-      - uses: actions/checkout@v7
-      - run: docker build --file infra/docker/${{ matrix.image }}.Dockerfile --tag visitspan-${{ matrix.image }}:ci .
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.9.26 # Same as infra/docker/execution-plane.Dockerfile.
+          python-version: "3.12"
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      - name: Install mongod from the image the stack runs
+        run: |
+          container=$(docker create mongo:7.0.50)
+          sudo docker cp "$container:/usr/bin/mongod" /usr/local/bin/mongod
+          docker rm "$container"
+          mongod --version
+      - run: ./check python
 
   scripts:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-      - run: shellcheck run infra/scripts/visitspan infra/scripts/*.sh
-
-  scan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-      - name: Secrets, in every commit
-        run: docker run --rm --volume "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
-      - uses: pnpm/action-setup@v6
-      - name: Web packages
-        run: pnpm audit --prod --audit-level high
-      - uses: astral-sh/setup-uv@v10
-      - name: Worker packages
+          persist-credentials: false
+      - run: ./check scripts
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [control-plane, execution-plane]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./check image ${{ matrix.name }}
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # The scan covers the whole history.
+          persist-credentials: false
+      - run: ./check secrets
+
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./check dependencies
+
+  # The one check that branch protection requires. Add new jobs to `needs`.
+  ci-passed:
+    if: always()
+    needs: [web, browser, python, scripts, image, secrets, dependencies]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job must have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          uv export --project apps/execution-plane --locked --extra counting --no-dev --no-emit-project --output-file requirements.txt --quiet
-          uvx pip-audit --requirement requirements.txt --disable-pip
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
 
   # Pushes the images that `visitspan deploy COMMIT` pulls. Only for main, and
   # only when every check above has passed.
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [web, browser, worker, images, scripts, scan]
-    runs-on: ubuntu-latest
+    needs: ci-passed
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
     strategy:
       matrix:
-        image: [control-plane, execution-plane]
+        name: [control-plane, execution-plane]
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/visitspan-${{ matrix.image }}:${{ github.sha }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/visitspan-${{ matrix.name }}:${{ github.sha }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Sign in to the registry
         run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
         env:
           TOKEN: ${{ github.token }}
       - run: >-
-          docker build --file infra/docker/${{ matrix.image }}.Dockerfile
+          docker build --file infra/docker/${{ matrix.name }}.Dockerfile
           --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           --label org.opencontainers.image.revision=${{ github.sha }}
           --tag "$IMAGE" .
