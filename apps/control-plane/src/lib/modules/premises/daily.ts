@@ -3,7 +3,9 @@ import type { Db, ObjectId } from "mongodb";
 import type { ReportResult } from "@/lib/features/reporting-assistant/contracts";
 import { runReport } from "@/lib/features/reporting-assistant/reports";
 import { reportingWindow } from "@/lib/features/reporting-assistant/time";
-import { json } from "@/lib/errors";
+import { runDailyRetention } from "@/lib/features/video-processing/retention/sweep";
+import { json, safeErrorMessage } from "@/lib/errors";
+import { logError } from "@/lib/log";
 import { runTenant, withRequest } from "@/lib/middleware/tenant";
 import { PremisesCollections, type LocationDoc } from "./documents";
 
@@ -60,6 +62,7 @@ export function startDailyReports(db: Db) {
           console.error("Daily report refresh failed for organization", org._id);
         }
       }
+      await runDailyRetention(db).catch((error: unknown) => logError({ msg: "retention failed", error: safeErrorMessage(error) }));
     } catch {
       console.error("Could not schedule daily reports");
     } finally {

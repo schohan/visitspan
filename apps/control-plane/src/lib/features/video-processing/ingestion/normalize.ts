@@ -1,5 +1,5 @@
 import path from "node:path";
-import { ffmpegPath, runTool } from "@/lib/features/video-processing/media";
+import { CONVERT_TIMEOUT_MS, ffmpegPath, runTool } from "@/lib/features/video-processing/media";
 import { probeVideo, type VideoProbe } from "@/lib/features/video-processing/video-file/probe";
 
 const SUPPORTED_CODECS = new Set(["h264", "hevc", "h265"]);
@@ -34,7 +34,7 @@ export async function normalizeVideo(input: {
   const args = copy
     ? ["-y", "-hide_banner", "-loglevel", "error", "-i", input.inputPath, "-map", "0:v:0", "-c", "copy", "-metadata", `creation_time=${stamp}`, input.outputPath]
     : ["-y", "-hide_banner", "-loglevel", "error", "-i", input.inputPath, "-map", "0:v:0", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-an", "-metadata", `creation_time=${stamp}`, input.outputPath];
-  await runTool(ffmpegPath(), args, 8 * 1024 * 1024);
+  await runTool(ffmpegPath(), args, 8 * 1024 * 1024, CONVERT_TIMEOUT_MS);
   const after = await probeVideo(input.outputPath);
   return { outputPath: input.outputPath, normalized: true, probe: after };
 }

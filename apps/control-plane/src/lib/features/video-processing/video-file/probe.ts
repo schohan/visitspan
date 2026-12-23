@@ -1,5 +1,5 @@
 import { isRecord } from "@/lib/validate";
-import { ffprobePath, runTool } from "@/lib/features/video-processing/media";
+import { ffprobePath, PROBE_TIMEOUT_MS, runTool } from "@/lib/features/video-processing/media";
 
 export type VideoProbe = {
   codec: string | null;
@@ -17,6 +17,7 @@ export async function probeVideo(filePath: string): Promise<VideoProbe> {
     ffprobePath(),
     ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", filePath],
     8 * 1024 * 1024,
+    PROBE_TIMEOUT_MS,
   );
   let parsed: unknown;
   try {

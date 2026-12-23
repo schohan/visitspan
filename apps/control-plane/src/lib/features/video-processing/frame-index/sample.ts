@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
 import { VideoCollections } from "@/lib/features/video-processing/collections";
-import { ffmpegPath, runTool } from "@/lib/features/video-processing/media";
+import { CONVERT_TIMEOUT_MS, ffmpegPath, runTool } from "@/lib/features/video-processing/media";
 
 const SHOWINFO = /n:\s*(\d+)\s+pts:\s*(-?\d+)\s+pts_time:([0-9]+(?:\.[0-9]+)?)/g;
 
@@ -78,7 +78,7 @@ export async function sampleVideo(input: {
     "-fps_mode",
     "vfr",
     path.join(input.outputDir, "frame_%08d.jpg"),
-  ], 32 * 1024 * 1024);
+  ], 32 * 1024 * 1024, CONVERT_TIMEOUT_MS);
   const parsed = parseShowinfo(stderr);
   if (parsed.length === 0) throw new Error("No frames sampled");
   const images = (await readdir(input.outputDir)).filter((name) => name.endsWith(".jpg")).sort();

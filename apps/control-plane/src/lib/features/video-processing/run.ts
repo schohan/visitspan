@@ -12,23 +12,13 @@ import { logError, logInfo } from "@/lib/log";
 import { dedupeEvents } from "@/lib/features/video-processing/person-event/dedupe";
 import type { IdentityStatus } from "@/lib/features/video-processing/person-event/events";
 import { eventsFromCrossings, insertPersonEvents, type PersonEventDoc } from "@/lib/features/video-processing/person-event/events";
-import { claimNextJob, completeJob, failJob, findProcessingJob, markJobRunning, releaseNextStage, type JobKind, type ProcessingJobDoc } from "@/lib/features/video-processing/processing-job/jobs";
+import { completeJob, failJob, findProcessingJob, markJobRunning, releaseNextStage, type JobKind, type ProcessingJobDoc } from "@/lib/features/video-processing/processing-job/jobs";
 import { reviewFindings } from "@/lib/features/video-processing/review/findings";
 import { mergeSegmentTracks } from "@/lib/features/video-processing/segments";
 import { associateTracks, insertTracks, type Detection, type TrackDoc, type TrackPath } from "@/lib/features/video-processing/tracks/associate";
 import { findVideoFile, type VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
 import { correlateVisits, insertVisits, type VisitDoc, type VisitEvent } from "@/lib/features/video-processing/visit/correlate";
 import { settings } from "@/lib/settings";
-
-export async function runVideoWorker(db: Db, detector: PersonDetector | null): Promise<void> {
-  if (process.env.VIDEO_PROCESSING !== "1" || !detector) return;
-  await ensureVideoProcessingIndexes(db);
-  for (;;) {
-    const job = await claimNextJob(db);
-    if (!job) return;
-    await runProcessingJob(db, job._id, detector);
-  }
-}
 
 export async function runProcessingJob(
   db: Db,

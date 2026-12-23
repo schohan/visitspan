@@ -1,4 +1,3 @@
-import { unlink } from "node:fs/promises";
 import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
 import { HttpError, json } from "@/lib/errors";
@@ -13,9 +12,11 @@ import {
 } from "@/lib/features/video-processing/intake";
 import { queueDirectionCount } from "@/lib/features/video-processing/direction-count";
 import { resumePipeline, type ProcessingJobDoc } from "@/lib/features/video-processing/processing-job/jobs";
+import { MAX_FILES, receiveForm, type ReceivedForm } from "@/lib/features/video-processing/receive";
+import { removeRecording } from "@/lib/features/video-processing/video-file/remove";
 import type { VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
-import { resolveLocalPath } from "@/lib/load-env";
 import { auditMutation, runTenant, withRequest, type TenantContext } from "@/lib/middleware/tenant";
+import { settings } from "@/lib/settings";
 import { pageArgs, requireObjectId } from "@/lib/validate";
 
 export function listVideos(request: Request, orgId: string): Promise<Response> {
@@ -30,6 +31,7 @@ export function listVideos(request: Request, orgId: string): Promise<Response> {
       const files = await tenant.db.collection<VideoFileDoc>(VideoCollections.files).find(filter).sort({ _id: 1 }).limit(limit).toArray();
       const jobs = await jobsByFile(tenant.db, tenant.orgId, files.map((file) => file._id));
       return json({
+        uploadMaxBytes: settings.uploadMaxBytes,
         items: files.map((file) => publicVideo(file, jobs.get(file._id.toHexString()) ?? [])),
         nextCursor: files.length === limit ? files[files.length - 1]?._id.toHexString() ?? null : null,
       });
@@ -39,21 +41,21 @@ export function listVideos(request: Request, orgId: string): Promise<Response> {
 
 export function uploadVideos(request: Request, orgId: string): Promise<Response> {
   return withRequest(request, (ctx) =>
-    runTenant(ctx, orgId, "camera.manage", async (tenant) => receiveVideos(tenant, await request.formData())),
+    runTenant(ctx, orgId, "camera.manage", async (tenant) => receiveForm(request, settings.uploadMaxBytes, (form) => receiveVideos(tenant, form))),
   );
 }
 
-export async function receiveVideos(tenant: TenantContext, form: FormData): Promise<Response> {
-  const countOnly = form.get("mode") !== "line-crossing";
-  const camera = await findCameraForOrg(tenant.db, tenant.orgId, requireObjectId(String(form.get("cameraId") ?? ""), "INVALID_CAMERA_ID"));
+export async function receiveVideos(tenant: TenantContext, form: ReceivedForm): Promise<Response> {
+  const countOnly = form.field("mode") !== "line-crossing";
+  const camera = await findCameraForOrg(tenant.db, tenant.orgId, requireObjectId(String(form.field("cameraId") ?? ""), "INVALID_CAMERA_ID"));
   if (!camera || camera.status !== "active") throw new HttpError(404, "Camera not found", "CAMERA_NOT_FOUND");
   const location = await findLocationForOrg(tenant.db, tenant.orgId, camera.locationId);
   if (!location) throw new HttpError(404, "Location not found", "LOCATION_NOT_FOUND");
-  const files = form.getAll("file").filter((value): value is File => value instanceof File);
-  if (files.length === 0 || files.length > 8) throw new HttpError(400, "Attach 1 to 8 recordings", "VALIDATION_ERROR");
-  const sourceStart = parseOptionalDate(form.get("sourceStart"), "sourceStart");
+  const { files } = form;
+  if (files.length === 0 || files.length > MAX_FILES) throw new HttpError(400, "Attach 1 to 8 recordings", "VALIDATION_ERROR");
+  const sourceStart = parseOptionalDate(form.field("sourceStart"), "sourceStart");
   // Multipart file parts do not include the original File.lastModified value.
-  const modifiedFields = form.getAll("fileLastModified");
+  const modifiedFields = form.fields("fileLastModified");
   if (modifiedFields.length !== 0 && modifiedFields.length !== files.length) {
     throw new HttpError(400, "Send one fileLastModified field per file", "VALIDATION_ERROR");
   }
@@ -61,12 +63,12 @@ export async function receiveVideos(tenant: TenantContext, form: FormData): Prom
   const pipeline = countOnly ? null : await activePipeline(tenant.db, tenant.orgId);
   const items = [];
   for (const [index, file] of files.entries()) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
     const saved = await saveAndRegisterVideo(tenant.db, {
       organization: tenant.org,
       camera,
       location,
-      bytes,
+      received: file.path,
+      byteSize: file.byteSize,
       filename: file.name,
       sourceStart,
       fileLastModified: modifiedTimes[index],
@@ -161,24 +163,8 @@ export function deleteVideo(request: Request, orgId: string, videoId: string): P
       const id = requireObjectId(videoId, "INVALID_VIDEO_ID");
       const file = await findVideo(tenant.db, tenant.orgId, id);
       if (!file || file.status === "deleted") throw new HttpError(404, "Recording not found", "VIDEO_NOT_FOUND");
-      const jobs = await tenant.db.collection<ProcessingJobDoc>(VideoCollections.jobs).find({ videoFileId: id }).toArray();
-      const jobIds = jobs.map((job) => job._id);
-      if (jobIds.length > 0) {
-        const frames = await tenant.db.collection<{ imagePath?: string | null }>(VideoCollections.frames).find({ processingJobId: { $in: jobIds } }).toArray();
-        for (const frame of frames) {
-          if (frame.imagePath) await unlink(resolveLocalPath(frame.imagePath)).catch(() => undefined);
-        }
-        await tenant.db.collection(VideoCollections.frames).deleteMany({ processingJobId: { $in: jobIds } });
-      }
       const deletedAt = new Date();
-      await tenant.db.collection<VideoFileDoc>(VideoCollections.files).updateOne(
-        { _id: id, organizationId: tenant.orgId },
-        { $set: { status: "deleted", deletedAt, storageKey: "", normalizedKey: null } },
-      );
-      await tenant.db.collection(VideoCollections.diagnostics).deleteMany({ organizationId: tenant.orgId, videoFileId: id });
-      for (const key of [file.storageKey, file.normalizedKey]) {
-        if (key) await unlink(resolveLocalPath(key)).catch(() => undefined);
-      }
+      await removeRecording(tenant.db, file, deletedAt, { keepCounts: false });
       await auditMutation(tenant, "video.delete", "videoFile", id.toHexString(), { status: file.status ?? "ready" }, { status: "deleted", deletedAt: deletedAt.toISOString() });
       return json({ deleted: true });
     }),
@@ -199,7 +185,7 @@ async function ensureRunnableJobs(
   }
   await db.collection<ProcessingJobDoc>(VideoCollections.jobs).updateMany(
     { organizationId: input.organization._id, videoFileId: input.file._id, pipelineVersion: version, status: "failed" },
-    { $set: { status: "queued", error: null, completedAt: null } },
+    { $set: { status: "queued", error: null, completedAt: null, claims: 0 } },
   );
   await resumePipeline(db, input.organization._id, input.file._id, version);
   return version;
@@ -230,8 +216,8 @@ async function jobsByFile(db: Db, organizationId: ObjectId, ids: ObjectId[]): Pr
   return map;
 }
 
-function parseOptionalDate(value: FormDataEntryValue | null, field: string): Date | null {
-  if (typeof value !== "string" || value.trim() === "") return null;
+function parseOptionalDate(value: string | null, field: string): Date | null {
+  if (value === null || value.trim() === "") return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) throw new HttpError(400, `${field} must be a timestamp`, "VALIDATION_ERROR");
   return date;

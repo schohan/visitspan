@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { mkdir, stat, unlink, writeFile } from "node:fs/promises";
+import { mkdir, rename, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
@@ -13,7 +12,7 @@ import { segmentWindows } from "@/lib/features/video-processing/segments";
 import { StageIndex } from "@/lib/features/video-processing/stages";
 import { defaultSnapshot, resolveSamplingFps, type PipelineSnapshot } from "@/lib/features/video-processing/snapshot";
 import { probeVideo } from "@/lib/features/video-processing/video-file/probe";
-import { registerVideoFile, type VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
+import { registerVideoFile, sha256File, type VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
 import { resolveLocalPath } from "@/lib/load-env";
 import { PremisesCollections, type CameraDoc, type DetectionZone, type LocationDoc, type PipelineDoc } from "@/lib/modules/premises/documents";
 import type { OrganizationDoc } from "@/lib/types";
@@ -40,7 +39,9 @@ export async function saveAndRegisterVideo(
     organization: OrganizationDoc;
     camera: CameraDoc;
     location: LocationDoc;
-    bytes: Uint8Array;
+    /** A received file. It is moved into storage. */
+    received: string;
+    byteSize: number;
     filename: string;
     sourceStart?: Date | null;
     fileLastModified?: Date | null;
@@ -51,8 +52,8 @@ export async function saveAndRegisterVideo(
   const directory = path.join(videoStorageDir(), input.organization._id.toHexString(), input.camera._id.toHexString());
   await mkdir(directory, { recursive: true });
   const stored = path.join(directory, `${new ObjectId().toHexString()}${safeExtension(input.filename)}`);
-  await writeFile(stored, input.bytes);
-  const checksum = await hashFile(input.bytes);
+  await rename(input.received, stored);
+  const checksum = await sha256File(stored);
   const existing = await db.collection<VideoFileDoc>(VideoCollections.files).findOne({
     organizationId: input.organization._id,
     cameraId: input.camera._id,
@@ -69,7 +70,7 @@ export async function saveAndRegisterVideo(
   }
 
   const written = await stat(stored);
-  if (!recordingIsComplete(input.bytes.byteLength, written.size)) {
+  if (!recordingIsComplete(input.byteSize, written.size)) {
     const file = await insertUnsupported(db, input, stored, checksum, "Recording is still being written");
     await db.collection<VideoFileDoc>(VideoCollections.files).updateOne({ _id: file._id }, { $set: { status: "incoming", unsupportedReason: "Recording is still being written" } });
     return { file: { ...file, status: "incoming" }, created: true, jobs: [], unsupported: false };
@@ -341,10 +342,6 @@ function snapshotFromPipeline(pipeline: PipelineDoc, samplingFps: number, identi
 function safeExtension(filename: string): string {
   const extension = path.extname(filename).toLowerCase();
   return extension === ".mp4" || extension === ".mov" ? extension : ".mp4";
-}
-
-function hashFile(bytes: Uint8Array): Promise<string> {
-  return Promise.resolve(createHash("sha256").update(bytes).digest("hex"));
 }
 
 export async function findCameraForOrg(db: Db, organizationId: ObjectId, cameraId: ObjectId): Promise<CameraDoc | null> {

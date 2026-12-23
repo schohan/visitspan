@@ -8,7 +8,8 @@ const src = fileURLToPath(new URL("./src", import.meta.url));
 
 export default defineConfig({
   output: "server",
-  adapter: node({ mode: "standalone" }),
+  // src/lib/middleware/http.ts and the upload routes limit request bodies.
+  adapter: node({ mode: "standalone", bodySizeLimit: 0 }),
   integrations: [svelte()],
   vite: {
     ssr: { external: ["better-auth"] },

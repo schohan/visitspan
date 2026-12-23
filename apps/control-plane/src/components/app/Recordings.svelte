@@ -71,6 +71,7 @@
   let sourceStart = $state("");
   let error = $state("");
   let selectedFiles = $state<FileList>();
+  let uploadMaxBytes = $state(0);
   const fileProblem = $derived.by(() => {
     if (!selectedFiles?.length) return "";
     if (selectedFiles.length > 8) return "Choose up to 8 files. Upload the rest in another batch.";
@@ -78,6 +79,9 @@
       if (!file.size) return file.name + " is empty. Export the clip again.";
       if (!/\.(mp4|mov)$/i.test(file.name)) return file.name + " needs to be exported as MP4 or MOV.";
     }
+    const total = Array.from(selectedFiles).reduce((sum, file) => sum + file.size, 0);
+    // The form itself adds a little to the size of the files.
+    if (uploadMaxBytes && total > uploadMaxBytes - 65536) return `Choose up to ${Math.floor(uploadMaxBytes / 1024 / 1024)} MB at a time. Upload the rest in another batch or export shorter clips.`;
     return "";
   });
   let uploadError = $state("");
@@ -150,6 +154,7 @@
         loadError = "Couldn’t load recordings.";
         return;
       }
+      if (typeof page.uploadMaxBytes === "number") uploadMaxBytes = page.uploadMaxBytes;
       items.push(...(page.items ?? []));
       cursor = page.nextCursor ?? "";
     } while (cursor);

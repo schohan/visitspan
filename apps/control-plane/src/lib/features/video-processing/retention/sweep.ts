@@ -1,15 +1,40 @@
-import { unlink } from "node:fs/promises";
 import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
-import { VideoCollections } from "@/lib/features/video-processing/collections";
-import type { ProcessingJobDoc } from "@/lib/features/video-processing/processing-job/jobs";
+import { isDuplicateKey, VideoCollections } from "@/lib/features/video-processing/collections";
+import { removeStaleUploads } from "@/lib/features/video-processing/receive";
+import { removeRecording } from "@/lib/features/video-processing/video-file/remove";
 import type { VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
-import { resolveLocalPath } from "@/lib/load-env";
+import { logInfo } from "@/lib/log";
 import { logAudit } from "@/lib/middleware/audit";
 import { PremisesCollections, type CameraDoc, type FaceProfileDoc } from "@/lib/modules/premises/documents";
 import type { OrganizationDoc } from "@/lib/types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const NO_LIMITS = { videoDays: null, faceImageDays: null, embeddingDays: null, eventDays: null };
+
+/**
+ * Runs the sweep at most once a day across every server. One document is both
+ * the schedule and the lock. A sweep that fails is tried again an hour later.
+ */
+export async function runDailyRetention(db: Db, now = new Date()): Promise<boolean> {
+  const schedule = db.collection<{ _id: string; dueAt: Date }>("maintenance");
+  try {
+    await schedule.updateOne(
+      { _id: "retention", dueAt: { $lte: now } },
+      { $set: { dueAt: new Date(now.getTime() + HOUR_MS) } },
+      { upsert: true },
+    );
+  } catch (error) {
+    if (isDuplicateKey(error)) return false; // Not due, or another server has it.
+    throw error;
+  }
+  const swept = await sweepRetention(db, now);
+  const uploads = await removeStaleUploads(now);
+  await schedule.updateOne({ _id: "retention" }, { $set: { dueAt: new Date(now.getTime() + DAY_MS) } });
+  logInfo({ msg: "retention finished", ...swept, uploads });
+  return true;
+}
 
 export async function sweepRetention(db: Db, now = new Date()): Promise<{ videos: number; frames: number; embeddings: number; events: number }> {
   const organizations = await db.collection<OrganizationDoc>("organizations").find({}).toArray();
@@ -18,8 +43,12 @@ export async function sweepRetention(db: Db, now = new Date()): Promise<{ videos
   let embeddings = 0;
   let events = 0;
   for (const organization of organizations) {
-    const retention = organization.settings.retention;
-    if (!retention) continue;
+    const retention = organization.settings.retention ?? NO_LIMITS;
+    // Finish a removal that stopped partway. The footage may still be on disk.
+    const unfinished = await db.collection<VideoFileDoc>(VideoCollections.files)
+      .find({ organizationId: organization._id, status: "deleted", storageKey: { $nin: ["", null as unknown as string] } })
+      .toArray();
+    for (const file of unfinished) await removeRecording(db, file, now, { keepCounts: true });
     const cameras = await db.collection<CameraDoc>(PremisesCollections.cameras).find({ organizationId: organization._id }).toArray();
     const cameraDays = new Map(cameras.map((camera) => [camera._id.toHexString(), camera.retentionDays]));
     if (retention.videoDays !== null || cameras.some((camera) => camera.retentionDays !== null)) {
@@ -31,14 +60,7 @@ export async function sweepRetention(db: Db, now = new Date()): Promise<{ videos
         const days = cameraDays.get(file.cameraId.toHexString()) ?? retention.videoDays;
         if (days === null || days === undefined) continue;
         if (file.createdAt.getTime() + days * DAY_MS > now.getTime()) continue;
-        await db.collection<VideoFileDoc>(VideoCollections.files).updateOne(
-          { _id: file._id, organizationId: file.organizationId },
-          { $set: { status: "deleted", deletedAt: now, storageKey: "", normalizedKey: null } },
-        );
-        frames += await removeDerivedMedia(db, file);
-        for (const key of [file.storageKey, file.normalizedKey]) {
-          if (key) await unlink(resolveLocalPath(key)).catch(() => undefined);
-        }
+        frames += (await removeRecording(db, file, now, { keepCounts: true })).frames;
         videos += 1;
         await audit(db, organization._id, "retention.video", "videoFile", file._id.toHexString(), now);
       }
@@ -73,27 +95,15 @@ export async function sweepRetention(db: Db, now = new Date()): Promise<{ videos
         status: { $ne: "manually_corrected" },
         entryTimestamp: { $lt: cutoff },
       });
+      await db.collection(VideoCollections.crossings).deleteMany({
+        organizationId: organization._id,
+        sourceTimestamp: { $lt: cutoff },
+      });
       events += removed.deletedCount;
       if (removed.deletedCount > 0) await audit(db, organization._id, "retention.event", "personEvent", organization._id.toHexString(), now);
     }
   }
   return { videos, frames, embeddings, events };
-}
-
-async function removeDerivedMedia(db: Db, file: VideoFileDoc): Promise<number> {
-  await db.collection(VideoCollections.diagnostics).deleteMany({ organizationId: file.organizationId, videoFileId: file._id });
-  const jobs = await db.collection<ProcessingJobDoc>(VideoCollections.jobs).find({ videoFileId: file._id }).toArray();
-  const jobIds = jobs.map((job) => job._id);
-  if (jobIds.length === 0) return 0;
-  const frames = await db
-    .collection<{ imagePath?: string | null }>(VideoCollections.frames)
-    .find({ processingJobId: { $in: jobIds } })
-    .toArray();
-  for (const frame of frames) {
-    if (frame.imagePath) await unlink(resolveLocalPath(frame.imagePath)).catch(() => undefined);
-  }
-  await db.collection(VideoCollections.frames).deleteMany({ processingJobId: { $in: jobIds } });
-  return frames.length;
 }
 
 async function audit(db: Db, organizationId: ObjectId, action: string, resourceType: string, resourceId: string, now: Date): Promise<void> {

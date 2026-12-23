@@ -5,6 +5,7 @@ import { auditMutation, authorizeTenant, runTenant, withRequest } from "@/lib/mi
 import { consume } from "@/lib/middleware/rate-limit";
 import { generateApiKey, hashApiKey } from "@/lib/modules/apikey/keys";
 import { findCameraForOrg } from "@/lib/features/video-processing/intake";
+import { receiveFile } from "@/lib/features/video-processing/receive";
 import { isRecord, readJson, requireObjectId } from "@/lib/validate";
 import type { UserDoc } from "@/lib/types";
 import { receiveVideos } from "./videos";
@@ -117,11 +118,16 @@ export function syncFolder(request: Request, orgId: string) {
     }
     const filename = new URLSearchParams("name=" + (request.headers.get("x-file-name") ?? "")).get("name") ?? "";
     if (!/^[^/\\\x00-\x1f]{1,240}\.(mp4|mov)$/i.test(filename)) throw new HttpError(400, "Invalid filename", "BAD_FILE");
-    const form = new FormData();
-    form.set("cameraId", link.cameraId.toHexString());
-    form.set("fileLastModified", request.headers.get("x-file-modified") ?? "");
-    form.set("file", await request.blob(), filename);
-    const result = await receiveVideos({ ...ctx, ...access, actor: { type: "apikey", apiKeyId: link._id, grants: [], userId: user._id, email: user.email } }, form);
+    const fields: Record<string, string> = {
+      cameraId: link.cameraId.toHexString(),
+      fileLastModified: request.headers.get("x-file-modified") ?? "",
+    };
+    const actor = { type: "apikey" as const, apiKeyId: link._id, grants: [], userId: user._id, email: user.email };
+    const result = await receiveFile(request, filename, length, (file) => receiveVideos({ ...ctx, ...access, actor }, {
+      files: [file],
+      field: (name) => fields[name] ?? null,
+      fields: (name) => fields[name] === undefined ? [] : [fields[name]],
+    }));
     if (!result.ok) return json({ accepted: false }, result.status);
     const { items } = await result.json();
     const now = new Date();

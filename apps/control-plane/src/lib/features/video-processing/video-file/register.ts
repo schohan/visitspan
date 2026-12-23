@@ -100,7 +100,7 @@ export async function findVideoFile(db: Db, organizationId: ObjectId, videoFileI
   return db.collection<VideoFileDoc>(VideoCollections.files).findOne({ _id: videoFileId, organizationId });
 }
 
-function sha256File(filePath: string): Promise<string> {
+export function sha256File(filePath: string): Promise<string> {
   const hash = createHash("sha256");
   return new Promise((resolve, reject) => {
     const stream = createReadStream(filePath);

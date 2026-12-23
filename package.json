@@ -13,7 +13,6 @@
     "typecheck": "pnpm --filter @visitspan/control-plane typecheck",
     "test": "pnpm --filter @visitspan/control-plane test",
     "seed": "pnpm --filter @visitspan/control-plane seed",
-    "worker": "pnpm --filter @visitspan/control-plane worker",
     "reporting-worker": "pnpm --filter @visitspan/control-plane reporting-worker"
   }
 }

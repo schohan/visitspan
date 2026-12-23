@@ -14,13 +14,13 @@
     "typecheck": "astro check",
     "test": "vitest run",
     "seed": "node --import tsx src/scripts/bootstrap.ts",
-    "worker": "node --import tsx src/worker.ts",
     "reporting-worker": "node --import tsx src/reporting-worker.ts"
   },
   "dependencies": {
     "@astrojs/node": "11.2.2",
     "@astrojs/svelte": "9.1.7",
     "@better-auth/mongo-adapter": "1.7.31",
+    "@fastify/busboy": "^3.2.7",
     "astro": "7.5.3",
     "better-auth": "1.7.31",
     "mongodb": "7.10.1",
