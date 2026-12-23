@@ -511,7 +511,9 @@ release_id() {
 }
 
 show_failure_logs() {
-  compose logs --tail 80 mongo control-plane execution-api execution-worker || true
+  # MongoDB logs every connection, so its lines would bury the app's error.
+  compose logs --tail 15 mongo || true
+  compose logs --tail 80 execution-api execution-worker control-plane || true
 }
 
 # Print the release tag (git short SHA or timestamp) that an image tag such as

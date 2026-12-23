@@ -41,7 +41,7 @@ visitspan rollback              # swap back to the :previous release
 visitspan rollback 3f9c2a1b7d04 # or any release still listed in releases.log
 ```
 
-Rollback starts images that are already on the host, so it takes seconds and needs no build. Running it twice swaps back again. The release id is recorded in `releases.log` with a `rollback` note.
+Rollback starts images that are already on the host, so it takes seconds and needs no build. Running it twice swaps back again. After a failed deploy the previous release is already running, so name the release you want instead. The release id is recorded in `releases.log` with a `rollback` note.
 
 Rollback does **not** undo database migrations. If the older code cannot read data written by a newer migration, restore the archive that the deploy took first:
 

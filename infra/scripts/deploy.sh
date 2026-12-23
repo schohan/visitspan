@@ -183,6 +183,12 @@ rollback_release() {
   cp_old=$(docker image inspect -f '{{.Id}}' "${control_plane_image}:current" 2>/dev/null || true)
   ep_old=$(docker image inspect -f '{{.Id}}' "${execution_plane_image}:current" 2>/dev/null || true)
 
+  # After a failed deploy, :previous is the release that is running.
+  if [[ "$target" == previous && "$(docker image inspect -f '{{.Id}}' "${control_plane_image}:previous")" == "$cp_old" &&
+        "$(docker image inspect -f '{{.Id}}' "${execution_plane_image}:previous")" == "$ep_old" ]]; then
+    die "The previous release is already running. Name the one to go back to, from $VISITSPAN_DATA_DIR/releases.log: visitspan rollback RELEASE"
+  fi
+
   docker tag "${control_plane_image}:${target}" "${control_plane_image}:current"
   docker tag "${execution_plane_image}:${target}" "${execution_plane_image}:current"
   # Keep the release being left behind so a second --rollback swaps back.
@@ -208,7 +214,7 @@ rollback_release() {
   fi
   record_release "${release:-$target}" "rollback"
   log "Rolled back to ${release:-$target}."
-  log "The database was not rolled back. If this release cannot read the data, run: visitspan restore --yes <archive>"
+  log "The database was not rolled back. If this release cannot read the data, run: visitspan --env $VISITSPAN_ENV restore --yes <archive>"
 }
 
 main "$@"; exit $?
