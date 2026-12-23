@@ -264,6 +264,24 @@
     busy = "";
   }
 
+  async function remove(video: Video) {
+    if (busy) return;
+    const name = video.originalName ?? "Recording";
+    if (!confirm(`Delete ${name}? Its footage, counts and visits are removed for good.`)) return;
+    busy = video.id;
+    error = "";
+    notice = "";
+    const response = await fetch(`/api/orgs/${organizationId}/videos/${video.id}`, { method: "DELETE" }).catch(() => null);
+    busy = "";
+    if (!response?.ok) {
+      error = `Couldn’t delete ${name}. Try again.`;
+      return;
+    }
+    notice = `Deleted ${name}.`;
+    await load();
+    await onchanged();
+  }
+
   function hasOutcome(video: Video): boolean {
     return video.jobs.some((job) => job.status === "completed");
   }
@@ -411,6 +429,9 @@
                 <button class="ui-link py-2 text-sm" type="button" disabled={busy !== ""} onclick={() => countPeople(video)}>
                   {video.directionCount?.status === "failed" ? "Retry count" : video.directionCount ? "Update count" : "Count people"}
                 </button>
+              {/if}
+              {#if canUpload}
+                <button class="ui-link py-2 text-sm" type="button" aria-label={`Delete recording ${name}`} disabled={busy !== ""} onclick={() => remove(video)}>Delete</button>
               {/if}
             </div>
             {#if video.unsupportedReason || video.directionCount?.error}

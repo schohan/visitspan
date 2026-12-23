@@ -4,8 +4,6 @@ Organization platform for Visitspan. One shared MongoDB database. Every tenant q
 
 Two apps share that database. [The control plane](apps/control-plane/) is the Astro app for sessions, organizations, recording uploads, and results. [The execution plane](apps/execution-plane/) contains the Python worker and its private FastAPI service. Astro queues `processingJobs` in MongoDB, and the worker claims them and writes the results. See the [processing architecture](docs/architecture/processing-plane.md).
 
-`docs/features/example/` and `apps/control-plane/src/lib/features/example/` are a mock feature folder with no collection and no routes. See `docs/platform-brief.md`.
-
 ## Table of Contents
 
 - [Local](#local)
@@ -32,9 +30,9 @@ Two apps share that database. [The control plane](apps/control-plane/) is the As
 
 Run the examples in this README from the repository root. Each app reads the `.env` in its own directory. Relative `data/` paths still resolve from the repository root in a local checkout. When the apps are deployed separately, set `VIDEO_STORAGE_DIR` and `VIDEO_ARTIFACT_DIR` to the same absolute paths in both files.
 
-`GET /api/health` does not need a session. It returns 200 when MongoDB answers and a non-200 status when it does not.
+`GET /api/health` returns 200 while the web app is running. `GET /api/ready` returns 200 only when MongoDB answers and every migration has been applied. Neither needs a session.
 
-`pnpm worker` connects, finds no job, and exits 0. It does not serve HTTP. Leave `VIDEO_PROCESSING` unset. The Python worker owns execution.
+Accounts are by invitation. Set `VISITSPAN_SIGNUP=open` in the web app's `.env` to let anyone sign up.
 
 ## Execution plane
 
@@ -48,7 +46,7 @@ The API binds to localhost and rejects control routes without `Authorization: Be
 
 ## Deploy to a server
 
-The supported way to run VisitSpan in production is one Docker host, installed and operated over SSH. The Compose stack runs MongoDB, the control plane, the execution plane (private API and worker), an optional WhatsApp reporting worker, and an optional Caddy proxy for HTTPS. Images are built on the server from the checkout. There is no registry.
+The supported way to run VisitSpan in production is one Docker host, installed and operated over SSH. The Compose stack runs MongoDB, the control plane, the execution plane (private API and worker), an optional WhatsApp reporting worker, and an optional Caddy proxy for HTTPS. CI builds the two images from `main` and pushes them to a registry, and the server pulls the exact commit you name.
 
 Everything lives in one folder in the SSH user's home directory, and one command, `visitspan`, does the day-to-day work:
 
@@ -63,10 +61,11 @@ Everything lives in one folder in the SSH user's home directory, and one command
 ```sh
 mkdir -p ~/visitspan && git clone <your-repo-url> ~/visitspan/app && cd ~/visitspan/app
 BETTER_AUTH_URL=https://visitspan.example.com \
-  infra/scripts/initial-setup.sh --admin-email you@example.com --proxy caddy
+  infra/scripts/initial-setup.sh --env production --admin-email you@example.com --proxy caddy
+# fill in the registry and email settings in ~/visitspan/.env, then:
 
 visitspan status          # health, disk use, recent releases
-visitspan deploy --pull   # back up, build, migrate, replace, prune
+visitspan deploy COMMIT   # back up, pull, migrate, replace, check, prune
 visitspan rollback        # run the previous release again
 visitspan backup          # database archive, copied off the machine
 visitspan logs cp -f      # follow the control plane
@@ -202,6 +201,7 @@ Restart VisitSpan and start `pnpm reporting-worker`. In **Reporting chat**, gene
 ## Checks
 
 - Control plane uses `pnpm typecheck` and `pnpm test`.
+- `pnpm build && pnpm test:browser` runs the main journeys in a browser against the built app, the real worker and a throwaway database. Only the person detector is replaced. Run `pnpm --filter @visitspan/control-plane exec playwright install chromium` once, or set `PLAYWRIGHT_CHANNEL=chrome` to use the Chrome on your machine. It needs `ffmpeg` and the worker's `counting` extra.
 - Execution plane uses `uv run --project apps/execution-plane --locked --extra dev pytest apps/execution-plane/tests`. Install `mongod` and `ffmpeg` to run the full suite.
 
 ## Scale triggers

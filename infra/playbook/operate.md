@@ -8,7 +8,7 @@ Day-to-day commands for a server that is already installed. Every command is `vi
 visitspan status
 ```
 
-This prints `docker compose ps`, the control plane `/api/health` body, data disk use, and the five newest lines of `releases.log`. It ends with `OK`, or lists the problems and exits `1`: a container missing, stopped, or unhealthy, a failed health response, or a data disk at `DISK_ALERT_PERCENT` (default 90%) or fuller. Any uptime monitor that can run a command can use that exit status.
+This prints `docker compose ps`, the control plane `/api/ready` answer, data disk use, and the five newest lines of `releases.log`. It ends with `OK`, or lists the problems and exits `1`: a container missing, stopped, or unhealthy, a failed ready response, or a data disk at `DISK_ALERT_PERCENT` (default 90%) or fuller. Any uptime monitor that can run a command can use that exit status.
 
 `visitspan status --check` prints nothing when healthy. It is what the five-minute cron job runs. See [Scheduled jobs](#scheduled-jobs).
 
@@ -56,6 +56,10 @@ visitspan ports set cp-bind=0.0.0.0 --apply      # also api-bind=, db-bind=
 - A MongoDB port change recreates the `mongo` container, so the database restarts briefly. The apps reach it as `mongo:27017` inside the network, so they are unaffected.
 - Behind the Caddy proxy, operators still use 443, so a control plane port change is invisible to them. Without a proxy, tell people the new address and update any firewall rule that named the old port.
 - Check the result with `visitspan status`, which also confirms the control plane answers on its new port.
+
+## Change a database password
+
+Edit `MONGODB_APP_PASSWORD` in `~/visitspan/.env` and the same value inside `MONGODB_URI`, then run `visitspan restart`. The administrator password, `MONGODB_ROOT_PASSWORD`, must first be changed in MongoDB itself.
 
 ## Stop and start
 
@@ -113,11 +117,13 @@ Because MongoDB's files live in `~/visitspan/data/mongo`, a copy of the whole `~
 
 ## Restore the database
 
-`restore-db.sh` checks the gzip archive, stops the application containers, runs `mongorestore --drop`, starts the applications, and waits for `/api/health`. MongoDB itself stays up. `--yes` is required.
+`restore-db.sh` checks the gzip archive, stops the application containers, runs `mongorestore --drop`, runs migrations, starts the applications, and waits until they are ready. MongoDB itself stays up. `--yes` and the name of the environment are required.
 
 ```bash
-visitspan restore --yes ~/visitspan/data/backups/visitspan-visitspan-TIMESTAMP.archive.gz
+visitspan --env production restore --yes ~/visitspan/data/backups/visitspan-visitspan-TIMESTAMP.archive.gz
 ```
+
+An archive from another environment is restored into this one's database. For example, a production archive in staging becomes `visitspan-staging`. The database it came from is read from the file name, or from `--from DATABASE`. The copy holds real people's accounts, so treat staging as private while it is there.
 
 Collections in the archive replace the current ones. Collections that are not in the archive are left as they are.
 

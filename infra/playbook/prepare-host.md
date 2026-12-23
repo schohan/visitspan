@@ -76,6 +76,6 @@ mkdir -p ~/visitspan
 git clone <your-repo-url> ~/visitspan/app
 ```
 
-Confirm the branch you intend to install is checked out. The first install builds whatever commit is in that working tree.
+The first release moves this checkout to the commit you name.
 
 Next: [First install](first-install.md).

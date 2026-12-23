@@ -33,11 +33,12 @@ All scripts run from any working directory and resolve paths from their own loca
 
 - **One folder:** Everything an environment owns is under one folder. See [Layout](#layout).
 - **Shared media paths:** Both planes mount `$VISITSPAN_DATA_DIR/video-storage` and `$VISITSPAN_DATA_DIR/video-artifacts` at `/var/lib/visitspan/video-storage` and `/var/lib/visitspan/video-artifacts`, matching the absolute paths stored in MongoDB.
-- **Database:** MongoDB runs as the Compose `mongo` service as the host user, with its files in `$VISITSPAN_DATA_DIR/mongo`, bound to `127.0.0.1:27017` by default without authentication.
+- **Database:** MongoDB runs as the Compose `mongo` service as the host user, with its files in `$VISITSPAN_DATA_DIR/mongo`, bound to `127.0.0.1:27017` by default. The scripts sign in as `root`; the apps as `visitspan`, which can use only `MONGODB_DB`.
 - **Ports:** `CP_PORT`, `EXEC_API_PORT`, and `MONGO_PORT` in one block of the env file are the only place ports are set. Compose, the health checks, and the Caddy proxy read them. Change them with [`ports.sh`](#portssh).
 - **Optional reporting worker:** Starts automatically when all required `REPORTING_WHATSAPP_*` variables are configured in the env file.
 - **Optional HTTPS proxy:** A Caddy container on ports 80 and 443 when `PROXY=caddy`.
-- **One install and update path:** `deploy.sh`. `initial-setup.sh` only prepares the folder and the env file, then calls it.
+- **Environment:** `VISITSPAN_ENV` must match the database name, and every command prints both. `visitspan --env NAME COMMAND` also stops on any other environment.
+- **One install and update path:** `deploy.sh`. `initial-setup.sh` only prepares the folder and the env file. In development it then calls it.
 
 ## Layout
 
@@ -67,7 +68,7 @@ The operator command. `<home>/bin/visitspan` is a stub that runs it with the rig
 
 ```bash
 visitspan help
-visitspan deploy --pull          # deploy.sh
+visitspan deploy COMMIT          # deploy.sh
 visitspan rollback               # deploy.sh --rollback
 visitspan status                 # status.sh
 visitspan logs cp -f             # compose logs; services: cp, api, worker, reporting, db, proxy
@@ -75,11 +76,11 @@ visitspan restart                # restart.sh
 visitspan start                  # restart.sh --no-recreate
 visitspan stop [--all]           # stop.sh
 visitspan backup                 # backup.sh
-visitspan restore --yes FILE     # restore-db.sh
+visitspan --env NAME restore --yes FILE   # restore-db.sh
 visitspan cron install           # cron.sh
 visitspan prune                  # prune.sh
 visitspan pass add EMAIL         # pass.sh
-visitspan setup --admin-email E  # initial-setup.sh
+visitspan setup --env NAME --admin-email E   # initial-setup.sh
 visitspan reset                  # reset-env.sh
 visitspan compose ps             # compose.sh
 visitspan ports                  # ports.sh show
@@ -92,21 +93,22 @@ visitspan ports set cp=3100 --apply   # ports.sh set
 
 **File:** [initial-setup.sh](initial-setup.sh)
 
-First-time host setup for a clean database. Generates `<home>/.env` (mode `600`) with random secrets (`BETTER_AUTH_SECRET`, `BOOTSTRAP_ADMIN_PASSWORD`, `CAMERA_CREDENTIAL_KEY`, `PROCESSING_SERVICE_TOKEN`), creates the data directories and the `visitspan` launcher, runs [`deploy.sh`](deploy.sh) (with `--skip-backup` on the first run, since the database is empty), then installs the cron jobs. Subsequent runs keep the env file and database and deploy again.
+First-time host setup for a clean database. Generates `<home>/.env` (mode `600`) with random secrets (`BETTER_AUTH_SECRET`, `BOOTSTRAP_ADMIN_PASSWORD`, `CAMERA_CREDENTIAL_KEY`, `PROCESSING_SERVICE_TOKEN`, `MONGODB_ROOT_PASSWORD`, `MONGODB_APP_PASSWORD`), creates the data directories and the `visitspan` launcher, and installs the cron jobs. Development is then built and started with [`deploy.sh --build`](deploy.sh). Staging and production start with `visitspan deploy COMMIT`, after you fill in the registry and email settings. Subsequent runs keep the env file and database.
 
 ```bash
-infra/scripts/initial-setup.sh --admin-email you@example.com
-BETTER_AUTH_URL=https://visitspan.example.com infra/scripts/initial-setup.sh --admin-email you@example.com --proxy caddy
-infra/scripts/initial-setup.sh --admin-email you@example.com --db visitspan-dev --cp-port 3100 --api-port 8100 --db-port 27117
+infra/scripts/initial-setup.sh --env development --admin-email you@example.com
+BETTER_AUTH_URL=https://visitspan.example.com infra/scripts/initial-setup.sh --env production --admin-email you@example.com --proxy caddy
+infra/scripts/initial-setup.sh --env development --admin-email you@example.com --cp-port 3100 --api-port 8100 --db-port 27117
 ```
 
+- `--env NAME` (or `VISITSPAN_ENV`): `development`, `staging` or `production`. Required on the first run.
 - `--admin-email EMAIL` (or `BOOTSTRAP_ADMIN_EMAIL`): Initial superadmin account email.
 - `--data-dir PATH` (or `VISITSPAN_DATA_DIR`): Host directory for recordings, artifacts, models, MongoDB files, and backups (defaults to `<home>/data`).
-- `--db NAME` (or `MONGODB_DB`): MongoDB database name (defaults to `visitspan`; use a `-dev` or `-test` suffix for environments you want to clear with [`reset-env.sh`](reset-env.sh)).
+- `--db NAME` (or `MONGODB_DB`): MongoDB database name (defaults to `visitspan`, `visitspan-staging` or `visitspan-dev`, to match `--env`).
 - `--proxy caddy|none` (or `PROXY`): Serve HTTPS through Caddy on ports 80 and 443. Requires `BETTER_AUTH_URL=https://...` in the environment and keeps the control plane on `127.0.0.1`.
 - `--cp-port PORT` (or `CP_PORT`), `--api-port PORT` (or `EXEC_API_PORT`), `--db-port PORT` (or `MONGO_PORT`): Control plane, execution API, and MongoDB published ports. Default `3000`, `8000`, `27017`. They must differ, and none may be in use on the host. They are written to a labelled ports block in the env file; change them later with [`ports.sh`](#portssh).
 - `--no-cron`: Do not install the cron jobs.
-- Read from the environment on the first run only: `BETTER_AUTH_URL`, `CP_BIND`, `EXEC_API_BIND`, `MONGO_BIND`, `COMPOSE_PROJECT_NAME`.
+- Read from the environment on the first run only: `BETTER_AUTH_URL`, `CP_BIND`, `EXEC_API_BIND`, `MONGO_BIND`, `COMPOSE_PROJECT_NAME`, `IMAGE_REGISTRY`.
 
 ---
 
@@ -114,18 +116,19 @@ infra/scripts/initial-setup.sh --admin-email you@example.com --db visitspan-dev 
 
 **File:** [deploy.sh](deploy.sh)
 
-Builds and rolls out a release from the current checkout. Takes a database backup first, tags the running images as `:previous`, builds new `:current` images tagged with the git short SHA (or UTC timestamp), runs database bootstrap, recreates the app containers, verifies `/api/health`, appends the release to `$VISITSPAN_DATA_DIR/releases.log`, and prunes old images. Also downloads the YOLOX model (checksum verified) when needed, and refreshes the launcher. On a clean host it is the installer.
+Releases one commit from `main`. Moves the checkout to it, takes a database backup, tags the running images as `:previous`, pulls the images CI built from that commit, runs migrations, recreates the app containers, waits for `/api/ready` on this host and at `BETTER_AUTH_URL`, appends the release to `$VISITSPAN_DATA_DIR/releases.log`, and prunes old images. Also downloads the YOLOX model (checksum verified) when needed, and refreshes the launcher. On a clean host it is the installer.
 
-If the build, bootstrap, or health check fails, image tags are pointed back at `:previous` and the previous containers are restarted (database migrations that already committed are not reversed). A failed pre-deploy backup stops the deploy before anything changes.
+If the pull, migrations, or readiness check fail, the previous images and checkout come back, and the previous containers are restarted if they were replaced (database migrations that already committed are not reversed). A failed pre-deploy backup stops the deploy before anything changes.
 
 ```bash
-infra/scripts/deploy.sh
-infra/scripts/deploy.sh --pull
+infra/scripts/deploy.sh 3f9c2a1b7d04
+infra/scripts/deploy.sh --build
 infra/scripts/deploy.sh --rollback
 infra/scripts/deploy.sh --rollback 3f9c2a1b7d04
 ```
 
-- `--pull`: Runs `git pull --ff-only` before building and refuses a dirty working tree.
+- `COMMIT`: Must be on `main`, and CI must have pushed its images to `IMAGE_REGISTRY`. The checkout must have no local changes.
+- `--build`: Builds the checkout instead of pulling. Development only.
 - `--skip-backup`: Skips the pre-deploy database backup.
 - `--rollback [RELEASE]`: Starts images already on the host instead of building. Without `RELEASE`, swaps back to `:previous` (running it twice swaps again). `RELEASE` is an id from `releases.log`. The database is not rolled back; restore a pre-deploy archive if the older code cannot read the data.
 
@@ -150,7 +153,7 @@ infra/scripts/restart.sh --no-recreate
 
 **File:** [status.sh](status.sh)
 
-Prints Compose service state, the control plane `/api/health` response, data disk use, and the five most recent `releases.log` entries. Exits `1` and lists problems when an expected container is missing, stopped, or unhealthy, `/api/health` does not answer, or the data disk is at `DISK_ALERT_PERCENT` or more.
+Prints Compose service state, the control plane `/api/ready` answer, data disk use, and the five most recent `releases.log` entries. Exits `1` and lists problems when an expected container is missing, stopped, or unhealthy, `/api/ready` does not answer, or the data disk is at `DISK_ALERT_PERCENT` or more.
 
 ```bash
 infra/scripts/status.sh
@@ -208,11 +211,13 @@ infra/scripts/backup-db.sh /path/to/backup-dir
 
 **File:** [restore-db.sh](restore-db.sh)
 
-Restores a `backup-db.sh` archive into the Compose `mongo` service. Validates the gzip file, stops application containers, runs `mongorestore --drop --archive --gzip`, starts the applications again, and waits for `/api/health`. Requires `--yes` to confirm replacing the database.
+Restores a `backup-db.sh` archive into the Compose `mongo` service. Validates the gzip file, stops application containers, runs `mongorestore --drop --archive --gzip`, runs migrations, starts the applications again, and waits until they are ready. Requires `--yes` and the environment's name to confirm replacing the database.
 
 ```bash
-infra/scripts/restore-db.sh --yes /path/to/visitspan-visitspan-TIMESTAMP.archive.gz
+visitspan --env staging restore --yes /path/to/visitspan-visitspan-TIMESTAMP.archive.gz
 ```
+
+- `--from DATABASE`: The database inside the archive. The default is the name in the file name. Its collections are written to this environment's database, whatever that is called.
 
 ---
 

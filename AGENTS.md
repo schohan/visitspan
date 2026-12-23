@@ -7,6 +7,7 @@ Real users or data: no. Ask before assuming this is still true.
 
 - Run: `./run` (web app and worker). First-time setup is in `README.md`.
 - Check the web app: `pnpm typecheck && pnpm test && pnpm build`
+- Check the main journeys in a browser: `pnpm build && pnpm test:browser`. `PLAYWRIGHT_CHANNEL=chrome` uses your installed Chrome.
 - Check the worker, from `apps/execution-plane`: `uv run --extra dev ruff check . && uv run --extra dev ruff format --check . && uv run --extra dev pytest`
 - Check the scripts: `shellcheck run infra/scripts/visitspan infra/scripts/*.sh`
 - Release and roll back: `infra/playbook/release.md`

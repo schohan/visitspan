@@ -18,13 +18,6 @@ The superadmin membership has a null `organizationId`. That membership is the on
 
 Video processing. Astro creates the `videoFiles` and `processingJobs` documents. The Python worker claims queued jobs and writes `frameIndex`, `tracks`, `crossings`, `personEvents`, and `visits`. The TypeScript modules under `apps/control-plane/src/lib/features/video-processing/` define that contract.
 
-The mock feature folder is `example`:
-
-- `docs/features/example/`
-- `apps/control-plane/src/lib/features/example/workflows/placeholder/`
-
-It has no collection, no permissions, and no API routes.
-
 ## Collections
 
 Global, with no `organizationId` filter:

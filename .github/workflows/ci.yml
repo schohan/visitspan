@@ -29,6 +29,24 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --project apps/execution-plane --locked --extra counting
+      - run: pnpm --filter @visitspan/control-plane exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm test:browser
+
   worker:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -87,3 +105,31 @@ jobs:
         run: |
           uv export --project apps/execution-plane --locked --extra counting --no-dev --no-emit-project --output-file requirements.txt --quiet
           uvx pip-audit --requirement requirements.txt --disable-pip
+
+  # Pushes the images that `visitspan deploy COMMIT` pulls. Only for main, and
+  # only when every check above has passed.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [web, browser, worker, images, scripts, scan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        image: [control-plane, execution-plane]
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/visitspan-${{ matrix.image }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sign in to the registry
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: >-
+          docker build --file infra/docker/${{ matrix.image }}.Dockerfile
+          --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          --label org.opencontainers.image.revision=${{ github.sha }}
+          --tag "$IMAGE" .
+      - run: docker push "$IMAGE"

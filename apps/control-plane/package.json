@@ -13,6 +13,7 @@
     "preview": "astro preview",
     "typecheck": "astro check",
     "test": "vitest run",
+    "test:browser": "playwright test",
     "seed": "node --import tsx src/scripts/bootstrap.ts",
     "reporting-worker": "node --import tsx src/reporting-worker.ts"
   },
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "^24.19.2",
     "mongodb-memory-server": "10.4.3",

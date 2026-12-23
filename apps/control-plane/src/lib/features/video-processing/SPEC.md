@@ -26,7 +26,7 @@ MongoDB is the system of record. Every tenant-owned document carries `organizati
 
 ## Run
 
-`runProcessingJob` executes one job with a `PersonDetector`. The Node worker claims queued jobs only when `VIDEO_PROCESSING=1` and a detector is configured. Leave that unset. The default worker process stays idle, and the Python worker owns execution.
+The Python worker claims and runs every job. `runProcessingJob` is the TypeScript reference that the tests compare it with; no process runs it.
 
 ## Door-camera proof of concept
 

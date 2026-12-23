@@ -29,7 +29,7 @@ Everything for running VisitSpan on a single Docker host that you reach over SSH
 ## Overview
 
 - One host runs the whole stack with Docker Compose: MongoDB, the Astro control plane, the Python execution plane (private API and worker), an optional WhatsApp reporting worker, and an optional Caddy HTTPS proxy.
-- Images are **built on the server** from the checkout there. There is no registry. The scripts in [`scripts/`](scripts) run on the machine that hosts Docker, and SSH is how you reach it. None of them take a remote host argument.
+- **CI builds the images** from `main` and pushes them to a registry. A server pulls the exact commit you release. Only development builds on the host. The scripts in [`scripts/`](scripts) run on the machine that hosts Docker, and SSH is how you reach it. None of them take a remote host argument.
 - Everything an environment owns sits in **one folder** in the SSH user's home directory, so it can be copied, backed up, or deleted as a unit, and a second environment is a second folder.
 - Every operator task is one command: `visitspan`.
 
@@ -42,7 +42,9 @@ mkdir -p ~/visitspan
 git clone <your-repo-url> ~/visitspan/app
 cd ~/visitspan/app
 BETTER_AUTH_URL=https://visitspan.example.com \
-  infra/scripts/initial-setup.sh --admin-email you@example.com --proxy caddy
+  infra/scripts/initial-setup.sh --env production --admin-email you@example.com --proxy caddy
+# fill in the registry and email settings in ~/visitspan/.env, then:
+visitspan deploy COMMIT
 ```
 
 Afterward, from your laptop:
@@ -50,7 +52,7 @@ Afterward, from your laptop:
 ```bash
 alias vs='ssh user@your-server ~/visitspan/bin/visitspan'
 vs status            # health, disk, recent releases
-vs deploy --pull     # ship the latest commit
+vs deploy COMMIT     # ship that commit from main
 vs rollback          # go back one release
 vs backup            # database archive, copied off the machine
 vs logs cp -f        # follow the control plane
@@ -100,7 +102,7 @@ Every operation is `visitspan`. Run `visitspan help` for the list. Two ways to r
   alias vs='ssh user@your-server ~/visitspan/bin/visitspan'
   alias vst='ssh -t user@your-server ~/visitspan/bin/visitspan'   # for commands that prompt
   vs status
-  vs deploy --pull
+  vs deploy COMMIT
   vs logs cp -f
   vst pass reset you@example.com
   ```
@@ -123,13 +125,13 @@ The stack is defined in [`docker/compose.yaml`](docker/compose.yaml). Scripts al
 
 | Service | Image | Profile | Purpose | Published port | Health check |
 | --- | --- | --- | --- | --- | --- |
-| `mongo` | `mongo:7` | always | Database for both planes. Runs as your user. | `MONGO_BIND:MONGO_PORT` (default `127.0.0.1:27017`) | `mongosh` ping |
-| `control-plane` | `<project>-control-plane` | always | Astro server: sessions, organizations, uploads, results. | `CP_BIND:CP_PORT` (default `127.0.0.1:3000`) | `GET /api/health` |
-| `execution-api` | `<project>-execution-plane` | always | Private FastAPI service, token-protected. | `EXEC_API_BIND:EXEC_API_PORT` (default `127.0.0.1:8000`) | `GET /health` with the service token |
+| `mongo` | `mongo:7.0.50` | always | Database for both planes. Runs as your user. | `MONGO_BIND:MONGO_PORT` (default `127.0.0.1:27017`) | `mongosh` ping |
+| `control-plane` | `<project>-control-plane` | always | Astro server: sessions, organizations, uploads, results. | `CP_BIND:CP_PORT` (default `127.0.0.1:3000`) | `GET /api/ready` |
+| `execution-api` | `<project>-execution-plane` | always | Private FastAPI service, token-protected. | `EXEC_API_BIND:EXEC_API_PORT` (default `127.0.0.1:8000`) | `GET /ready` with the service token |
 | `execution-worker` | `<project>-execution-plane` | always | Claims `processingJobs` and writes results. | none | MongoDB ping |
 | `reporting-worker` | `<project>-control-plane` | `reporting` | WhatsApp replies. Started only when `REPORTING_WHATSAPP_*` is complete. | none | process check |
 | `seed` | `<project>-control-plane` | `setup` | One-shot bootstrap: migrations, platform roles, first superadmin. Runs as root, once per deploy. | none | none |
-| `caddy` | `caddy:2` | `proxy` | HTTPS reverse proxy. Started only when `PROXY=caddy`. | `80`, `443`, `443/udp` | none |
+| `caddy` | `caddy:2.11.9` | `proxy` | HTTPS reverse proxy. Started only when `PROXY=caddy`. | `80`, `443`, `443/udp` | none |
 
 `<project>` is `COMPOSE_PROJECT_NAME`, taken from the folder name.
 
@@ -139,8 +141,8 @@ Profile services are not started by a bare `compose up`. The scripts start them 
 
 - **Control plane** ([Dockerfile](docker/control-plane.Dockerfile)): Node 24, pnpm, the Astro production build, `ffmpeg`, `curl`. It keeps the workspace install and source because the seed and the reporting worker are TypeScript entry points run with `tsx`.
 - **Execution plane** ([Dockerfile](docker/execution-plane.Dockerfile)): `uv`, Python 3.12, the `counting` extra, `ffmpeg`, OpenCV system libraries. One image runs both the API and the worker. The YOLOX weights are **not** in the image; they are mounted from `data/models` so the checksum is verified on the host without a rebuild.
-- **Tags.** Each image has `:current` (what runs), `:previous` (the release before it), and one tag per release (git short SHA, `-dirty` suffix for a modified tree, or a UTC timestamp outside git). The release tags are what `visitspan rollback <release>` uses. `IMAGE_KEEP` (default 5) release tags are kept; older ones and build cache are pruned after each deploy.
-- Application images use `pull_policy: never`, so Compose never looks for them in a registry.
+- **Tags.** Each image has `:current` (what runs), `:previous` (the release before it), and one tag per release (the first 12 characters of the commit; a development build of a modified tree adds `-dirty`). The release tags are what `visitspan rollback <release>` uses. `IMAGE_KEEP` (default 5) release tags are kept; older ones and build cache are pruned after each deploy.
+- `deploy.sh` pulls the images. Compose itself never does (`pull_policy: never`).
 
 ### Mounts and paths
 
@@ -155,7 +157,7 @@ Inside the containers the media paths are always the same, because MongoDB store
 | `data/caddy/{data,config}` | `/caddy/{data,config}` | Caddy (certificates) |
 | `docker/Caddyfile` | `/etc/caddy/Caddyfile` (read-only) | Caddy |
 
-There are no named Docker volumes. Every byte of state is under `~/visitspan/data`. (The `mongo:7` image also creates an anonymous, empty volume for `/data/configdb`; it holds nothing this stack uses.)
+There are no named Docker volumes. Every byte of state is under `~/visitspan/data`. (The `mongo:7.0.50` image also creates an anonymous, empty volume for `/data/configdb`; it holds nothing this stack uses.)
 
 ### Ports and interfaces
 
@@ -204,7 +206,7 @@ What to know when you change them:
 
 - All services share one Compose network. They reach each other by service name: the applications use `mongo:27017`, Caddy forwards to `control-plane:<CP_PORT>`, and the private API is `execution-api:<EXEC_API_PORT>`. The control plane and the workers coordinate through MongoDB (`processingJobs`).
 - Only `control-plane`, `execution-api`, and `mongo` (each on its configured interface, loopback by default) and `caddy` publish ports to the host.
-- **MongoDB has no authentication.** Keep `MONGO_BIND=127.0.0.1`. Docker publishes ports by editing `iptables`, so `ufw` rules do not protect them; the bind address does. The same goes for `EXEC_API_BIND`: it is token-protected, but there is no reason to expose it.
+- **MongoDB needs a sign-in.** The apps use the user `visitspan`, which can only read and write their own database. The scripts use `root`, and the apps never receive its password. Still keep `MONGO_BIND=127.0.0.1`. Docker publishes ports by editing `iptables`, so `ufw` rules do not protect them; the bind address does. The same goes for `EXEC_API_BIND`: it is token-protected, but there is no reason to expose it.
 - With `PROXY=caddy`, keep `CP_BIND=127.0.0.1` so Caddy is the only public entry. Caddy gets and renews a Let's Encrypt certificate for the host in `BETTER_AUTH_URL`, which needs DNS pointing at the server and ports 80 and 443 open.
 
 ### Runtime behavior
@@ -222,7 +224,7 @@ What to know when you change them:
 ```bash
 visitspan compose ps                                  # services and health
 visitspan compose top                                 # processes
-visitspan compose exec mongo mongosh visitspan        # database shell (use your MONGODB_DB)
+visitspan compose exec mongo mongosh -u visitspan --authenticationDatabase admin visitspan   # database shell; asks for MONGODB_APP_PASSWORD
 visitspan compose exec control-plane sh               # shell in the web container
 visitspan compose --profile reporting --profile proxy config   # rendered config, to check settings
 docker stats                                          # live CPU and memory per container
@@ -249,15 +251,15 @@ All scripts live in [`scripts/`](scripts), run from any directory, and find the 
 
 | You type | Script | What it does |
 | --- | --- | --- |
-| `visitspan setup --admin-email E` | `initial-setup.sh` | First install: env file, folders, launcher, deploy, cron jobs |
-| `visitspan deploy [--pull]` | `deploy.sh` | Backup, build, migrate, replace containers, record the release, prune. Also the installer |
+| `visitspan setup --env NAME --admin-email E` | `initial-setup.sh` | First install: env file, folders, launcher, cron jobs. Development also starts |
+| `visitspan deploy COMMIT` | `deploy.sh` | Backup, pull, migrate, check, replace containers, record the release, prune. Also the installer |
 | `visitspan rollback [release]` | `deploy.sh --rollback` | Run images already on the host. No build, no database change |
 | `visitspan restart` | `restart.sh` | Recreate the apps so they re-read `.env`. No build |
 | `visitspan start` / `stop [--all]` | `restart.sh --no-recreate` / `stop.sh` | Start stopped containers / stop the apps (and MongoDB with `--all`) |
 | `visitspan status [--check]` | `status.sh` | Health report. Exit 1 on any problem. `--check` is the silent cron form |
 | `visitspan logs [svc] [-f]` | `compose.sh` | Container logs |
 | `visitspan backup [--local-only]` | `backup.sh` → `backup-db.sh` | Database archive, then the off-host copy |
-| `visitspan restore --yes FILE` | `restore-db.sh` | Replace the database from an archive |
+| `visitspan --env NAME restore --yes FILE` | `restore-db.sh` | Replace the database from an archive, also one from another environment |
 | `visitspan cron install\|show\|remove` | `cron.sh` | Nightly backup, 5-minute health check, weekly prune |
 | `visitspan prune` | `prune.sh` | Remove old release images and build cache |
 | `visitspan pass add\|reset EMAIL` | `pass.sh` | Create an account or reset a password (inside the container) |
@@ -270,20 +272,21 @@ Shared helpers (folder and env resolution, model download, image tagging, prunin
 ### How a release flows
 
 ```text
-visitspan deploy --pull
-  git pull --ff-only                 refuses a dirty tree
+visitspan deploy COMMIT
+  check out COMMIT                   must be on main; refuses a dirty tree
   download/verify YOLOX model        once; checksum checked every time
   start MongoDB
   backup-db.sh                       pre-deploy archive (abort if it fails)
   tag :current -> :previous
-  docker build control-plane, execution-plane
+  docker pull both images            failure: nothing running changes
   seed (migrations)                  failure: restore :previous, stop
-  recreate containers, wait healthy  failure: restore :previous and restart it
+  recreate containers, wait ready    here and at the public address
+                                     failure: restore :previous and restart it
   append releases.log
   prune old images
 ```
 
-A failed build changes nothing that is running. A failed migration or health check puts the previous images back, but migrations that already committed stay in the database; the pre-deploy archive is the way back for those.
+A failed pull changes nothing that is running. A failed migration or readiness check puts the previous images back, but migrations that already committed stay in the database; the pre-deploy archive is the way back for those.
 
 ### Conventions
 
@@ -291,7 +294,8 @@ A failed build changes nothing that is running. A failed migration or health che
 - **Idempotent.** Re-running `setup`, `deploy`, `restart`, `cron install`, and `prune` is safe.
 - **Exit codes.** `0` ok, `1` a failure or an unhealthy stack, `2` usage. `status --check` and `backup` exit `1` on failure so cron and monitors can react.
 - **Config lives in `~/visitspan/.env`**, never in the repository. Change it, then `visitspan restart`.
-- **Destructive commands ask.** `restore` needs `--yes`; `reset` needs a terminal, a `-dev`/`-test` database name, and the name typed back.
+- **Every command names its environment,** and stops when the database name does not match it. `visitspan --env staging ...` also stops on any other host.
+- **Destructive commands ask.** `restore` needs `--yes` and `--env`; `reset` needs a terminal, a `-dev`/`-test` database name, and the name typed back.
 - **Alerts.** Failed backups and health transitions post to `ALERT_WEBHOOK_URL` when it is set (plain text for ntfy, Slack and Discord webhook shapes recognised).
 
 ## Operations cheat sheet
@@ -300,8 +304,8 @@ A failed build changes nothing that is running. A failed migration or health che
 | --- | --- |
 | Every day (automatic) | 02:30 `backup` (archive plus `BACKUP_REMOTE` copy). Every 5 min `status --check`. |
 | Every week (automatic) | Sunday 03:45 `prune`. |
-| Ship a change | `visitspan deploy --pull`, then `visitspan status`. |
-| Release looks wrong | `visitspan rollback`. If the data is affected, `visitspan restore --yes <pre-deploy archive>`. |
+| Ship a change | `visitspan deploy COMMIT`, then `visitspan status`. |
+| Release looks wrong | `visitspan rollback`. If the data is affected, `visitspan --env production restore --yes <pre-deploy archive>`. |
 | Changed `.env` | `visitspan restart`. |
 | Port clash or new port needed | `visitspan ports`, then `visitspan ports set cp=3100 --apply`. |
 | Alert fired | `visitspan status`, then `visitspan logs <service> --tail 300`. |
@@ -318,6 +322,10 @@ The full runbook for each task is in the [playbooks](#playbooks).
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `VISITSPAN_ENV` | from setup | `development`, `staging` or `production`. Must match the database name. |
+| `IMAGE_REGISTRY` | empty | Where CI pushes images, for example `ghcr.io/OWNER`. |
+| `VISITSPAN_SIGNUP` | `invite` | `open` lets anyone create an account. |
+| `VIDEO_UPLOAD_MAX_MB` | `1024` | Largest browser upload. The app and Caddy both check it. |
 | `BETTER_AUTH_URL` | from setup | The origin operators open. Becomes the Caddy host when `PROXY=caddy`. |
 | `PROXY` | `none` | `caddy` serves HTTPS on 80/443. |
 | `CP_BIND`, `CP_PORT` | `127.0.0.1`, `3000` | Control plane interface and port. See [Ports and interfaces](#ports-and-interfaces). |
@@ -342,7 +350,7 @@ Keep a private copy of `.env` with your backups. It holds secrets such as `CAMER
 | `Docker is installed, but the daemon is not reachable` | The SSH user is not in the `docker` group, or the daemon is stopped: `sudo systemctl status docker`. |
 | `Missing .../.env. Run infra/scripts/initial-setup.sh first.` | Setup has not run on this folder, or the checkout is not at `<folder>/app` and `VISITSPAN_HOME` is unset. |
 | Deploy stops at "Pre-deploy backup failed" | Nothing was changed. Read the error above it. Fix MongoDB or disk space, or run `visitspan deploy --skip-backup` knowingly. |
-| Deploy ends "did not become healthy" | The previous images were restored. `visitspan logs cp --tail 200` shows why the new one failed. |
+| Deploy ends "did not become ready" | The previous images were restored. `visitspan logs cp --tail 200` shows why the new one failed. |
 | `status` says a service is `unhealthy` or `restarting` | `visitspan logs <service> --tail 200`. For MongoDB, see the next row. |
 | MongoDB will not start, `permission denied` in its log | `ls -ln ~/visitspan/data/mongo` must show your UID. If it was created with `sudo`, `sudo chown -R "$USER": ~/visitspan/data`. |
 | Uploads or jobs fail with permission errors | Same cause for `video-storage` and `video-artifacts`. Containers run as your UID, so those directories must be yours. |
@@ -350,7 +358,9 @@ Keep a private copy of `.env` with your backups. It holds secrets such as `CAMER
 | `port is already allocated`, or setup says a port is in use | Another environment or service has that port. `visitspan ports` shows ours; `visitspan ports set cp=... api=... db=... --apply` picks new ones. |
 | `ports set` says the ports must differ | `CP_PORT`, `EXEC_API_PORT`, and `MONGO_PORT` are host ports on the same machine, so each needs its own number. |
 | After changing the control plane port, the sign-in page redirects to the old one | `BETTER_AUTH_URL` still names the old port. `ports set` updates the usual form; a custom origin you set by hand has to be edited, then `visitspan restart`. |
-| Jobs stay `running` after a worker restart | A job left running stays until it is retried from the product. |
+| A job stays `running` after a worker died | Another worker takes it over within two minutes. After three failed starts it is marked failed and can be retried from the product. |
+| `could not sign in to MongoDB` | `MONGODB_ROOT_PASSWORD` in `.env` is not the one this database was created with. |
+| The app exits with "cannot start" and a list | Each line names a setting to fix in `.env`. Then `visitspan restart`. |
 | Reporting worker not running | The `REPORTING_WHATSAPP_*` set is incomplete. Fill it in, then `visitspan restart`. |
 | No alerts arrive | `ALERT_WEBHOOK_URL` is empty or unreachable. Test: `curl -d test "$ALERT_WEBHOOK_URL"`. The health check logs to `data/logs/cron.log` regardless. |
 | Backups never leave the machine | `BACKUP_REMOTE` is empty. Set it and run `visitspan backup`. |

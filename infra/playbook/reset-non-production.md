@@ -2,7 +2,7 @@
 
 Discard a disposable VisitSpan environment on the server: containers, the Compose network, MongoDB's files, generated files under `VISITSPAN_DATA_DIR`, the cron jobs, and `~/visitspan/.env`.
 
-Use this only for a database whose name ends in `-dev` or `-test`. Pass that name as `--db` during [first install](first-install.md), for example `visitspan-dev`.
+Use this only for a database whose name ends in `-dev` or `-test`. `--env development` during [first install](first-install.md) gives it one, `visitspan-dev`.
 
 ## Guardrails
 
