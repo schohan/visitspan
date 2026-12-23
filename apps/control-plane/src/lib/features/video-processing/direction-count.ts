@@ -33,7 +33,7 @@ export async function queueDirectionCount(db: Db, file: VideoFileDoc, refresh = 
   await jobs.updateOne(
     { _id: job._id, organizationId: file.organizationId, status: "failed" },
     {
-      $set: { status: "queued", error: null, startedAt: null, completedAt: null, result: null },
+      $set: { status: "queued", error: null, startedAt: null, completedAt: null, result: null, claims: 0 },
       $unset: { diagnosticsStage: "" },
     },
   );

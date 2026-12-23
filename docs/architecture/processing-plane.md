@@ -6,7 +6,7 @@ The Astro app in `apps/control-plane/` owns sessions, organizations, billing, an
 
 The execution plane is a Python app in `apps/execution-plane/`. Its worker claims queued jobs and writes `frameIndex`, `tracks`, `crossings`, `personEvents`, and `visits`. Its private FastAPI service handles health checks and job inspection.
 
-`apps/control-plane/src/lib/features/video-processing/` remains the reference for document shape, indexes, and stage order. The Node worker leaves `VIDEO_PROCESSING` unset and stays idle. The Python worker owns execution.
+`apps/control-plane/src/lib/features/video-processing/` remains the reference for document shape, indexes, and stage order. The Python worker owns execution. `run.ts` runs the same stages in the tests, as the reference.
 
 ## Ingestion and inference
 
@@ -49,7 +49,13 @@ The control plane builds as an Astro standalone Node server. The execution plane
 
 ## Handoff
 
-The handoff is the `processingJobs` document. Astro calls `createProcessingJob`. The Python worker claims with the same atomic update the TypeScript worker uses: `findOneAndUpdate` on `{ status: "queued" }`, oldest `createdAt` first, set `status: running`, set `startedAt`, increment `attempt`.
+The handoff is the `processingJobs` document. Astro calls `createProcessingJob`. The Python worker claims it with one atomic update: the oldest job that is `queued`, or `running` with an expired lease.
+
+A claim sets `status: running`, `startedAt`, a new `leaseId` and `leaseUntil`, and adds one to `attempt` and `claims`. The worker renews the lease in the background. It writes results only while its `leaseId` is still on the job, so a worker that was paused or cut off cannot overwrite the worker that replaced it.
+
+- A worker that crashes stops renewing. After two minutes another worker takes the job.
+- After three starts without finishing, the job fails and its partial results are removed. `claims` counts these. It returns to 0 when a person asks for the recording to be processed again.
+- A worker that is asked to stop removes partial results, puts the job back as `queued` and does not use up a start.
 
 Both planes use one MongoDB database and the field names already stored: camelCase, `organizationId` on every tenant-owned document. Collection names are `videoFiles`, `processingJobs`, `frameIndex`, `tracks`, `crossings`, `personEvents`, `visits`.
 
@@ -68,7 +74,7 @@ Two processes, one package:
 | API | `uvicorn visitspan_processing.api:app` | Short requests. Health and control. |
 | Worker | `python -m visitspan_processing.worker` | One job at a time. Sample frames, run providers, write derived documents. |
 
-A video job never runs inside a request. Scale by running more worker processes. Redis, Celery, and a second queue wait until the MongoDB claim is the measured bottleneck. Jobs already survive a restart because they live in `processingJobs`.
+A video job never runs inside a request. Scale by running more worker processes. Redis, Celery, and a second queue wait until the MongoDB claim is the measured bottleneck. Jobs survive a restart because they live in `processingJobs` and their lease expires.
 
 ## Package
 
@@ -128,5 +134,6 @@ The Python worker is ready to own execution when:
 1. It claims a job Astro inserted and finishes `completed` or `failed`.
 2. The scripted-crossing fixture produces the same track, crossing, event, and visit counts as `apps/control-plane/src/lib/features/video-processing/pipeline.test.ts`.
 3. A failed attempt deletes that job's derived documents and leaves other pipeline versions in place.
-4. `/health` returns 200 when MongoDB answers.
-5. Control routes reject a missing or wrong `PROCESSING_SERVICE_TOKEN`.
+4. Only the worker holding the lease can finish a job.
+5. `/health` returns 200 when MongoDB answers.
+6. Control routes reject a missing or wrong `PROCESSING_SERVICE_TOKEN`.

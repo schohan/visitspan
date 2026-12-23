@@ -25,6 +25,11 @@ export type ProcessingJobDoc = {
   status: JobStatus;
   active: boolean;
   attempt: number;
+  /** Starts since the job was last queued by a person. The worker stops at three. */
+  claims?: number;
+  /** Held by the worker while the job runs. See docs/architecture/processing-plane.md. */
+  leaseId?: string;
+  leaseUntil?: Date;
   diagnosticsStage?: "prepare" | "detect" | "track" | "direction";
   error: string | null;
   detectorName: string | null;
@@ -148,15 +153,6 @@ export async function findProcessingJob(db: Db, jobId: ObjectId): Promise<Proces
   return db.collection<ProcessingJobDoc>(jobs()).findOne({ _id: jobId });
 }
 
-export async function claimNextJob(db: Db): Promise<ProcessingJobDoc | null> {
-  const now = new Date();
-  return db.collection<ProcessingJobDoc>(jobs()).findOneAndUpdate(
-    { status: "queued", kind: { $ne: "direction-count" } },
-    { $set: { status: "running", startedAt: now, error: null }, $inc: { attempt: 1 } },
-    { sort: { createdAt: 1 }, returnDocument: "after" },
-  );
-}
-
 export async function markJobRunning(db: Db, jobId: ObjectId): Promise<void> {
   await db.collection<ProcessingJobDoc>(jobs()).updateOne(
     { _id: jobId, status: { $in: ["queued", "failed"] } },
@@ -276,7 +272,7 @@ export async function resumePipeline(db: Db, organizationId: ObjectId, videoFile
 export async function requeueFailedSegments(db: Db, organizationId: ObjectId, videoFileId: ObjectId, pipelineVersion: string): Promise<number> {
   const result = await db.collection<ProcessingJobDoc>(jobs()).updateMany(
     { organizationId, videoFileId, pipelineVersion, status: "failed" },
-    { $set: { status: "queued", error: null, completedAt: null } },
+    { $set: { status: "queued", error: null, completedAt: null, claims: 0 } },
   );
   return result.modifiedCount;
 }

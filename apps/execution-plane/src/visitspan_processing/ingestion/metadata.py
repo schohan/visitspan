@@ -1,17 +1,17 @@
 import json
-import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
 
 from visitspan_processing.config import resolve_local_path
+from visitspan_processing.tools import CONVERT_SECONDS, PROBE_SECONDS, run_tool
 
 SUPPORTED_CODECS = {"h264", "hevc", "h265"}
 
 
 def probe_video(file_path: str, ffprobe_path: str) -> dict[str, Any]:
-    completed = subprocess.run(
+    completed = run_tool(
         [
             ffprobe_path,
             "-v",
@@ -22,9 +22,7 @@ def probe_video(file_path: str, ffprobe_path: str) -> dict[str, Any]:
             "-show_streams",
             file_path,
         ],
-        capture_output=True,
-        text=True,
-        check=False,
+        timeout=PROBE_SECONDS,
     )
     if completed.returncode != 0:
         detail = (completed.stderr or completed.stdout or "ffprobe failed")[-800:]
@@ -109,7 +107,7 @@ def normalize_video(
         args.extend(
             ["-metadata", f"creation_time={stamp}", "-movflags", "+faststart", str(temporary_path)]
         )
-        completed = subprocess.run(args, capture_output=True, text=True, check=False)
+        completed = run_tool(args, timeout=CONVERT_SECONDS)
         if completed.returncode != 0:
             detail = (completed.stderr or completed.stdout or "ffmpeg failed")[-800:]
             raise RuntimeError(detail)

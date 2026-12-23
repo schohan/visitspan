@@ -19,6 +19,7 @@ logger = logging.getLogger("visitspan_processing")
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
+    get_settings().require_safe()
     try:
         ensure_video_processing_indexes(get_db())
     except Exception:
@@ -56,7 +57,6 @@ def health(_token: None = Depends(require_token)) -> JSONResponse:
             {
                 "ok": False,
                 "error": "Database unavailable",
-                "detail": str(error),
                 "code": "DB_UNAVAILABLE",
             },
             status_code=503,

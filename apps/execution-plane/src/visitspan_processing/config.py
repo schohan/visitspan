@@ -1,3 +1,4 @@
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -23,6 +24,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # Empty means development. The images set it to production unless told otherwise.
+    visitspan_env: str = ""
     mongodb_uri: str = ""
     mongodb_db: str = "visitspan"
     mongodb_pool_size: int = 10
@@ -46,6 +49,36 @@ class Settings(BaseSettings):
     @classmethod
     def resolve_media_tool_path(cls, command: str) -> str:
         return str(resolve_local_path(command)) if "/" in command else command
+
+    def problems(self) -> list[str]:
+        """Every missing or unsafe setting, by name. Never includes a value."""
+        found = []
+        environment = self.visitspan_env.strip() or "development"
+        if environment not in ("development", "staging", "production"):
+            found.append("VISITSPAN_ENV must be development, staging or production.")
+        if not self.mongodb_uri.strip():
+            found.append("MONGODB_URI is required.")
+        if environment == "development":
+            return found
+        if not re.match(r"mongodb(\+srv)?://[^/@]+@", self.mongodb_uri):
+            found.append("MONGODB_URI must sign in with a user and password.")
+        if environment == "staging" and not self.mongodb_db.endswith("-staging"):
+            found.append("MONGODB_DB must end in -staging in staging.")
+        if environment != "staging" and re.search(r"-(dev|test|staging)$", self.mongodb_db):
+            found.append("MONGODB_DB names another environment's database.")
+        if self.video_detector.strip():
+            found.append("VIDEO_DETECTOR must be empty. The demo detector invents people.")
+        if len(self.processing_service_token) < 32:
+            found.append("PROCESSING_SERVICE_TOKEN must be at least 32 characters.")
+        for name in ("video_storage_dir", "video_artifact_dir"):
+            if not getattr(self, name).strip():
+                found.append(f"{name.upper()} is required.")
+        return found
+
+    def require_safe(self) -> None:
+        problems = self.problems()
+        if problems:
+            raise SystemExit("Visitspan cannot start:\n- " + "\n- ".join(problems))
 
     def artifact_root(self) -> Path:
         return resolve_local_path(self.video_artifact_dir.strip() or "data/video-artifacts")

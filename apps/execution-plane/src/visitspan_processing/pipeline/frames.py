@@ -1,6 +1,5 @@
 import math
 import re
-import subprocess
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -9,6 +8,7 @@ from bson import ObjectId
 from pymongo.database import Database
 
 from visitspan_processing.collections import FRAMES
+from visitspan_processing.tools import CONVERT_SECONDS, run_tool
 
 _SHOWINFO = re.compile(r"n:\s*(\d+)\s+pts:\s*(-?\d+)\s+pts_time:(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)")
 
@@ -82,7 +82,7 @@ def sample_video(
         "vfr",
         str(destination / "frame_%08d.jpg"),
     ]
-    completed = subprocess.run(command, capture_output=True, text=True, check=False)
+    completed = run_tool(command, timeout=CONVERT_SECONDS)
     if completed.returncode != 0:
         detail = (completed.stderr or completed.stdout or "unknown tool failure")[-800:]
         raise RuntimeError(f"{ffmpeg_path} failed: {detail}")

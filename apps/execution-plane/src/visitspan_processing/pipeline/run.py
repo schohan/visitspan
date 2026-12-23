@@ -23,10 +23,13 @@ from visitspan_processing.inference.consolidate import dedupe_events
 from visitspan_processing.inference.review_engine import review_findings
 from visitspan_processing.ingestion.metadata import normalize_video, normalized_path, playback_path
 from visitspan_processing.jobs import (
+    JobLease,
+    LeaseLost,
+    claim_job,
     complete_job,
     fail_job,
     find_processing_job,
-    mark_job_running,
+    hand_back_job,
     release_next_stage,
 )
 from visitspan_processing.pipeline.bytetrack import associate_bytetrack
@@ -53,6 +56,7 @@ from visitspan_processing.pipeline.visits import correlate_visits, insert_visits
 from visitspan_processing.providers.base import PersonDetector
 from visitspan_processing.providers.opencv_people import OpenCVPeople
 from visitspan_processing.providers.registry import resolve_job_detector
+from visitspan_processing.shutdown import WorkerStopped
 
 logger = logging.getLogger("visitspan_processing")
 
@@ -64,21 +68,34 @@ def run_processing_job(
     *,
     artifact_root: Path | None = None,
     ffmpeg_path: str | None = None,
+    claimed: dict[str, Any] | None = None,
 ) -> None:
+    """Run one job. `claimed` is the job from `claim_next_job`; without it, claim it here."""
     ensure_video_processing_indexes(db)
-    job = find_processing_job(db, job_id)
+    job = claimed or claim_job(db, job_id)
     if job is None:
-        raise RuntimeError("Processing job not found")
-    if job["status"] == "completed":
-        return
-    if job["status"] in ("queued", "failed"):
-        mark_job_running(db, job_id)
-        job = find_processing_job(db, job_id)
-    if job is None or job["status"] != "running":
+        existing = find_processing_job(db, job_id)
+        if existing is None:
+            raise RuntimeError("Processing job not found")
+        if existing["status"] == "completed":
+            return
         raise RuntimeError("Processing job cannot run")
 
+    with JobLease(db, job) as lease:
+        _run_claimed_job(db, job, detector, lease, artifact_root, ffmpeg_path)
+
+
+def _run_claimed_job(
+    db: Database,
+    job: dict[str, Any],
+    detector: PersonDetector | None,
+    lease: JobLease,
+    artifact_root: Path | None,
+    ffmpeg_path: str | None,
+) -> None:
     try:
-        _clear_derived(db, job)
+        lease.confirm()
+        clear_derived(db, job)
         kind = job.get("kind") or "video"
         if kind == "direction-count":
             diagnostics = JobDiagnostics(db, job)
@@ -93,6 +110,10 @@ def run_processing_job(
                 video = _video(db, job)
             diagnostics.stage("detect")
 
+            def sample(sequence: int, pts_seconds: float, detections: list[Detection]) -> None:
+                lease.check()
+                diagnostics.sample(sequence, pts_seconds, detections)
+
             def track_samples() -> None:
                 diagnostics.flush()
                 diagnostics.stage("track")
@@ -104,6 +125,7 @@ def run_processing_job(
                 diagnostics.stage("direction")
                 diagnostics.tracks(paths, decisions)
                 passages = door_passages(paths, decisions)
+                lease.confirm()
                 insert_crossings(
                     db,
                     [
@@ -123,7 +145,7 @@ def run_processing_job(
                 video["sourceStart"],
                 job["samplingFps"],
                 get_settings().video_count_model,
-                on_sample=diagnostics.sample,
+                on_sample=sample,
                 on_tracking=track_samples,
                 on_classified=classify_tracks,
             )
@@ -141,25 +163,36 @@ def run_processing_job(
             _run_normalize(db, job, ffmpeg_path)
             return
         if kind == "extract":
-            _run_extract(db, job, artifact_root, ffmpeg_path)
+            _run_extract(db, job, lease, artifact_root, ffmpeg_path)
             return
         if kind == "consolidate":
-            _write_events(db, job, _merged_tracks(db, job), "consolidate", "1")
+            _write_events(db, job, lease, _merged_tracks(db, job), "consolidate", "1")
             return
         if kind == "correlate":
-            _write_visits(db, job)
+            _write_visits(db, job, lease)
             return
         if kind == "review":
-            _write_findings(db, job)
+            _write_findings(db, job, lease)
             return
         if kind != "video":
             raise RuntimeError(f"Unknown job kind {kind}")
-        _run_inference(db, job, detector)
+        _run_inference(db, job, lease, detector)
+    except LeaseLost:
+        # The rows now belong to the worker that took over.
+        logger.warning("video job taken over jobId=%s", job["_id"])
+        raise
+    except WorkerStopped:
+        if lease.still_held():
+            clear_derived(db, job)
+            hand_back_job(db, job)
+            logger.info("video job handed back jobId=%s", job["_id"])
+        raise
     except Exception as error:
         message = str(error) or "Video processing failed"
-        _clear_derived(db, job, keep_diagnostics=True)
-        fail_job(db, job_id, message)
-        logger.error("video job failed jobId=%s error=%s", job_id, message)
+        if lease.still_held():
+            clear_derived(db, job, keep_diagnostics=True)
+            fail_job(db, job, message)
+        logger.error("video job failed jobId=%s error=%s", job["_id"], message)
         raise
 
 
@@ -209,7 +242,11 @@ def _prepare_video(db: Database, video: dict[str, Any], ffmpeg_path: str | None)
 
 
 def _run_extract(
-    db: Database, job: dict[str, Any], artifact_root: Path | None, ffmpeg_path: str | None
+    db: Database,
+    job: dict[str, Any],
+    lease: JobLease,
+    artifact_root: Path | None,
+    ffmpeg_path: str | None,
 ) -> None:
     video = _video(db, job)
     root = artifact_root if artifact_root is not None else get_settings().artifact_root()
@@ -223,6 +260,7 @@ def _run_extract(
         ffmpeg_path=ffmpeg_path or get_settings().ffmpeg_path,
     )
     frames = [_frame_doc(job, frame) for frame in sampled]
+    lease.confirm()
     insert_frame_index(db, frames)
     result = _empty_result()
     result["frameCount"] = len(frames)
@@ -231,7 +269,9 @@ def _run_extract(
     logger.info("extract job completed jobId=%s frames=%s", job["_id"], len(frames))
 
 
-def _run_inference(db: Database, job: dict[str, Any], detector: PersonDetector | None) -> None:
+def _run_inference(
+    db: Database, job: dict[str, Any], lease: JobLease, detector: PersonDetector | None
+) -> None:
     diagnostics = JobDiagnostics(db, job)
     diagnostics.stage("detect")
     frames = _frames_for_segment(db, job)
@@ -240,6 +280,7 @@ def _run_inference(db: Database, job: dict[str, Any], detector: PersonDetector |
         run_face_stage(job)
     detections: list[Detection] = []
     for frame in frames:
+        lease.check()
         boxes = [
             Detection(
                 x=box.x,
@@ -266,6 +307,7 @@ def _run_inference(db: Database, job: dict[str, Any], detector: PersonDetector |
         paths = associate_tracks(detections)
     diagnostics.tracks(paths)
     now = datetime.now(UTC)
+    lease.confirm()
     insert_tracks(db, [_track_doc(job, path, now) for path in paths])
     result = _empty_result()
     result["frameCount"] = len(frames)
@@ -278,6 +320,7 @@ def _run_inference(db: Database, job: dict[str, Any], detector: PersonDetector |
 def _write_events(
     db: Database,
     job: dict[str, Any],
+    lease: JobLease,
     paths: list[TrackPath],
     detector_name: str,
     detector_version: str,
@@ -286,6 +329,7 @@ def _write_events(
     crossing_drafts = detect_crossings(paths, job["boundary"])
     event_drafts = dedupe_events(events_from_crossings(crossing_drafts))
     events = [_event_doc(job, draft, now) for draft in event_drafts]
+    lease.confirm()
     insert_tracks(db, [_track_doc(job, path, now) for path in paths])
     insert_crossings(db, [_crossing_doc(job, draft) for draft in crossing_drafts])
     insert_person_events(db, events)
@@ -298,7 +342,7 @@ def _write_events(
     logger.info("consolidate job completed jobId=%s events=%s", job["_id"], len(events))
 
 
-def _write_visits(db: Database, job: dict[str, Any]) -> None:
+def _write_visits(db: Database, job: dict[str, Any], lease: JobLease) -> None:
     consolidate = _sibling(db, job, "consolidate")
     if consolidate is None:
         raise RuntimeError("Consolidated events are not ready")
@@ -319,6 +363,7 @@ def _write_visits(db: Database, job: dict[str, Any]) -> None:
         job["maxVisitSeconds"],
     )
     now = datetime.now(UTC)
+    lease.confirm()
     insert_visits(db, [_visit_doc(job, draft, now) for draft in drafts])
     result = _empty_result()
     result["eventCount"] = len(stored)
@@ -328,7 +373,7 @@ def _write_visits(db: Database, job: dict[str, Any]) -> None:
     logger.info("correlate job completed jobId=%s visits=%s", job["_id"], len(drafts))
 
 
-def _write_findings(db: Database, job: dict[str, Any]) -> None:
+def _write_findings(db: Database, job: dict[str, Any], lease: JobLease) -> None:
     correlate = _sibling(db, job, "correlate")
     consolidate = _sibling(db, job, "consolidate")
     visits = list(db[VISITS].find({"processingJobId": correlate["_id"]})) if correlate else []
@@ -349,6 +394,7 @@ def _write_findings(db: Database, job: dict[str, Any]) -> None:
         }
         for item in review_findings(visits, events)
     ]
+    lease.confirm()
     if findings:
         db[FINDINGS].insert_many(findings)
     complete_job(db, job, "review", "1", _empty_result())
@@ -560,7 +606,7 @@ def run_face_stage(job: dict[str, Any]) -> None:
     return None
 
 
-def _clear_derived(db: Database, job: dict[str, Any], *, keep_diagnostics: bool = False) -> None:
+def clear_derived(db: Database, job: dict[str, Any], *, keep_diagnostics: bool = False) -> None:
     processing_job_id = job["_id"]
     if not keep_diagnostics:
         db[DIAGNOSTICS].delete_many(
