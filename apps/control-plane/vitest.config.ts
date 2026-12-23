@@ -11,8 +11,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    fileParallelism: false,
-    maxWorkers: 1,
+    // Each file starts its own MongoDB in setup.ts, so files can run side by side.
+    maxWorkers: 4,
     hookTimeout: 120000,
     testTimeout: 30000,
     setupFiles: ["./src/test/setup.ts"],

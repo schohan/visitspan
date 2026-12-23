@@ -10,9 +10,7 @@ from pymongo.database import Database
 
 from visitspan_processing.collections import FRAMES
 
-_SHOWINFO = re.compile(
-    r"n:\s*(\d+)\s+pts:\s*(-?\d+)\s+pts_time:(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)"
-)
+_SHOWINFO = re.compile(r"n:\s*(\d+)\s+pts:\s*(-?\d+)\s+pts_time:(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)")
 
 
 @dataclass(frozen=True)

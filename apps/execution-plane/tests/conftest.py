@@ -22,7 +22,13 @@ def _free_port() -> int:
 
 @pytest.fixture(scope="session")
 def mongo_uri() -> str:
+    external = os.environ.get("TEST_MONGODB_URI")
+    if external:
+        yield external
+        return
     if shutil.which("mongod") is None:
+        if os.environ.get("CI"):
+            pytest.fail("Set TEST_MONGODB_URI: CI must not skip the database tests")
         pytest.skip("mongod is not installed")
     port = _free_port()
     dbpath = Path(tempfile.mkdtemp(prefix="visitspan-mongod-"))

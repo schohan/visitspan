@@ -3,12 +3,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".avi", ".ts", ".m4v"}
-_SEPARATED = re.compile(
-    r"(?:^|[_-])(\d{4})-(\d{2})-(\d{2})[_-](\d{2})-(\d{2})-(\d{2})(?:$|[_-])"
-)
-_COMPACT_SPLIT = re.compile(
-    r"(?:^|[_-])(\d{4})(\d{2})(\d{2})[_-](\d{2})(\d{2})(\d{2})(?:$|[_-])"
-)
+_SEPARATED = re.compile(r"(?:^|[_-])(\d{4})-(\d{2})-(\d{2})[_-](\d{2})-(\d{2})-(\d{2})(?:$|[_-])")
+_COMPACT_SPLIT = re.compile(r"(?:^|[_-])(\d{4})(\d{2})(\d{2})[_-](\d{2})(\d{2})(\d{2})(?:$|[_-])")
 _COMPACT = re.compile(r"(?:^|[_-])(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:$|[_-])")
 
 

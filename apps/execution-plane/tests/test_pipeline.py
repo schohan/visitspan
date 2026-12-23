@@ -107,8 +107,7 @@ def test_sample_video_limits_diagnostics_to_the_segment(tmp_path: Path) -> None:
     assert [sample.sequence for sample in samples] == list(range(len(samples)))
     assert all(0.5 <= sample.pts_seconds < 1.5 for sample in samples)
     assert all(
-        sample.source_timestamp == source_timestamp(start, sample.pts_seconds)
-        for sample in samples
+        sample.source_timestamp == source_timestamp(start, sample.pts_seconds) for sample in samples
     )
 
 

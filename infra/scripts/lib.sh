@@ -1,5 +1,6 @@
 # Shared helpers for the VisitSpan host scripts.
 # Source this file. Do not execute it.
+# shellcheck shell=bash
 
 scripts_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 docker_dir=$(cd "$scripts_dir/../docker" && pwd)
