@@ -9,7 +9,7 @@
 # at the same absolute paths in this image and the execution plane, because
 # those paths are what MongoDB stores.
 
-FROM node:20-bookworm-slim
+FROM node:24.24.0-bookworm-slim
 
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends ca-certificates curl ffmpeg \
