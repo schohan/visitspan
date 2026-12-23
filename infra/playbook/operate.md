@@ -127,7 +127,7 @@ An archive from another environment is restored into this one's database. For ex
 
 Collections in the archive replace the current ones. Collections that are not in the archive are left as they are.
 
-To rebuild a lost host: [prepare it](prepare-host.md), clone into `~/visitspan/app`, copy back `~/visitspan/.env` and the recordings, run [first install](first-install.md), then restore the newest archive. Keep a copy of `~/visitspan/.env` with the archives, in a password manager or other private storage. It holds secrets such as `CAMERA_CREDENTIAL_KEY` that a restored database depends on, and a regenerated file would have different values.
+To rebuild a lost host: [prepare it](prepare-host.md), clone into `~/visitspan/app`, copy back `~/visitspan/.env`, and release a commit as in [first install](first-install.md). Copy the newest archive to the server and restore it, then bring the recordings back with `visitspan --env production restore-files --yes`. Keep a copy of `~/visitspan/.env` with the archives, in a password manager or other private storage. It holds secrets such as `CAMERA_CREDENTIAL_KEY` that a restored database depends on, and a regenerated file would have different values.
 
 ## Scheduled jobs
 

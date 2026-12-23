@@ -17,6 +17,7 @@ Host scripts for installing, operating, backing up, and releasing VisitSpan with
   - [`backup.sh`](#backupsh)
   - [`backup-db.sh`](#backup-dbsh)
   - [`restore-db.sh`](#restore-dbsh)
+  - [`restore-files.sh`](#restore-filessh)
   - [`cron.sh`](#cronsh)
   - [`prune.sh`](#prunesh)
   - [`pass.sh`](#passsh)
@@ -161,7 +162,7 @@ infra/scripts/status.sh
 infra/scripts/status.sh --check
 ```
 
-- `--check`: Silent when healthy, for cron and monitors. When unhealthy it prints the problems and exits `1`, and posts to `ALERT_WEBHOOK_URL` only on the change to unhealthy and on recovery (state is kept in `$VISITSPAN_DATA_DIR/.health-state`).
+- `--check`: Silent when healthy, for cron and monitors. When unhealthy it prints the problems and exits `1`, and posts to `ALERT_WEBHOOK_URL` only when the problems change and on recovery. An alert that could not be sent is tried again on the next run (state is kept in `$VISITSPAN_DATA_DIR/.health-state`).
 
 ---
 
@@ -227,6 +228,18 @@ visitspan --env staging restore --yes /path/to/visitspan-visitspan-TIMESTAMP.arc
 ```
 
 - `--from DATABASE`: The database inside the archive. The default is the name in the file name. Its collections are written to this environment's database, whatever that is called.
+
+---
+
+### `restore-files.sh`
+
+**File:** [restore-files.sh](restore-files.sh)
+
+Copies `video-storage` and `video-artifacts` back from `BACKUP_REMOTE`. Requires `--yes` and the environment's name. Deletes nothing.
+
+```bash
+visitspan --env staging restore-files --yes
+```
 
 ---
 

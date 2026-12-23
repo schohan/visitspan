@@ -35,11 +35,10 @@ export async function consume(
 }
 
 export async function checkRateLimit(orgId: ObjectId, userId: ObjectId): Promise<{ ok: boolean }> {
-  const limit = settings.rateLimit;
-  const windowMs = settings.rateWindowMs;
-  const org = await consume(`org:${orgId.toHexString()}`, limit, windowMs);
-  if (!org.ok) return org;
-  return consume(`user:${userId.toHexString()}`, limit, windowMs);
+  // The person first, so requests refused for one person never count against the others.
+  const user = await checkUserRateLimit(userId);
+  if (!user.ok) return user;
+  return consume(`org:${orgId.toHexString()}`, settings.orgRateLimit, settings.rateWindowMs);
 }
 
 export async function checkUserRateLimit(userId: ObjectId): Promise<{ ok: boolean }> {

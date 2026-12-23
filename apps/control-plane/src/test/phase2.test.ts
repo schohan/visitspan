@@ -5,7 +5,7 @@ import { hashApiKey } from "@/lib/modules/apikey/keys";
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/modules/apikey/service";
 import { startCheckout } from "@/lib/modules/billing/checkout";
 import { resolveFlag } from "@/lib/modules/flags/flags";
-import { consume, resetRateLimiter, setRateLimitClock } from "@/lib/middleware/rate-limit";
+import { checkRateLimit, consume, resetRateLimiter, setRateLimitClock } from "@/lib/middleware/rate-limit";
 import { createTeam, listTeams } from "@/lib/modules/team/service";
 import { freshOrg, jsonRequest } from "@/test/helpers";
 
@@ -110,5 +110,24 @@ describe("phase 2 gates", () => {
     expect((await call()).status).toBe(429);
     process.env.RATE_LIMIT_PER_WINDOW = "60";
     resetRateLimiter();
+  });
+
+  it("does not let one busy member use up the whole organization's requests", async () => {
+    process.env.RATE_LIMIT_PER_WINDOW = "2";
+    process.env.RATE_LIMIT_ORG_PER_WINDOW = "3";
+    try {
+      resetRateLimiter();
+      const org = new ObjectId();
+      const busy = new ObjectId();
+      const results = [];
+      for (let i = 0; i < 5; i += 1) results.push((await checkRateLimit(org, busy)).ok);
+      expect(results).toEqual([true, true, false, false, false]);
+      expect((await checkRateLimit(org, new ObjectId())).ok).toBe(true);
+      expect((await checkRateLimit(org, new ObjectId())).ok).toBe(false);
+    } finally {
+      process.env.RATE_LIMIT_PER_WINDOW = "60";
+      delete process.env.RATE_LIMIT_ORG_PER_WINDOW;
+      resetRateLimiter();
+    }
   });
 });

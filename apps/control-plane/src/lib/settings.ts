@@ -40,6 +40,8 @@ export const settings = {
   get cameraTestAllowPrivate() { return flag("CAMERA_TEST_ALLOW_PRIVATE", "true"); },
 
   get rateLimit() { return positiveInt("RATE_LIMIT_PER_WINDOW", 60); },
+  /** Shared by everyone in one organization. The limit above is for one person. */
+  get orgRateLimit() { return positiveInt("RATE_LIMIT_ORG_PER_WINDOW", 600); },
   get rateWindowMs() { return positiveInt("RATE_LIMIT_WINDOW_MS", 60_000); },
 
   get emailEnabled() { return flag("VISITSPAN_EMAIL_ENABLED", "true"); },
