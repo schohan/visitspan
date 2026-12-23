@@ -124,6 +124,30 @@ validate_ports() {
   fi
 }
 
+# The environment and its database name must agree, so a command cannot reach
+# the wrong data. `visitspan --env NAME ...` also checks the operator's intent.
+validate_environment() {
+  case ${VISITSPAN_ENV:-} in
+    production)
+      [[ ! "$MONGODB_DB" =~ -(dev|test|staging)$ ]] || die "This is production, but MONGODB_DB is $MONGODB_DB. Fix $env_file."
+      ;;
+    staging)
+      [[ "$MONGODB_DB" == *-staging ]] || die "This is staging, so MONGODB_DB must end in -staging. It is $MONGODB_DB."
+      ;;
+    development)
+      [[ "$MONGODB_DB" =~ -(dev|test)$ ]] || die "This is development, so MONGODB_DB must end in -dev or -test. It is $MONGODB_DB."
+      ;;
+    *) die "Set VISITSPAN_ENV to development, staging or production in $env_file." ;;
+  esac
+  if [[ -n "${VISITSPAN_EXPECT_ENV:-}" && "$VISITSPAN_EXPECT_ENV" != "$VISITSPAN_ENV" ]]; then
+    die "You asked for $VISITSPAN_EXPECT_ENV, but this is $VISITSPAN_ENV ($env_file)."
+  fi
+}
+
+announce_environment() {
+  [[ -n "${VISITSPAN_QUIET:-}" ]] || printf 'Environment: %s (database %s)\n' "$VISITSPAN_ENV" "$MONGODB_DB" >&2
+}
+
 apply_defaults() {
   CP_BIND=${CP_BIND:-127.0.0.1}
   CP_PORT=${CP_PORT:-3000}
@@ -134,6 +158,8 @@ apply_defaults() {
   MONGODB_DB=${MONGODB_DB:-visitspan}
   BACKUP_KEEP=${BACKUP_KEEP:-14}
   VISITSPAN_RELEASE=${VISITSPAN_RELEASE:-current}
+  IMAGE_REGISTRY=${IMAGE_REGISTRY:-}
+  IMAGE_REGISTRY=${IMAGE_REGISTRY%/}
   COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-visitspan}
   PROXY=${PROXY:-none}
   IMAGE_KEEP=${IMAGE_KEEP:-5}
@@ -154,6 +180,7 @@ apply_defaults() {
   validate_ports
   [[ "$BACKUP_KEEP" =~ ^[0-9]+$ ]] || die "BACKUP_KEEP must be a number, or 0 to keep every archive."
   [[ "$MONGODB_DB" =~ ^[A-Za-z0-9_-]+$ ]] || die "MONGODB_DB must contain only letters, numbers, underscores, and hyphens."
+  validate_environment
   [[ -n "${VISITSPAN_DATA_DIR:-}" ]] || die "VISITSPAN_DATA_DIR is not set in $env_file."
   [[ "$VISITSPAN_DATA_DIR" == /* ]] || die "VISITSPAN_DATA_DIR must be an absolute path."
   case $VISITSPAN_DATA_DIR in
@@ -162,24 +189,30 @@ apply_defaults() {
 }
 
 require_secrets() {
+  local name
   [[ -n "${MONGODB_URI:-}" ]] || die "MONGODB_URI is empty in $env_file."
   [[ -n "${BETTER_AUTH_URL:-}" ]] || die "BETTER_AUTH_URL is empty in $env_file."
   [[ -n "${BOOTSTRAP_ADMIN_EMAIL:-}" ]] || die "BOOTSTRAP_ADMIN_EMAIL is empty in $env_file."
-  [[ "${#BETTER_AUTH_SECRET}" -ge 16 ]] || die "BETTER_AUTH_SECRET must be at least 16 characters."
+  [[ "${#BETTER_AUTH_SECRET}" -ge 32 ]] || die "BETTER_AUTH_SECRET must be at least 32 characters."
   [[ "${#BOOTSTRAP_ADMIN_PASSWORD}" -ge 8 ]] || die "BOOTSTRAP_ADMIN_PASSWORD must be at least 8 characters."
-  [[ "${#PROCESSING_SERVICE_TOKEN}" -ge 16 ]] || die "PROCESSING_SERVICE_TOKEN must be at least 16 characters."
+  [[ "${#PROCESSING_SERVICE_TOKEN}" -ge 32 ]] || die "PROCESSING_SERVICE_TOKEN must be at least 32 characters."
+  for name in MONGODB_ROOT_PASSWORD MONGODB_APP_PASSWORD; do
+    [[ "${!name:-}" =~ ^[A-Za-z0-9]{24,}$ ]] || die "$name must be at least 24 letters and numbers. Create one with: openssl rand -hex 24"
+  done
+  [[ "$MONGODB_URI" == *":${MONGODB_APP_PASSWORD}@"* ]] || die "MONGODB_URI must sign in with MONGODB_APP_PASSWORD."
   case $PROCESSING_SERVICE_TOKEN in
     *\"*|*\$*|*\`*|*" "*)
       die "PROCESSING_SERVICE_TOKEN cannot contain quotes, spaces, or shell substitutions."
       ;;
   esac
-  [[ "${VISITSPAN_RELEASE}" == "current" ]] || die "Set VISITSPAN_RELEASE=current. deploy.sh records the git revision as an extra image tag."
+  [[ "${VISITSPAN_RELEASE}" == "current" ]] || die "Set VISITSPAN_RELEASE=current. deploy.sh records the commit as an extra image tag."
 }
 
 prepare() {
   require_docker
   load_env
   apply_defaults
+  announce_environment
 }
 
 ensure_dirs() {
@@ -217,10 +250,13 @@ ensure_launcher() {
 }
 
 compose() {
+  local caddyfile_sha
+  caddyfile_sha=$(file_sha256 "$docker_dir/Caddyfile")
   HOST_UID=$(id -u) \
   HOST_GID=$(id -g) \
   VISITSPAN_REPO_ROOT="$root_dir" \
   VISITSPAN_ENV_FILE="$env_file" \
+  CADDYFILE_SHA="$caddyfile_sha" \
   docker compose \
     --project-directory "$docker_dir" \
     --env-file "$env_file" \
@@ -237,7 +273,7 @@ warn_mongo_exposure() {
   case ${MONGO_BIND:-127.0.0.1} in
     127.0.0.1|localhost) ;;
     *)
-      log "warning: MongoDB is published on ${MONGO_BIND} without authentication. Leave MONGO_BIND on 127.0.0.1 unless that interface is firewalled."
+      log "warning: MongoDB is published on ${MONGO_BIND}. Leave MONGO_BIND on 127.0.0.1 unless that interface is firewalled."
       ;;
   esac
   if [[ "$PROXY" == "caddy" ]]; then
@@ -277,29 +313,79 @@ control_plane_url() {
   case $host in
     0.0.0.0|::|"") host=127.0.0.1 ;;
   esac
-  printf 'http://%s:%s/api/health\n' "$host" "$CP_PORT"
+  printf 'http://%s:%s/api/ready\n' "$host" "$CP_PORT"
 }
 
-wait_for_control_plane() {
-  local url i
-  require_curl
-  url=$(control_plane_url)
-  i=0
+wait_for_url() {
+  local url=$1 i=0
   while [[ "$i" -lt 30 ]]; do
-    if curl --fail --silent --show-error --max-time 5 "$url" >/dev/null; then
-      log "Control plane is answering at $url"
+    if curl --fail --silent --max-time 5 "$url" >/dev/null; then
+      log "Ready at $url"
       return 0
     fi
     i=$((i + 1))
     sleep 2
   done
-  printf 'error: control plane did not answer at %s\n' "$url" >&2
+  printf 'error: no ready answer from %s\n' "$url" >&2
   return 1
+}
+
+# Check the app directly, then the address people use: DNS, certificate, proxy.
+wait_for_control_plane() {
+  require_curl
+  wait_for_url "$(control_plane_url)" || return 1
+  if [[ "${BETTER_AUTH_URL:-}" == https://* ]]; then
+    wait_for_url "${BETTER_AUTH_URL%/}/api/ready"
+  fi
 }
 
 ensure_mongo() {
   log "Starting MongoDB"
-  compose up -d --wait --wait-timeout 120 mongo
+  compose up -d --wait --wait-timeout 120 mongo || return 1
+  ensure_database_users
+}
+
+# Run a command in the mongo container with the passwords in its environment.
+# The values never appear in a command line or a log.
+mongo_exec() {
+  compose exec -T -e MONGODB_ROOT_PASSWORD -e MONGODB_APP_PASSWORD -e MONGODB_DB mongo "$@"
+}
+
+# mongodump and mongorestore, signed in as the administrator.
+mongo_tool() {
+  # shellcheck disable=SC2016
+  mongo_exec sh -c '
+    umask 077
+    config=$(mktemp) || exit 1
+    trap "rm -f $config" EXIT
+    printf "password: %s\n" "$MONGODB_ROOT_PASSWORD" > "$config"
+    "$@" --username root --authenticationDatabase admin --config "$config"
+  ' sh "$@"
+}
+
+# Create the administrator and the apps' user, or bring the apps' user up to
+# date. MongoDB allows the very first user to be made from inside its container.
+ensure_database_users() {
+  # shellcheck disable=SC2016
+  mongo_exec mongosh --quiet --norc --eval '
+    const admin = db.getSiblingDB("admin");
+    const root = process.env.MONGODB_ROOT_PASSWORD;
+    try {
+      admin.auth("root", root);
+    } catch {
+      try {
+        admin.createUser({ user: "root", pwd: root, roles: ["root"] });
+      } catch {
+        quit(1);
+      }
+      admin.auth("root", root);
+    }
+    const app = { pwd: process.env.MONGODB_APP_PASSWORD, roles: [{ role: "readWrite", db: process.env.MONGODB_DB }] };
+    if (admin.getUser("visitspan")) admin.updateUser("visitspan", app);
+    else admin.createUser({ user: "visitspan", ...app });
+  ' >/dev/null && return 0
+  printf 'error: could not sign in to MongoDB. Check MONGODB_ROOT_PASSWORD in %s\n' "$env_file" >&2
+  return 1
 }
 
 seed_database() {
@@ -330,7 +416,7 @@ start_proxy() {
 }
 
 start_apps() {
-  compose up -d --wait --wait-timeout 120 mongo || return 1
+  ensure_mongo || return 1
   # shellcheck disable=SC2086
   compose up -d $up_flags --wait --wait-timeout 180 control-plane execution-api execution-worker || return 1
   start_reporting || return 1
@@ -391,6 +477,24 @@ restore_previous_images() {
     fi
   done
   [[ "$restored" -eq 1 ]]
+}
+
+# Put the checkout on a commit, so the scripts and compose.yaml match the images.
+use_checkout() {
+  git -C "$root_dir" checkout --quiet --detach "$1"
+}
+
+checkout_is_clean() {
+  [[ -z "$(git -C "$root_dir" status --porcelain 2>/dev/null)" ]]
+}
+
+pull_release_images() {
+  local commit=$1 name
+  for name in control-plane execution-plane; do
+    docker pull --quiet "${IMAGE_REGISTRY}/visitspan-${name}:${commit}" >/dev/null || return 1
+  done
+  docker tag "${IMAGE_REGISTRY}/visitspan-control-plane:${commit}" "${control_plane_image}:current"
+  docker tag "${IMAGE_REGISTRY}/visitspan-execution-plane:${commit}" "${execution_plane_image}:current"
 }
 
 release_id() {

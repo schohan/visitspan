@@ -50,6 +50,8 @@ x-paths: &paths
   HOME: /tmp
   TMPDIR: /tmp
   XDG_CACHE_HOME: /tmp
+  # The apps use their own database user, never the administrator.
+  MONGODB_ROOT_PASSWORD: ""
 
 x-env-file: &env-file
   - path: ${VISITSPAN_ENV_FILE:?}
@@ -57,15 +59,16 @@ x-env-file: &env-file
 
 services:
   mongo:
-    image: mongo:7
+    image: mongo:7.0.50
     # Run as the host user so the files in $VISITSPAN_DATA_DIR/mongo belong to
     # the operator and the whole folder can be copied, moved, or removed
     # without sudo.
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     restart: unless-stopped
     logging: *logging
+    # Every connection signs in. infra/scripts/lib.sh creates the two users.
+    command: ["mongod", "--auth", "--bind_ip_all"]
     environment:
-      MONGO_INITDB_DATABASE: ${MONGODB_DB:-visitspan}
       HOME: /tmp
     volumes:
       - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/mongo:/data/db
@@ -107,9 +110,9 @@ services:
       mongo:
         condition: service_healthy
     working_dir: /app/apps/control-plane
-    command: ["node", "dist/server/entry.mjs"]
+    command: ["node", "--import", "tsx", "src/server.ts"]
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:${CP_PORT:-3000}/api/health"]
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:${CP_PORT:-3000}/api/ready"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -181,7 +184,7 @@ services:
     working_dir: /app/apps/execution-plane
     command: ["python", "-m", "uvicorn", "visitspan_processing.api:app", "--host", "0.0.0.0", "--port", "${EXEC_API_PORT:-8000}"]
     healthcheck:
-      test: ["CMD-SHELL", "curl --fail --silent --show-error --header \"Authorization: Bearer $$PROCESSING_SERVICE_TOKEN\" http://127.0.0.1:${EXEC_API_PORT:-8000}/health"]
+      test: ["CMD-SHELL", "curl --fail --silent --show-error --header \"Authorization: Bearer $$PROCESSING_SERVICE_TOKEN\" http://127.0.0.1:${EXEC_API_PORT:-8000}/ready"]
       interval: 15s
       timeout: 5s
       retries: 8
@@ -189,6 +192,8 @@ services:
 
   execution-worker:
     <<: *runtime
+    # Time to hand an unfinished job back to the queue.
+    stop_grace_period: 45s
     image: ${COMPOSE_PROJECT_NAME:-visitspan}-execution-plane:${VISITSPAN_RELEASE:-current}
     restart: unless-stopped
     logging: *logging
@@ -214,7 +219,7 @@ services:
 
   caddy:
     profiles: ["proxy"]
-    image: caddy:2
+    image: caddy:2.11.9
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     cap_add:
       - NET_BIND_SERVICE
@@ -223,6 +228,9 @@ services:
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
       CP_PORT: ${CP_PORT:-3000}
+      VIDEO_UPLOAD_MAX_MB: ${VIDEO_UPLOAD_MAX_MB:-1024}
+      # A changed Caddyfile recreates the container.
+      CADDYFILE_SHA: ${CADDYFILE_SHA:-}
       XDG_DATA_HOME: /caddy/data
       XDG_CONFIG_HOME: /caddy/config
     ports:

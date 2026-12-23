@@ -10,6 +10,7 @@ import pytest
 from pymongo import MongoClient
 from pymongo.errors import ServerSelectionTimeoutError
 
+from indexes import ensure_video_processing_indexes
 from visitspan_processing.config import get_settings
 from visitspan_processing.db import close_mongo, get_db
 
@@ -84,6 +85,7 @@ def db(mongo_uri: str):
     database = get_db()
     for name in list(database.list_collection_names()):
         database.drop_collection(name)
+    ensure_video_processing_indexes(database)
     yield database
     close_mongo()
     get_settings.cache_clear()

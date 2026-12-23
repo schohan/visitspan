@@ -11,7 +11,6 @@ from fastapi.responses import JSONResponse
 
 from visitspan_processing.config import get_settings
 from visitspan_processing.db import get_db
-from visitspan_processing.indexes import ensure_video_processing_indexes
 from visitspan_processing.jobs import find_processing_job
 
 logger = logging.getLogger("visitspan_processing")
@@ -20,10 +19,6 @@ logger = logging.getLogger("visitspan_processing")
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     get_settings().require_safe()
-    try:
-        ensure_video_processing_indexes(get_db())
-    except Exception:
-        logger.exception("video indexes unavailable")
     yield
 
 
@@ -47,8 +42,14 @@ def require_token(authorization: str | None = Header(default=None)) -> None:
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 
-@app.get("/health", response_model=None)
-def health(_token: None = Depends(require_token)) -> JSONResponse:
+@app.get("/health")
+def health(_token: None = Depends(require_token)) -> dict[str, bool]:
+    """The process is running. Says nothing about the database."""
+    return {"ok": True}
+
+
+@app.get("/ready", response_model=None)
+def ready(_token: None = Depends(require_token)) -> JSONResponse:
     try:
         get_db().command("ping")
     except Exception as error:
@@ -56,8 +57,8 @@ def health(_token: None = Depends(require_token)) -> JSONResponse:
         return JSONResponse(
             {
                 "ok": False,
-                "error": "Database unavailable",
-                "code": "DB_UNAVAILABLE",
+                "error": "Not ready",
+                "code": "NOT_READY",
             },
             status_code=503,
         )

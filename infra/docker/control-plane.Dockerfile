@@ -41,4 +41,4 @@ ENV NODE_ENV=production
 
 EXPOSE 3000
 
-CMD ["node", "dist/server/entry.mjs"]
+CMD ["node", "--import", "tsx", "src/server.ts"]

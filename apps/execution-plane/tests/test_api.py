@@ -30,7 +30,7 @@ def test_control_routes_require_the_service_token(db) -> None:
         assert inspected.json()["_id"] == str(job_id)
 
 
-def test_health_reports_a_database_outage(monkeypatch) -> None:
+def test_ready_reports_a_database_outage_while_the_process_stays_healthy(monkeypatch) -> None:
     monkeypatch.setenv("MONGODB_URI", "mongodb://127.0.0.1:1")
     monkeypatch.setenv("MONGODB_DB", "visitspan_processing_test")
     monkeypatch.setenv("PROCESSING_SERVICE_TOKEN", "test-token")
@@ -38,9 +38,11 @@ def test_health_reports_a_database_outage(monkeypatch) -> None:
     get_settings.cache_clear()
     close_mongo()
     with TestClient(app) as client:
-        response = client.get("/health", headers=AUTH)
+        assert client.get("/ready").status_code == 401
+        assert client.get("/health", headers=AUTH).status_code == 200
+        response = client.get("/ready", headers=AUTH)
     assert response.status_code == 503
     assert response.json()["ok"] is False
-    assert response.json()["code"] == "DB_UNAVAILABLE"
+    assert response.json()["code"] == "NOT_READY"
     close_mongo()
     get_settings.cache_clear()

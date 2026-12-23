@@ -40,6 +40,12 @@ export async function ensureVideoProcessingIndexes(db: Db): Promise<void> {
   });
 }
 
+export async function ensureDiagnosticIndexes(db: Db): Promise<void> {
+  const scope = { organizationId: 1, videoFileId: 1, processingJobId: 1, attempt: 1 } as const;
+  await db.collection(VideoCollections.diagnostics).createIndex({ ...scope, time: 1 });
+  await db.collection(VideoCollections.diagnostics).createIndex({ ...scope, sequence: 1 }, { unique: true });
+}
+
 async function listIndexes(db: Db, name: string): Promise<Array<{ name?: string }>> {
   try {
     return await db.collection(name).indexes();

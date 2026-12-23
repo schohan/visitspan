@@ -10,7 +10,6 @@ from pymongo.database import Database
 from visitspan_processing import shutdown
 from visitspan_processing.config import get_settings
 from visitspan_processing.db import close_mongo, get_db
-from visitspan_processing.indexes import ensure_video_processing_indexes
 from visitspan_processing.jobs import LeaseLost, claim_next_job, fail_abandoned_jobs
 from visitspan_processing.pipeline.run import clear_derived, run_processing_job
 from visitspan_processing.providers.base import PersonDetector
@@ -50,7 +49,6 @@ def main() -> None:
     detector = detector_from_env(settings.video_detector)
     db = get_db()
     try:
-        ensure_video_processing_indexes(db)
         finished = 0
         scoped = bool(settings.worker_video_file_id.strip())
         while not shutdown.requested.is_set():

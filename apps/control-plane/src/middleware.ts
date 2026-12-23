@@ -28,7 +28,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const tooLarge = bodyLimitError(context.request);
   if (tooLarge) return finish(tooLarge);
 
-  if ((path.startsWith("/api") && path !== "/api/health") || path.startsWith("/app")) {
+  // These two must answer when the database does not.
+  if (path === "/api/health" || path === "/api/ready") return finish(await next());
+
+  if (path.startsWith("/api") || path.startsWith("/app")) {
     try {
       await bootOnce();
     } catch (error) {

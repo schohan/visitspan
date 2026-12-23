@@ -1,3 +1,5 @@
+"""The indexes that the web app's migrations create, for tests without the web app."""
+
 from pymongo.database import Database
 
 from visitspan_processing.collections import (
@@ -18,10 +20,6 @@ def ensure_video_processing_indexes(db: Database) -> None:
         [("organizationId", 1), ("cameraId", 1), ("checksumSha256", 1)],
         unique=True,
     )
-    try:
-        db[JOBS].drop_index("organizationId_1_videoFileId_1_pipelineVersion_1_segmentIndex_1")
-    except Exception:
-        pass
     db[JOBS].create_index(
         [
             ("organizationId", 1),

@@ -1,7 +1,10 @@
 import type { Db } from "mongodb";
 import { ensureReportingIndexes } from "@/lib/features/reporting-assistant/storage";
-import { ensureVideoProcessingIndexes } from "@/lib/features/video-processing/indexes";
+import { ensureDiagnosticIndexes, ensureVideoProcessingIndexes } from "@/lib/features/video-processing/indexes";
 import { ensurePremisesIndexes } from "@/lib/modules/premises/indexes";
+
+/** Rename this with each new migration. A release waits for it. */
+const LATEST_MIGRATION = "0006-remove-audit-invite-links";
 
 export async function runMigrations(db: Db): Promise<void> {
   await applyMigration(db, "0001-platform-indexes", async () => {
@@ -16,6 +19,17 @@ export async function runMigrations(db: Db): Promise<void> {
   await applyMigration(db, "0004-reporting-assistant", async () => {
     await ensureReportingIndexes(db);
   });
+  await applyMigration(db, "0005-diagnostic-indexes", async () => {
+    await ensureDiagnosticIndexes(db);
+  });
+  await applyMigration(db, LATEST_MIGRATION, async () => {
+    // Older audit rows kept the invitation link, which lets anyone holding it join.
+    await db.collection("auditLogs").updateMany({ "after.acceptPath": { $exists: true } }, { $unset: { "after.acceptPath": "" } });
+  });
+}
+
+export async function isMigrated(db: Db): Promise<boolean> {
+  return (await db.collection("schemaMigrations").findOne({ id: LATEST_MIGRATION })) !== null;
 }
 
 async function applyMigration(db: Db, id: string, run: () => Promise<void>): Promise<void> {

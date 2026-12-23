@@ -2,7 +2,7 @@
 # Show the stack, and exit non-zero when anything is wrong.
 #
 # Checks: every expected container is running and healthy, the control plane
-# answers /api/health, and the data disk is below DISK_ALERT_PERCENT full.
+# answers /api/ready, and the data disk is below DISK_ALERT_PERCENT full.
 #
 # Usage:
 #   infra/scripts/status.sh            full report, exit 1 on any problem
@@ -19,7 +19,7 @@ usage() {
 Usage: infra/scripts/status.sh [--check]
 
 Prints container state, the control plane health response, disk use, and recent
-releases. Exits 1 when a container is down or unhealthy, /api/health fails, or
+releases. Exits 1 when a container is down or unhealthy, /api/ready fails, or
 the data disk is too full.
 
   --check   Print nothing when healthy. When something is wrong, print the
@@ -38,6 +38,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+[[ "$check_only" -eq 0 ]] || export VISITSPAN_QUIET=1
 prepare
 
 expected_services() {

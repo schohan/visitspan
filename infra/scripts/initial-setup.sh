@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # One-time host setup: write the env file, create the folder layout, install
-# cron jobs, then run deploy.sh to build and start everything.
+# cron jobs. Development then builds and starts everything. Staging and
+# production stop there, for the settings that only you have, and start with
+# `visitspan deploy COMMIT`.
 #
 # Layout (the checkout must be <home>/app, see lib.sh):
 #
@@ -10,15 +12,15 @@
 #   ~/visitspan/bin/    the `visitspan` launcher
 #
 # The first run generates secrets and bootstraps an empty database. A later run
-# keeps the env file and the database and simply deploys again.
+# keeps the env file and the database.
 #
 # To discard a local database: infra/scripts/stop.sh --all, then remove
 # $VISITSPAN_DATA_DIR/mongo. For a -dev or -test environment use reset-env.sh.
 #
 # Usage:
-#   infra/scripts/initial-setup.sh --admin-email you@example.com
+#   infra/scripts/initial-setup.sh --env development --admin-email you@example.com
 #   BETTER_AUTH_URL=https://visitspan.example.com \
-#     infra/scripts/initial-setup.sh --admin-email you@example.com --proxy caddy
+#     infra/scripts/initial-setup.sh --env production --admin-email you@example.com --proxy caddy
 
 set -euo pipefail
 
@@ -28,18 +30,19 @@ scripts_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 usage() {
   cat <<EOF
-Usage: infra/scripts/initial-setup.sh --admin-email EMAIL [options]
+Usage: infra/scripts/initial-setup.sh --env NAME --admin-email EMAIL [options]
 
 Writes $env_file on the first run, creates the folder layout under
-$home_dir, installs cron jobs, and deploys the stack.
+$home_dir, and installs cron jobs. Development is then built and started.
 
+  --env NAME            development, staging or production.
   --admin-email EMAIL   First superadmin. Also read from BOOTSTRAP_ADMIN_EMAIL.
   --data-dir PATH       Host directory for recordings, models, MongoDB files,
                         and backups. Also read from VISITSPAN_DATA_DIR.
                         Defaults to $home_dir/data.
   --db NAME             MongoDB database name. Also read from MONGODB_DB.
-                        Defaults to visitspan. Use a -dev or -test suffix for
-                        environments you want to reset with reset-env.sh.
+                        Defaults to visitspan, visitspan-staging or
+                        visitspan-dev, to match --env.
   --proxy caddy         Run a Caddy container for HTTPS on ports 80 and 443.
                         Needs BETTER_AUTH_URL=https://your-domain in the
                         environment and DNS pointing at this server. The
@@ -52,7 +55,7 @@ $home_dir, installs cron jobs, and deploys the stack.
   --no-cron             Do not install the backup, health check, and prune jobs.
 
 Environment, read on the first run only: BETTER_AUTH_URL, CP_BIND,
-EXEC_API_BIND, MONGO_BIND, COMPOSE_PROJECT_NAME. The project name defaults to
+EXEC_API_BIND, MONGO_BIND, COMPOSE_PROJECT_NAME, IMAGE_REGISTRY. The project name defaults to
 the name of $home_dir, so a second environment is another folder with its own
 ports.
 EOF
@@ -67,12 +70,18 @@ cp_port=${CP_PORT:-3000}
 api_port=${EXEC_API_PORT:-8000}
 db_port=${MONGO_PORT:-27017}
 auth_url=${BETTER_AUTH_URL:-}
-db_name=${MONGODB_DB:-visitspan}
+db_name=${MONGODB_DB:-}
+environment=${VISITSPAN_EXPECT_ENV:-${VISITSPAN_ENV:-}}
 install_cron=1
 
 while [[ $# -gt 0 ]]; do
   case $1 in
     -h|--help) usage ;;
+    --env)
+      [[ $# -ge 2 ]] || die "--env needs development, staging or production."
+      environment=$2
+      shift 2
+      ;;
     --admin-email)
       [[ $# -ge 2 ]] || die "--admin-email needs an email address."
       admin_email=$2
@@ -126,10 +135,21 @@ default_project_name() {
 }
 
 create_env() {
-  local password auth_secret service_token camera_key project p
+  local password auth_secret service_token camera_key root_password app_password email_enabled project p
+  email_enabled=true
+  case $environment in
+    production) db_name=${db_name:-visitspan} ;;
+    staging) db_name=${db_name:-visitspan-staging} ;;
+    development)
+      db_name=${db_name:-visitspan-dev}
+      email_enabled=false
+      ;;
+    *) die "Say which environment this is: --env development, staging or production." ;;
+  esac
   [[ "$admin_email" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || die "Set a valid --admin-email."
   [[ "$db_name" =~ ^[A-Za-z0-9_-]+$ ]] || die "MONGODB_DB must contain only letters, numbers, underscores, and hyphens."
   [[ "$proxy" == "none" || "$proxy" == "caddy" ]] || die "--proxy must be caddy or none."
+  (VISITSPAN_ENV=$environment MONGODB_DB=$db_name VISITSPAN_EXPECT_ENV="" validate_environment)
   (CP_PORT=$cp_port EXEC_API_PORT=$api_port MONGO_PORT=$db_port PROXY=$proxy validate_ports)
   for p in "$cp_port" "$api_port" "$db_port"; do
     if port_in_use "$p"; then
@@ -167,6 +187,8 @@ create_env() {
   auth_secret=$(openssl rand -hex 32)
   service_token=$(openssl rand -hex 32)
   camera_key=$(openssl rand -hex 32)
+  root_password=$(openssl rand -hex 24)
+  app_password=$(openssl rand -hex 24)
   umask 077
   cat > "$env_file" <<'EOF'
 # Generated by infra/scripts/initial-setup.sh. Later runs keep this file.
@@ -176,8 +198,10 @@ create_env() {
 # /var/lib/visitspan/video-artifacts. MongoDB stores those paths.
 EOF
   append_env VISITSPAN_DATA_DIR "$data_dir"
+  append_env VISITSPAN_ENV "$environment"
   append_env COMPOSE_PROJECT_NAME "$project"
   append_env VISITSPAN_RELEASE current
+  append_env IMAGE_REGISTRY "${IMAGE_REGISTRY:-}"
   append_env PROXY "$proxy"
   # Every port and interface in one block. Change them with: visitspan ports
   printf '\n# --- Ports and interfaces (change with: visitspan ports set ...) ---\n' >> "$env_file"
@@ -195,8 +219,15 @@ EOF
   append_env CAMERA_CREDENTIAL_KEY "$camera_key"
   append_env PROCESSING_SERVICE_TOKEN "$service_token"
   append_env MONGODB_DB "$db_name"
-  append_env MONGODB_URI mongodb://mongo:27017
+  append_env MONGODB_URI "mongodb://visitspan:${app_password}@mongo:27017/?authSource=admin"
+  append_env MONGODB_APP_PASSWORD "$app_password"
+  append_env MONGODB_ROOT_PASSWORD "$root_password"
   append_env MONGODB_POOL_SIZE 10
+  append_env VISITSPAN_SIGNUP invite
+  append_env VIDEO_UPLOAD_MAX_MB 1024
+  append_env VISITSPAN_EMAIL_ENABLED "$email_enabled"
+  append_env VISITSPAN_EMAIL_FROM ""
+  append_env RESEND_API_KEY ""
   append_env RATE_LIMIT_PER_WINDOW 60
   append_env RATE_LIMIT_WINDOW_MS 60000
   append_env VIDEO_DETECTOR ""
@@ -238,11 +269,8 @@ fi
 prepare
 ensure_dirs
 
-if [[ "$created" -eq 1 ]]; then
-  # An empty database has nothing to back up.
-  "$scripts_dir/deploy.sh" --skip-backup
-else
-  "$scripts_dir/deploy.sh"
+if [[ "$VISITSPAN_ENV" == "development" ]]; then
+  "$scripts_dir/deploy.sh" --build
 fi
 
 if [[ "$install_cron" -eq 1 ]]; then
@@ -262,4 +290,11 @@ if [[ "$created" -eq 1 ]]; then
   log "The password is stored in $env_file. It is used only while the database has no superadmin."
 fi
 log ""
-log "Next: set BACKUP_REMOTE and ALERT_WEBHOOK_URL in $env_file, then run: visitspan restart"
+if [[ "$VISITSPAN_ENV" != "development" ]]; then
+  log "Nothing is running yet. Before the first release:"
+  log "  1. Fill in IMAGE_REGISTRY, VISITSPAN_EMAIL_FROM and RESEND_API_KEY in $env_file"
+  log "  2. Sign this host in to the registry with docker login"
+  log "  3. Release a commit from main: visitspan deploy COMMIT"
+  log ""
+fi
+log "Then set BACKUP_REMOTE and ALERT_WEBHOOK_URL in $env_file, then run: visitspan restart"

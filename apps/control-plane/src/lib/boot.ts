@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import { getAuth } from "@/lib/auth";
 import { logAudit } from "@/lib/middleware/audit";
 import { HttpError } from "@/lib/errors";
-import { runMigrations } from "@/lib/modules/rbac/migrate";
+import { isMigrated, runMigrations } from "@/lib/modules/rbac/migrate";
 import { seedPlatform } from "@/lib/modules/rbac/seed";
 import { settings } from "@/lib/settings";
 
@@ -28,7 +28,9 @@ export function bootOnce(): Promise<void> {
 async function getMongoAndBoot(): Promise<void> {
   const { getMongoDb } = await import("@/lib/db-config");
   const db = await getMongoDb();
-  await runBoot(db);
+  // A release runs migrations before it starts the app. `pnpm dev` runs them here.
+  if (!settings.isProductionBuild) await runBoot(db);
+  else if (!(await isMigrated(db))) throw new Error("The database is missing migrations. Run the release step.");
   if (!settings.isTest) {
     const { startDailyReports } = await import("@/lib/modules/premises/daily");
     stopDaily = startDailyReports(db);

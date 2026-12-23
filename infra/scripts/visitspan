@@ -15,11 +15,15 @@ scripts_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 help() {
   cat <<'EOF'
-Usage: visitspan COMMAND [ARGS]
+Usage: visitspan [--env NAME] COMMAND [ARGS]
+
+--env NAME    Stop unless this host is that environment: development, staging
+              or production. restore needs it.
 
 Release
-  deploy [--pull] [--skip-backup]   Build this checkout and replace the running release.
-                                    Backs up the database first. The same command installs.
+  deploy COMMIT [--skip-backup]     Pull the images CI built from COMMIT and replace the running
+                                    release. Backs up the database first. Also the first install.
+  deploy --build                    Build this checkout instead. Development only.
   rollback [RELEASE]                Run the previous release (or RELEASE from releases.log).
   prune                             Remove old release images and build cache.
 
@@ -36,7 +40,7 @@ Run
 
 Data
   backup [--local-only]             Database archive, then copy to BACKUP_REMOTE.
-  restore --yes ARCHIVE             Replace the database from an archive.
+  restore --yes ARCHIVE             Replace the database from an archive. Needs --env.
   cron install|show|remove          Nightly backup, 5 minute health check, weekly prune.
 
 Accounts
@@ -44,7 +48,8 @@ Accounts
   pass reset EMAIL                  Set a new password. Use ssh -t for the prompt.
 
 Install
-  setup --admin-email EMAIL [...]   First install. See: visitspan setup --help
+  setup --env NAME --admin-email EMAIL [...]
+                                    First install. See: visitspan setup --help
   reset                             Wipe a -dev or -test environment. Use ssh -t.
 
 Config is ~/visitspan/.env. Edit it, then run: visitspan restart
@@ -63,6 +68,12 @@ service_name() {
   esac
 }
 
+if [[ "${1:-}" == "--env" ]]; then
+  case ${2:-} in
+    development|staging|production) export VISITSPAN_EXPECT_ENV=$2; shift 2 ;;
+    *) echo "error: --env must be development, staging or production." >&2; exit 2 ;;
+  esac
+fi
 [[ $# -gt 0 ]] || { help; exit 2; }
 cmd=$1
 shift

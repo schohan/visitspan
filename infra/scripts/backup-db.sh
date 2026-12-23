@@ -66,7 +66,7 @@ cleanup() {
 trap cleanup EXIT
 
 log "Dumping ${MONGODB_DB} from the Compose mongo service"
-if ! compose exec -T mongo mongodump --db "$MONGODB_DB" --archive --gzip > "$tmp"; then
+if ! mongo_tool mongodump --quiet --db "$MONGODB_DB" --archive --gzip > "$tmp"; then
   die "mongodump failed."
 fi
 gzip -t "$tmp"

@@ -18,7 +18,6 @@ from visitspan_processing.collections import (
     VISITS,
 )
 from visitspan_processing.config import get_settings, resolve_local_path
-from visitspan_processing.indexes import ensure_video_processing_indexes
 from visitspan_processing.inference.consolidate import dedupe_events
 from visitspan_processing.inference.review_engine import review_findings
 from visitspan_processing.ingestion.metadata import normalize_video, normalized_path, playback_path
@@ -71,7 +70,6 @@ def run_processing_job(
     claimed: dict[str, Any] | None = None,
 ) -> None:
     """Run one job. `claimed` is the job from `claim_next_job`; without it, claim it here."""
-    ensure_video_processing_indexes(db)
     job = claimed or claim_job(db, job_id)
     if job is None:
         existing = find_processing_job(db, job_id)

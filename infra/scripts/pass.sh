@@ -20,6 +20,7 @@ scripts_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 if [[ -f "$env_file" ]] && docker info >/dev/null 2>&1; then
   load_env
   apply_defaults
+  announce_environment
   cid=$(compose ps -q control-plane 2>/dev/null | head -n 1 || true)
   if [[ -n "$cid" ]]; then
     if [[ -t 0 ]]; then

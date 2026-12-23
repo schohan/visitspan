@@ -39,6 +39,8 @@ ENV PATH="/app/apps/execution-plane/.venv/bin:${PATH}"
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV UV_NO_SYNC=1
+# Strict settings unless the environment says otherwise.
+ENV VISITSPAN_ENV=production
 
 # Default only. Compose starts uvicorn on EXEC_API_PORT from the env file.
 EXPOSE 8000

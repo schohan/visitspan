@@ -4,7 +4,25 @@
 # port from the env file. Caddy requests and renews a
 # Let's Encrypt certificate for it and redirects HTTP to HTTPS. The DNS name
 # must point at this server, and ports 80 and 443 must be reachable.
+#
+# The app sets the security headers and checks the same limits. A request that
+# is too large stops here, before it reaches the app.
 {$PUBLIC_HOST} {
 	encode zstd gzip
+
+	@upload path_regexp ^/api/orgs/[^/]+/videos/?$
+	@sync path_regexp ^/api/orgs/[^/]+/connections/sync/?$
+	@other not path_regexp ^/api/orgs/[^/]+/(videos|connections/sync)/?$
+	request_body @upload {
+		max_size {$VIDEO_UPLOAD_MAX_MB:1024}MiB
+	}
+	request_body @sync {
+		max_size 64MiB
+	}
+	request_body @other {
+		max_size 1MiB
+	}
+
+	header -Server
 	reverse_proxy control-plane:{$CP_PORT}
 }
