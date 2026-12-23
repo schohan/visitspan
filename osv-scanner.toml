@@ -1,0 +1,237 @@
+# Vulnerabilities that existed when the dependency scan was added on 2026-12-23.
+#
+# `./check dependencies` fails on anything not listed here, so new ones stay visible.
+# This list should only shrink: delete an entry in the pull request that upgrades the
+# package. Every entry expires on 2027-03-31, and the scan then fails until the
+# package is upgraded or a person agrees to a new date and reason.
+#
+# Phase 2 of the production readiness plan removes them.
+
+# --- critical ---
+
+[[IgnoredVulns]]
+id = "GHSA-26w7-cxv4-gfx2"
+ignoreUntil = 2027-03-31
+reason = "astro: Astro: Remote code execution through AVIF image optimization. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-qmhq-mh7j-xr7c"
+ignoreUntil = 2027-03-31
+reason = "mongodb: MongoDB Node.js driver SRV validation can redirect database traffic outside the expected domain. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-5gmw-xhrv-c9v3"
+ignoreUntil = 2027-03-31
+reason = "tinypool: Tinypool: Prototype Pollution gadget in worker options leads to Remote Code Execution. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-85c8-ppgw-ccpr"
+ignoreUntil = 2027-03-31
+reason = "tinypool: Tinypool: Prototype Pollution Gadget to RCE in run() options. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-p4f5-76q4-ffq7"
+ignoreUntil = 2027-03-31
+reason = "vite: Vite: Network-exposed development server permits remote code execution. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-5xrq-8626-4rwp"
+ignoreUntil = 2027-03-31
+reason = "vitest: When Vitest UI server is listening, arbitrary file can be read and executed. Upgrade planned in Phase 2."
+
+# --- high ---
+
+[[IgnoredVulns]]
+id = "GHSA-qh8j-hqjv-7m4x"
+ignoreUntil = 2027-03-31
+reason = "@astrojs/node: Astro: Malformed port in the Host header can crash the Node adapter. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-2pvr-wf23-7pc7"
+ignoreUntil = 2027-03-31
+reason = "astro: Astro: Host header SSRF in prerendered error page fetch. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-8hv8-536x-4wqp"
+ignoreUntil = 2027-03-31
+reason = "astro: Astro: Reflected XSS via unescaped slot name. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-q747-mqgr-4gh7"
+ignoreUntil = 2027-03-31
+reason = "better-auth: better-auth: Phone numbers can be claimed before they are verified. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+ignoreUntil = 2027-03-31
+reason = "domutils: domutils: Many nodes from deeply nested or wide documents cause excessive CPU use in removeSubsets(). Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+ignoreUntil = 2027-03-31
+reason = "domutils: domutils: Nested feed items multiply media objects in getFeed(). Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-77w5-j825-v4qm"
+ignoreUntil = 2027-03-31
+reason = "mongodb: MongoDB Node.js driver timeout can expose other users’ database replies. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-wp8c-jm64-5g84"
+ignoreUntil = 2027-03-31
+reason = "parse5: parse5: denial of service through incorrect low-surrogate pairing. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-f88m-g3jw-g9cj"
+ignoreUntil = 2027-03-31
+reason = "sharp: sharp inherited vulnerabilities in libvips: CVE-2026-33327, CVE-2026-33328, CVE-2026-35590, CVE-2026-35591. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-rgj7-g3m4-5g8c"
+ignoreUntil = 2027-03-31
+reason = "sharp: sharp: Vulnerabilities in libheif: GHSA-g89c-p67h-r497 and GHSA-2jg2-4ch7-h545. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-wq5f-xc86-pv6w"
+ignoreUntil = 2027-03-31
+reason = "sharp: sharp : Vulnerability in librsvg dependency CVE-2026-96889. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-mrhx-c7xc-m3w5"
+ignoreUntil = 2027-03-31
+reason = "zod: Zod can exhaust memory while validating oversized constrained collections. Upgrade planned in Phase 2."
+
+# --- moderate ---
+
+[[IgnoredVulns]]
+id = "GHSA-3rmj-9m5h-8fpv"
+ignoreUntil = 2027-03-31
+reason = "@astrojs/node: Astro: Memory exhaustion DoS due to missing request body size limit in Server Islands. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-c57f-mm3j-27q9"
+ignoreUntil = 2027-03-31
+reason = "@astrojs/node: Astro: Cache Poisoning due to incorrect error handling when if-match header is malformed. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-r3h5-4585-7x3w"
+ignoreUntil = 2027-03-31
+reason = "@astrojs/node, astro: Astro: Image endpoint in @astrojs/node can read files from a case-variant sibling of the output directory on case-sensitive filesystems. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-qxg6-89mg-rqv8"
+ignoreUntil = 2027-03-31
+reason = "@vitest/mocker: Vitest: Code injection via unauthenticated manual mock registration. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-82fw-gwwq-j7x9"
+ignoreUntil = 2027-03-31
+reason = "@vitest/mocker, vitest: Vitest: Path Traversal / Arbitrary File Read via @vitest/mocker Redirect Mock. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-376h-93r7-7g6f"
+ignoreUntil = 2027-03-31
+reason = "astro: Astro: Authorization bypass from missing path-segment boundary check when stripping the configured base. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-4g3v-8h47-v7g6"
+ignoreUntil = 2027-03-31
+reason = "astro: Astro: Reflected XSS via unescaped View Transition animation properties. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-98hj-9722-w3j8"
+ignoreUntil = 2027-03-31
+reason = "astro: Astro: Reflected/Stored XSS via unescaped <script>/<style> tag content in JSX/MDX rendering. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-f48w-9m4c-m7f5"
+ignoreUntil = 2027-03-31
+reason = "astro: Astro: XSS via unescaped spread attribute names in renderHTMLElement (incomplete fix for CVE-2026-54298). Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-j687-52p2-xcff"
+ignoreUntil = 2027-03-31
+reason = "astro: Astro: XSS in define:vars via incomplete </script> tag sanitization. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-jrpj-wcv7-9fh9"
+ignoreUntil = 2027-03-31
+reason = "astro: Astro: XSS via Unescaped Attribute Names in Spread Props. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+ignoreUntil = 2027-03-31
+reason = "css-what: css-what: Deeply nested selectors overflow the parser call stack. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+ignoreUntil = 2027-03-31
+reason = "css-what: css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers). Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+ignoreUntil = 2027-03-31
+reason = "css-what: css-what: Serializing deeply nested selector ASTs exhausts the call stack. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+ignoreUntil = 2027-03-31
+reason = "domutils: domutils: Deeply nested documents overflow the call stack in findOne(), existsOne() and getElementById(). Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+ignoreUntil = 2027-03-31
+reason = "domutils: domutils: Deeply nested documents overflow the call stack during text extraction. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+ignoreUntil = 2027-03-31
+reason = "domutils: domutils: Comparing the positions of deeply nested nodes takes quadratic time. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+ignoreUntil = 2027-03-31
+reason = "domutils: domutils: Deeply nested documents make find() and findAll() take quadratic time. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-c5cf-gf4q-92vj"
+ignoreUntil = 2027-03-31
+reason = "mongodb: MongoDB Node.js Driver: OIDC ENVIRONMENT confusion bypasses ALLOWED_HOSTS and leaks human-callback bearer tokens. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-rfgr-cjwv-66j6"
+ignoreUntil = 2027-03-31
+reason = "semver: node-semver has Regular Expression Denial of Service (ReDoS) in range parsing. Upgrade planned in Phase 2."
+
+# --- low ---
+
+[[IgnoredVulns]]
+id = "GHSA-r557-wffq-wvrc"
+ignoreUntil = 2027-03-31
+reason = "@astrojs/node: @astrojs/node: Backslash-prefixed paths not recognized as internal by trailing-slash redirect. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-f4j9-crrj-867q"
+ignoreUntil = 2027-03-31
+reason = "@astrojs/svelte: Astro: Reflected XSS via unescaped slot names in @astrojs/svelte. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-7pw4-f3q4-r2p2"
+ignoreUntil = 2027-03-31
+reason = "astro: Astro: Cross-site scripting via unescaped transition:* directive values on hydrated islands. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-mh32-jxcr-mh9f"
+ignoreUntil = 2027-03-31
+reason = "astro: Astro: XSS via attribute injection in dynamic tag names. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-xr5h-phrj-8vxv"
+ignoreUntil = 2027-03-31
+reason = "astro: Astro: Server island encrypted parameters vulnerable to cross-component replay. Upgrade planned in Phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-g7r4-m6w7-qqqr"
+ignoreUntil = 2027-03-31
+reason = "esbuild: esbuild allows arbitrary file read when running the development server on Windows. Upgrade planned in Phase 2."
+

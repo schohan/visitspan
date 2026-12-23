@@ -201,8 +201,11 @@ Restart VisitSpan and start `pnpm reporting-worker`. In **Reporting chat**, gene
 
 ## Checks
 
-- Control plane uses `pnpm typecheck` and `pnpm test`.
-- Execution plane uses `uv run --project apps/execution-plane --locked --extra dev pytest apps/execution-plane/tests`. Install `mongod` and `ffmpeg` to run the full suite.
+`./check` runs the type check, tests, production build, Python lint and tests, and script checks. CI runs the same commands on every pull request, plus the image builds and the secret and dependency scans. `./check all` runs everything. The first lines of [`check`](check) list each part.
+
+- Install `mongod`, `ffmpeg`, `uv`, and Docker to run every check locally.
+- **Dependency scan:** it fails on any known vulnerability that is not in [`osv-scanner.toml`](osv-scanner.toml). Upgrade the package, or add an entry with a reason and an expiry date.
+- **Secret scan:** it fails on anything in the git history that looks like a credential. Replace a real credential at once. If it is not a secret, add its fingerprint to [`.gitleaksignore`](.gitleaksignore) with the reason.
 
 ## Scale triggers
 

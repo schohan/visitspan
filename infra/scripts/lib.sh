@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared helpers for the VisitSpan host scripts.
 # Source this file. Do not execute it.
 

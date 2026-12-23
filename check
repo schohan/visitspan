@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Run the project's checks. CI runs these same commands (.github/workflows/ci.yml).
+#
+#   ./check                 fast checks: web, python, scripts
+#   ./check web             type check, tests, production build (needs ffmpeg)
+#   ./check python          lint and tests (needs mongod and ffmpeg)
+#   ./check scripts         ShellCheck, workflow lint, Compose config (needs Docker)
+#   ./check secrets         look for committed secrets in the git history (needs Docker)
+#   ./check dependencies    known vulnerabilities in both lockfiles (needs Docker)
+#   ./check image <name>    build control-plane or execution-plane (needs Docker)
+#   ./check all             everything above
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+
+# Pinned by digest, so a changed tag cannot change what runs.
+shellcheck_image=koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
+actionlint_image=rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+gitleaks_image=ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+osv_image=ghcr.io/google/osv-scanner:v2.8.1@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612
+
+say() { printf '\n==> %s\n' "$*"; }
+
+need() {
+  local tool
+  for tool in "$@"; do
+    command -v "$tool" >/dev/null || { echo "Install $tool to run these tests." >&2; exit 1; }
+  done
+}
+
+check_web() {
+  need ffmpeg ffprobe
+  say "web: type check"
+  pnpm typecheck
+  say "web: tests"
+  pnpm test
+  say "web: production build"
+  pnpm build
+}
+
+check_python() {
+  # These tests skip themselves when a tool is missing. A skipped test must not
+  # look like a passing one.
+  need mongod ffmpeg ffprobe
+  say "python: lint"
+  uv run --project apps/execution-plane --locked --extra dev ruff check apps/execution-plane
+  say "python: tests"
+  uv run --project apps/execution-plane --locked --extra dev pytest apps/execution-plane/tests
+}
+
+check_scripts() {
+  say "scripts: ShellCheck"
+  git ls-files -z check run infra/scripts/visitspan 'infra/scripts/*.sh' |
+    xargs -0 docker run --rm -v "$PWD:/mnt:ro" -w /mnt "$shellcheck_image" -x -P infra/scripts
+  say "scripts: GitHub workflows"
+  docker run --rm -v "$PWD:/repo:ro" -w /repo "$actionlint_image"
+  say "scripts: Compose configuration"
+  VISITSPAN_REPO_ROOT="$PWD" VISITSPAN_ENV_FILE="$PWD/infra/docker/.env.example" \
+    docker compose --env-file infra/docker/.env.example -f infra/docker/compose.yaml \
+    --profile setup --profile reporting --profile proxy config --quiet
+}
+
+check_secrets() {
+  say "secrets: git history"
+  docker run --rm -v "$PWD:/repo:ro" "$gitleaks_image" git /repo --redact --no-banner --verbose
+}
+
+check_dependencies() {
+  say "dependencies: known vulnerabilities (accepted ones are in osv-scanner.toml)"
+  docker run --rm -v "$PWD:/src:ro" "$osv_image" scan source \
+    --config=/src/osv-scanner.toml \
+    --lockfile=/src/pnpm-lock.yaml \
+    --lockfile=/src/apps/execution-plane/uv.lock
+}
+
+check_image() {
+  case "${1:-}" in
+    control-plane | execution-plane) ;;
+    *) echo "Usage: ./check image control-plane|execution-plane" >&2; exit 2 ;;
+  esac
+  say "image: $1"
+  docker build -f "infra/docker/$1.Dockerfile" -t "visitspan-check-$1:local" .
+}
+
+case "${1:-fast}" in
+  fast) check_web; check_python; check_scripts ;;
+  web) check_web ;;
+  python) check_python ;;
+  scripts) check_scripts ;;
+  secrets) check_secrets ;;
+  dependencies) check_dependencies ;;
+  image) check_image "${2:-}" ;;
+  all)
+    check_web; check_python; check_scripts; check_secrets; check_dependencies
+    check_image control-plane; check_image execution-plane
+    ;;
+  *) sed -n '2,/^set /p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2 ;;
+esac
