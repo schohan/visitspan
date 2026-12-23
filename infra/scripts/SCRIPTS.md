@@ -12,6 +12,7 @@ Host scripts for installing, operating, backing up, and releasing VisitSpan with
   - [`deploy.sh`](#deploysh)
   - [`restart.sh`](#restartsh)
   - [`status.sh`](#statussh)
+  - [`alert-test.sh`](#alert-testsh)
   - [`stop.sh`](#stopsh)
   - [`backup.sh`](#backupsh)
   - [`backup-db.sh`](#backup-dbsh)
@@ -153,7 +154,7 @@ infra/scripts/restart.sh --no-recreate
 
 **File:** [status.sh](status.sh)
 
-Prints Compose service state, the control plane `/api/ready` answer, data disk use, and the five most recent `releases.log` entries. Exits `1` and lists problems when an expected container is missing, stopped, or unhealthy, `/api/ready` does not answer, or the data disk is at `DISK_ALERT_PERCENT` or more.
+Prints Compose service state, the control plane `/api/ready` answer, data disk use, and the five most recent `releases.log` entries. Exits `1` and lists problems when an expected container is missing, stopped, or unhealthy, `/api/ready` does not answer, the data disk is at `DISK_ALERT_PERCENT` or more, recordings wait while no video job has started for an hour, or (staging and production) no backup was made in the last 26 hours.
 
 ```bash
 infra/scripts/status.sh
@@ -161,6 +162,14 @@ infra/scripts/status.sh --check
 ```
 
 - `--check`: Silent when healthy, for cron and monitors. When unhealthy it prints the problems and exits `1`, and posts to `ALERT_WEBHOOK_URL` only on the change to unhealthy and on recovery (state is kept in `$VISITSPAN_DATA_DIR/.health-state`).
+
+---
+
+### `alert-test.sh`
+
+**File:** [alert-test.sh](alert-test.sh)
+
+Sends one test alert to `ALERT_WEBHOOK_URL`, and fails when it is empty or not accepted.
 
 ---
 

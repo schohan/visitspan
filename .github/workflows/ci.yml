@@ -161,3 +161,48 @@ jobs:
           --label org.opencontainers.image.revision=${{ github.sha }}
           --tag "$IMAGE" .
       - run: docker push "$IMAGE"
+
+  # Releases every merge to staging and tries it there. Off until the repository
+  # variable STAGING_HOST exists. Setup: infra/playbook/staging.md.
+  staging:
+    if: vars.STAGING_HOST != ''
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: staging
+    # One release at a time, and never stop one halfway.
+    concurrency:
+      group: staging
+      cancel-in-progress: false
+    env:
+      STAGING_URL: ${{ vars.STAGING_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Release this commit to staging
+        env:
+          KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.STAGING_KNOWN_HOSTS }}
+          HOST: ${{ vars.STAGING_HOST }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          (umask 077; printf '%s\n' "$KEY" > ~/.ssh/staging)
+          # The server accepts only a commit from this key, and runs its own deploy command.
+          ssh -i ~/.ssh/staging -o StrictHostKeyChecking=yes -o BatchMode=yes "$HOST" "$GITHUB_SHA"
+          rm ~/.ssh/staging
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @visitspan/control-plane exec playwright install --with-deps chromium
+      - name: Try the main journey on staging
+        env:
+          STAGING_TEST_EMAIL: ${{ secrets.STAGING_TEST_EMAIL }}
+          STAGING_TEST_PASSWORD: ${{ secrets.STAGING_TEST_PASSWORD }}
+        run: pnpm test:staging

@@ -1,14 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { admin } from "./admin";
+import { doorwayVideo } from "./video";
 
 const owner = { name: "Casey Owner", email: "owner@visitspan.test", password: "owner-test-password" };
-
-function doorwayVideo(path: string): string {
-  execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=10:duration=8",
-    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-y", path]);
-  return path;
-}
 
 test("nobody can create an account without an invitation", async ({ page }) => {
   await page.goto("/signup");

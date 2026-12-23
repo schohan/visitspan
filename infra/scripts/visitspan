@@ -29,6 +29,7 @@ Release
 
 Run
   status [--check]                  Containers, health, disk, recent releases. Exit 1 on a problem.
+  alert-test                        Send one test alert to ALERT_WEBHOOK_URL.
   logs [SERVICE] [-f] [--tail N]    SERVICE: cp, api, worker, reporting, db, proxy. Default: all.
   restart                           Recreate the apps so they re-read .env. No build.
   start                             Start stopped containers. No build.
@@ -85,6 +86,7 @@ case $cmd in
   rollback) exec "$scripts_dir/deploy.sh" --rollback "$@" ;;
   prune) exec "$scripts_dir/prune.sh" "$@" ;;
   status) exec "$scripts_dir/status.sh" "$@" ;;
+  alert-test) exec "$scripts_dir/alert-test.sh" "$@" ;;
   restart) exec "$scripts_dir/restart.sh" "$@" ;;
   start) exec "$scripts_dir/restart.sh" --no-recreate "$@" ;;
   stop) exec "$scripts_dir/stop.sh" "$@" ;;

@@ -19,6 +19,6 @@ apps/execution-plane/tests
 mock-servers
 docs
 apps/control-plane/e2e
-apps/control-plane/playwright.config.ts
+apps/control-plane/playwright*.config.ts
 **/test-results
 **/playwright-report

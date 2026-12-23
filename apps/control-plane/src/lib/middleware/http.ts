@@ -15,7 +15,7 @@ export function bodyLimitError(request: Request): Response | null {
   return Number(length) > MAX_BODY_BYTES ? jsonError(413, "Request is too large", "SIZE_LIMIT") : null;
 }
 
-export function securityHeaders(https: boolean): Record<string, string> {
+export function securityHeaders(https: boolean, hideFromSearch = false): Record<string, string> {
   return {
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",
@@ -23,6 +23,7 @@ export function securityHeaders(https: boolean): Record<string, string> {
     "referrer-policy": "same-origin",
     "permissions-policy": "camera=(), microphone=(), geolocation=()",
     "content-security-policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+    ...(hideFromSearch ? { "x-robots-tag": "noindex, nofollow" } : {}),
     ...(https ? { "strict-transport-security": "max-age=31536000" } : {}),
   };
 }

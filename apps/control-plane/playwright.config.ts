@@ -4,6 +4,7 @@ const url = "http://localhost:4329";
 
 export default defineConfig({
   testDir: "e2e",
+  testIgnore: "staging/**",
   timeout: 90_000,
   expect: { timeout: 15_000 },
   forbidOnly: !!process.env.CI,
