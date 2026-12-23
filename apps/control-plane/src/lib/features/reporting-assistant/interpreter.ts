@@ -77,13 +77,14 @@ function cleanModelResult(value: unknown): ParsedInput {
   return result;
 }
 
-export function textInterpreter(modelAllowed = true): InterpretText {
+export function textInterpreter(modelAllowed: boolean, reserve: () => Promise<boolean>): InterpretText {
   const apiKey = settings.openAiKey;
   const model = settings.openAiModel;
   return async (text, awaiting) => {
     const literal = literalInput(text, awaiting);
     if (!modelAllowed || !apiKey || !model || literal.unsupported) return literal;
     try {
+      if (!await reserve()) return literal;
       const response = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         signal: AbortSignal.timeout(8_000),

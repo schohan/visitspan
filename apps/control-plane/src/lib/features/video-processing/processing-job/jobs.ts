@@ -49,6 +49,8 @@ export type ProcessingJobDoc = {
     enteredCount?: number;
     leftCount?: number;
   } | null;
+  /** The web request that queued the job, so its log lines can be found in the worker's log. */
+  requestId?: string;
   createdAt: Date;
   startedAt: Date | null;
   completedAt: Date | null;
@@ -68,6 +70,7 @@ export type CreateProcessingJobInput = {
   emitEvents?: boolean;
   snapshot?: PipelineSnapshot;
   status?: JobStatus;
+  requestId?: string;
 };
 
 const jobs = () => VideoCollections.jobs;
@@ -122,6 +125,7 @@ export async function createProcessingJob(db: Db, input: CreateProcessingJobInpu
     kind,
     emitEvents: input.emitEvents ?? true,
     ...(input.snapshot ? { snapshot: input.snapshot } : {}),
+    ...(input.requestId ? { requestId: input.requestId } : {}),
     active: false,
     attempt: 0,
     error: null,

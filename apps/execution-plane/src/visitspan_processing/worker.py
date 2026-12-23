@@ -11,6 +11,8 @@ from visitspan_processing import shutdown
 from visitspan_processing.config import get_settings
 from visitspan_processing.db import close_mongo, get_db
 from visitspan_processing.jobs import LeaseLost, claim_next_job, fail_abandoned_jobs
+from visitspan_processing.logs import install as install_logs
+from visitspan_processing.logs import job_fields
 from visitspan_processing.pipeline.run import clear_derived, run_processing_job
 from visitspan_processing.providers.base import PersonDetector
 from visitspan_processing.providers.scripted import detector_from_env
@@ -43,7 +45,7 @@ def process_available_jobs(
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    install_logs()
     settings = get_settings()
     settings.require_safe()
     detector = detector_from_env(settings.video_detector)
@@ -54,11 +56,11 @@ def main() -> None:
         while not shutdown.requested.is_set():
             for abandoned in fail_abandoned_jobs(db):
                 clear_derived(db, abandoned, keep_diagnostics=True)
-                logger.error("video job abandoned jobId=%s", abandoned["_id"])
+                logger.error("video job abandoned", extra=job_fields(abandoned))
             job = claim_next_job(db, _claim_filter(settings, detector is None))
             if job is None:
                 if settings.worker_once or scoped:
-                    logger.info("worker finished jobs=%s", finished)
+                    logger.info("worker finished", extra={"fields": {"jobs": finished}})
                     return
                 shutdown.requested.wait(max(settings.worker_poll_seconds, 0.1))
                 continue
@@ -74,10 +76,10 @@ def main() -> None:
             except (LeaseLost, WorkerStopped):
                 continue  # Already logged, and not this worker's job any more.
             except Exception:
-                logger.exception("could not process jobId=%s", job["_id"])
+                logger.exception("could not process", extra=job_fields(job))
             finished += 1
             if settings.worker_once and not scoped:
-                logger.info("worker finished jobs=%s", finished)
+                logger.info("worker finished", extra={"fields": {"jobs": finished}})
                 return
     finally:
         close_mongo()
@@ -104,6 +106,6 @@ if __name__ == "__main__":
     try:
         main()
     except Exception:
-        logging.basicConfig(level=logging.INFO, format="%(message)s")
+        install_logs()
         logger.exception("worker failed")
         sys.exit(1)

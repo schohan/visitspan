@@ -60,6 +60,8 @@ export const settings = {
 
   get openAiKey() { return text("REPORTING_OPENAI_API_KEY"); },
   get openAiModel() { return text("REPORTING_OPENAI_MODEL"); },
+  /** Questions sent to the AI model each calendar month, for the whole server. */
+  get aiMonthlyRequests() { return positiveInt("REPORTING_AI_MONTHLY_REQUESTS", 1000); },
   get reportingWorkerOnce() { return flag("REPORTING_WORKER_ONCE", "1"); },
   whatsapp(name: "PROVIDER" | "API_BASE_URL" | "ORGS" | "PHONE_ID" | "PUBLIC_NUMBER" | "APP_SECRET" | "VERIFY_TOKEN" | "ACCESS_TOKEN" | "GRAPH_VERSION" | "STORAGE_KEY" | "MODEL_ENABLED") {
     return text(`REPORTING_WHATSAPP_${name}`);

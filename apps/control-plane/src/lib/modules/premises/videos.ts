@@ -74,9 +74,10 @@ export async function receiveVideos(tenant: TenantContext, form: ReceivedForm): 
       fileLastModified: modifiedTimes[index],
       pipeline,
       countOnly,
+      requestId: tenant.requestId,
     });
     const count = countOnly && (saved.file.status ?? "ready") === "ready"
-      ? await queueDirectionCount(tenant.db, saved.file)
+      ? await queueDirectionCount(tenant.db, saved.file, false, tenant.requestId)
       : null;
     const jobs = count ? [count, ...saved.jobs] : saved.jobs;
     items.push({ ...publicVideo(saved.file, jobs), created: saved.created });
@@ -111,6 +112,7 @@ export function reprocessVideo(request: Request, orgId: string, videoId: string)
         file,
         pipeline,
         pipelineVersion,
+        requestId: tenant.requestId,
       });
       if (jobs.length === 0) throw new HttpError(409, "Add an entry line on the camera before processing", "BOUNDARY_REQUIRED");
       await auditMutation(tenant, "video.reprocess", "videoFile", file._id.toHexString(), null, { pipelineVersion, jobs: jobs.length });
@@ -138,6 +140,7 @@ export function processVideo(request: Request, orgId: string, videoId: string): 
         location,
         file,
         pipeline,
+        requestId: tenant.requestId,
       });
       if (!version) {
         throw new HttpError(409, "Add an entry line on the camera before processing", "BOUNDARY_REQUIRED");
@@ -151,7 +154,7 @@ export function processVideo(request: Request, orgId: string, videoId: string): 
 
 async function queueDoorCount(tenant: TenantContext, file: VideoFileDoc, refresh = false): Promise<Response> {
   if ((file.status ?? "ready") !== "ready") throw new HttpError(409, "Recording is not ready", "VIDEO_NOT_READY");
-  const count = await queueDirectionCount(tenant.db, file, refresh);
+  const count = await queueDirectionCount(tenant.db, file, refresh, tenant.requestId);
   await auditMutation(tenant, "video.count", "videoFile", file._id.toHexString(), null, { status: count.status });
   const stored = await jobsByFile(tenant.db, tenant.orgId, [file._id]);
   return json({ video: publicVideo(file, stored.get(file._id.toHexString()) ?? [count]) }, 202);

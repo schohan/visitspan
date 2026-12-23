@@ -327,6 +327,9 @@ The full runbook for each task is in the [playbooks](#playbooks).
 | `VISITSPAN_ENV` | from setup | `development`, `staging` or `production`. Must match the database name. |
 | `IMAGE_REGISTRY` | empty | Where CI pushes images, for example `ghcr.io/OWNER`. |
 | `VISITSPAN_SIGNUP` | `invite` | `open` lets anyone create an account. |
+| `RATE_LIMIT_PER_WINDOW` | `60` | Requests one person can make in `RATE_LIMIT_WINDOW_MS` (a minute). |
+| `RATE_LIMIT_ORG_PER_WINDOW` | `600` | The same, for everyone in one organization together. |
+| `REPORTING_AI_MONTHLY_REQUESTS` | `1000` | Questions sent to the AI model each month, for the whole server. |
 | `VIDEO_UPLOAD_MAX_MB` | `1024` | Largest browser upload. The app and Caddy both check it. |
 | `BETTER_AUTH_URL` | from setup | The origin operators open. Becomes the Caddy host when `PROXY=caddy`. |
 | `PROXY` | `none` | `caddy` serves HTTPS on 80/443. |

@@ -6,6 +6,7 @@ import { textInterpreter } from "./interpreter";
 import { renderReport } from "./messages";
 import { prepareTurn, type Preferences, type ReportingLocation } from "./processor";
 import { runReport } from "./reports";
+import { reserveAiRequest } from "./usage";
 
 export type Turn = {
   text: string;
@@ -20,7 +21,7 @@ export async function answerReport(db: Db, org: OrganizationDoc, turn: Turn, use
     .find({ organizationId: org._id, status: "active" }, { projection: { _id: 1, name: 1, timezone: 1 } }).toArray();
   const prepared = await prepareTurn(turn.text, turn.receivedAt, {
     locations, organizationTimezone: org.settings.timezone, preferences: turn.preferences,
-  }, textInterpreter(turn.modelAllowed), turn.previous);
+  }, textInterpreter(turn.modelAllowed ?? true, () => reserveAiRequest(db)), turn.previous);
   if ("reply" in prepared) return { reply: prepared.reply, pending: prepared.pending };
 
   const result = await runReport(db, org._id, prepared.query);

@@ -175,7 +175,7 @@ On a server, Compose mounts `~/visitspan/data/site-config/` as `SITE_CONFIG_DIR`
 
 Open **Reporting chat** in a workspace with the Analytics permission. Try “How many people entered or exited on 10 Oct?” or “How many visits lasted more than 2 hours since yesterday?” The assistant asks for missing required information. The selected timezone controls which local dates are queried, and reporting uses UTC bounds internally. Entry and exit totals are observed crossings. Duration counts use completed correlated visits that ended in the requested period. Door-count-only processing supplies movement data. Replies identify incomplete coverage when some inputs have yet to be processed or footage is missing.
 
-Common English questions work with the built-in interpreter. Set `REPORTING_OPENAI_API_KEY` and `REPORTING_OPENAI_MODEL` to enable model interpretation in web chat. The model receives the question and the field being clarified. It returns structured filters for server validation. Report counts are rendered from database results.
+Common English questions work with the built-in interpreter. Set `REPORTING_OPENAI_API_KEY` and `REPORTING_OPENAI_MODEL` to enable model interpretation in web chat. The model receives the question and the field being clarified. It returns structured filters for server validation. Report counts are rendered from database results. `REPORTING_AI_MONTHLY_REQUESTS` (default 1000) limits how many questions reach the model each calendar month, for the whole server. After that, questions use the built-in interpreter until the next month. A question is at most 1,000 characters and an answer at most 500 tokens, so the limit also bounds the cost. Set a budget at the AI provider too.
 
 ### WhatsApp pilot setup
 
