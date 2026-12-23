@@ -27,7 +27,7 @@ ssh-keygen -t ed25519 -N "" -C github-staging -f ./github-staging
 On the staging server, add one line to `~/.ssh/authorized_keys`, with the contents of `github-staging.pub` at the end:
 
 ```text
-restrict,command="$HOME/visitspan/bin/visitspan --env staging deploy \"$SSH_ORIGINAL_COMMAND\"" ssh-ed25519 AAAA... github-staging
+restrict,command="$HOME/visitspan/bin/visitspan --env staging deploy -- \"$SSH_ORIGINAL_COMMAND\"" ssh-ed25519 AAAA... github-staging
 ```
 
 The key can release a commit from `main` and do nothing else. It cannot open a shell.

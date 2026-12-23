@@ -7,5 +7,5 @@ export default defineConfig({
   timeout: 180_000,
   expect: { timeout: 20_000 },
   forbidOnly: !!process.env.CI,
-  use: { channel: process.env.PLAYWRIGHT_CHANNEL, baseURL: process.env.STAGING_URL, timezoneId: "UTC" },
+  use: { actionTimeout: 30_000, channel: process.env.PLAYWRIGHT_CHANNEL, baseURL: process.env.STAGING_URL, timezoneId: "UTC" },
 });
