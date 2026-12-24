@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { plans } from "../admin/api";
+
   type Created = {
     organization: { id: string; name: string; slug: string };
     membership: { userId: string } | null;
@@ -15,6 +17,7 @@
   let name = $state("");
   let customSlug = $state<string | null>(null);
   let adminEmail = $state("");
+  let plan = $state("free");
   let busy = $state(false);
   let error = $state("");
   let heading = $state<HTMLHeadingElement>();
@@ -38,7 +41,7 @@
       const response = await fetch("/api/orgs", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), slug, ...(adminEmail.trim() ? { adminEmail: adminEmail.trim() } : {}) }),
+        body: JSON.stringify({ name: name.trim(), slug, ...(adminEmail.trim() ? { adminEmail: adminEmail.trim() } : {}), ...(superadmin ? { plan } : {}) }),
       });
       const result = await response.json();
       if (!response.ok) {
@@ -88,6 +91,13 @@
           <p id="new-org-admin-hint" class="text-sm text-muted">{requiresAnotherAdmin
             ? "Use the email of someone who can administer this organization."
             : "Leave blank to make yourself the administrator."}</p>
+        </div>
+        <div class="grid gap-2">
+          <label class="text-sm font-semibold" for="new-org-plan">Plan</label>
+          <select class="ui-field" id="new-org-plan" bind:value={plan} disabled={busy} aria-describedby="new-org-plan-hint">
+            {#each plans as item (item.id)}<option value={item.id}>{item.label}</option>{/each}
+          </select>
+          <p id="new-org-plan-hint" class="text-sm text-muted">Sets the seat and team limits. It does not charge anyone.</p>
         </div>
       {/if}
       {#if error}

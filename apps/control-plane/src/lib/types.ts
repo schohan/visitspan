@@ -131,6 +131,8 @@ export type UserDoc = {
   name: string;
   authUserId: string;
   deletedAt: Date | null;
+  /** Set while a superadmin has suspended the account. Older accounts have no value. */
+  suspendedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -233,6 +235,11 @@ export type AuditDoc = {
   metadata: { ip: string; userAgent: string; correlationId: string };
   timestamp: Date;
 };
+
+/** Accounts that may use the app. Every check of who a person is goes through this. */
+export function activeUserClause() {
+  return { deletedAt: null, suspendedAt: null };
+}
 
 export function activeMembershipClause(): Document {
   return {

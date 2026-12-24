@@ -19,7 +19,7 @@ import {
   type UserDoc,
 } from "@/lib/types";
 import { applyOrganizationSettings } from "@/lib/modules/premises/settings";
-import { isRecord, pageArgs, readJson, requireName, requireSlug } from "@/lib/validate";
+import { isRecord, readJson, requireName, requireSlug } from "@/lib/validate";
 
 export function createOrganization(request: Request): Promise<Response> {
   return withRequest(request, async (ctx) => {
@@ -30,7 +30,7 @@ export function createOrganization(request: Request): Promise<Response> {
     if (!isRecord(body)) throw new HttpError(400, "Invalid body", "VALIDATION_ERROR");
     const name = requireName(body.name);
     const slug = requireSlug(body.slug);
-    const superadmin = await isSuperadmin(ctx.db, actor.userId);
+    const superadmin = actor.type === "user" && await isSuperadmin(ctx.db, actor.userId);
     let plan: PlanName = "free";
     if (body.plan !== undefined) {
       if (!superadmin) throw new HttpError(403, "Only a superadmin can choose a plan", "INSUFFICIENT_PERMISSION");
@@ -48,6 +48,7 @@ export function createOrganization(request: Request): Promise<Response> {
     if (existingSlug) throw new HttpError(409, "Slug already exists", "SLUG_TAKEN");
 
     const adminUser = await ctx.db.collection<UserDoc>("users").findOne({ email: adminEmail, deletedAt: null });
+    if (adminUser?.suspendedAt) throw new HttpError(409, "That account is suspended", "ACCOUNT_SUSPENDED");
     if (adminUser) await assertCanJoinOrganization(ctx.db, adminUser._id);
     else if (adminEmail === actor.email) await assertCanJoinOrganization(ctx.db, actor.userId);
 
@@ -157,57 +158,6 @@ export function getAccess(request: Request, orgId: string): Promise<Response> {
   );
 }
 
-export function listOrganizations(request: Request): Promise<Response> {
-  return withRequest(request, async (ctx) => {
-    const actor = await requireAuth(ctx);
-    if (!(await isSuperadmin(ctx.db, actor.userId))) {
-      throw new HttpError(403, "Superadmin required", "INSUFFICIENT_PERMISSION");
-    }
-    const limited = await checkUserRateLimit(actor.userId);
-    if (!limited.ok) throw new HttpError(429, "Rate limit exceeded", "RATE_LIMITED");
-    const { limit, cursor } = pageArgs(new URL(request.url));
-    const filter: Record<string, unknown> = {};
-    if (cursor) filter._id = { $gt: cursor };
-    const orgs = await ctx.db.collection<OrganizationDoc>("organizations").find(filter).sort({ _id: 1 }).limit(limit).toArray();
-    return json({
-      items: orgs.map(publicOrganization),
-      nextCursor: orgs.length === limit ? orgs[orgs.length - 1]?._id.toHexString() ?? null : null,
-    });
-  });
-}
-
-export function updateOrganizationStatus(request: Request, orgIdParam: string): Promise<Response> {
-  return withRequest(request, async (ctx) => {
-    const actor = await requireAuth(ctx);
-    if (!(await isSuperadmin(ctx.db, actor.userId))) {
-      throw new HttpError(403, "Superadmin required", "INSUFFICIENT_PERMISSION");
-    }
-    const orgId = requireOrgId(orgIdParam);
-    const org = await ctx.db.collection<OrganizationDoc>("organizations").findOne({ _id: orgId, organizationId: orgId });
-    if (!org) throw new HttpError(404, "Organization not found", "ORG_NOT_FOUND");
-    const body = await readJson(request);
-    if (!isRecord(body) || (body.status !== "active" && body.status !== "suspended" && body.status !== "deactivated")) {
-      throw new HttpError(400, "status must be active, suspended, or deactivated", "VALIDATION_ERROR");
-    }
-    const updatedAt = new Date();
-    await ctx.db.collection<OrganizationDoc>("organizations").updateOne(
-      { _id: orgId, organizationId: orgId },
-      { $set: { status: body.status, updatedAt } },
-    );
-    await logAudit(ctx.db, {
-      organizationId: orgId,
-      actor: { userId: actor.userId.toHexString(), type: actor.type },
-      action: "org.status",
-      resourceType: "organization",
-      resourceId: orgId.toHexString(),
-      before: { status: org.status },
-      after: { status: body.status },
-      metadata: requestMeta(ctx.request, ctx.requestId),
-    });
-    return json({ organization: publicOrganization({ ...org, status: body.status, updatedAt }) });
-  });
-}
-
 export function currentProfile(request: Request): Promise<Response> {
   return withRequest(request, async (ctx) => {
     const actor = await requireAuth(ctx);
@@ -268,9 +218,4 @@ export function updateOrganization(request: Request, orgId: string): Promise<Res
       return json({ organization: publicOrganization(after) });
     }),
   );
-}
-
-function requireOrgId(value: string): ObjectId {
-  if (!/^[a-f0-9]{24}$/i.test(value)) throw new HttpError(400, "Invalid organization id", "INVALID_ORG_ID");
-  return new ObjectId(value);
 }

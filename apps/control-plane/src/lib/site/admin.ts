@@ -1,12 +1,11 @@
 import type { Db } from "mongodb";
 import type { User } from "better-auth";
 import { getMongoDb } from "@/lib/db-config";
-import { HttpError, json } from "@/lib/errors";
-import { checkUserRateLimit } from "@/lib/middleware/rate-limit";
-import { isSuperadmin, requireAuth, withRequest } from "@/lib/middleware/tenant";
+import { json } from "@/lib/errors";
+import { isSuperadmin, requireSuperadmin, withRequest } from "@/lib/middleware/tenant";
 import { isPlan } from "@/lib/modules/billing/seats";
 import { tierLimits } from "@/lib/modules/rbac/seed";
-import type { UserDoc } from "@/lib/types";
+import { activeUserClause, type UserDoc } from "@/lib/types";
 import { loadSiteConfigSnapshot, type SiteConfigSnapshot } from "./config";
 
 export type PlanDrift = {
@@ -71,25 +70,21 @@ export async function buildSiteConfigReport(db: Db): Promise<SiteConfigReport> {
   };
 }
 
-/** Used by the superadmin page, which has a session but no API request context. */
+/** Used by the platform pages, which have a session but no API request context. */
 export async function isSuperadminSession(user: User | null): Promise<boolean> {
   if (!user) return false;
   const db = await getMongoDb();
   const row = await db.collection<UserDoc>("users").findOne({
     $or: [{ authUserId: user.id }, { email: user.email.toLowerCase() }],
+    ...activeUserClause(),
   });
-  if (!row || row.deletedAt) return false;
+  if (!row) return false;
   return isSuperadmin(db, row._id);
 }
 
 export function getSiteConfigReport(request: Request): Promise<Response> {
   return withRequest(request, async (ctx) => {
-    const actor = await requireAuth(ctx);
-    if (!(await isSuperadmin(ctx.db, actor.userId))) {
-      throw new HttpError(403, "Superadmin required", "INSUFFICIENT_PERMISSION");
-    }
-    const limited = await checkUserRateLimit(actor.userId);
-    if (!limited.ok) throw new HttpError(429, "Rate limit exceeded", "RATE_LIMITED");
+    await requireSuperadmin(ctx);
     return json(await buildSiteConfigReport(ctx.db));
   });
 }

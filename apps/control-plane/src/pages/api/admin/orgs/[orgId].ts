@@ -1,4 +1,6 @@
 import type { APIRoute } from "astro";
-import { updateOrganizationStatus } from "@/lib/modules/organization/service";
+import { getTenant, updateTenant } from "@/lib/modules/admin/tenants";
 
-export const PATCH: APIRoute = ({ request, params }) => updateOrganizationStatus(request, params.orgId ?? "");
+export const GET: APIRoute = ({ request, params }) => getTenant(request, params.orgId ?? "");
+
+export const PATCH: APIRoute = ({ request, params }) => updateTenant(request, params.orgId ?? "");

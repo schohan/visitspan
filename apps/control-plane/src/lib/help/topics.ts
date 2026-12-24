@@ -213,6 +213,7 @@ const topics = {
           { term: "Organization name", text: "your hotel or group name. Add each property as a location afterwards." },
           { term: "Organization ID", text: "a short, unique name made of lowercase letters, numbers and hyphens." },
           { term: "Administrator email", text: "shown to platform administrators only. That person gets an invite link, which you share with them." },
+          { term: "Plan", text: "shown to platform administrators only. It sets how many people and teams the organization can have." },
         ],
       },
       { title: "Joining a hotel that already uses Visitspan?", items: [{ text: "Don’t create another organization. Ask its administrator for an invite link. You can belong to one organization." }] },
@@ -244,6 +245,72 @@ const topics = {
           { text: "You can belong to one organization." },
         ],
       },
+    ],
+  },
+  "admin-tenants": {
+    title: "Tenants",
+    purpose: "For platform administrators: every organization that uses Visitspan. Find one, or set up a new customer.",
+    sections: [
+      {
+        title: "Set up a customer",
+        steps: [
+          "Select New tenant and enter the hotel or group name.",
+          "Enter the email of the person who will run it, and choose a plan.",
+          "Copy the invite link and send it to them yourself. It is shown once and works for 7 days.",
+        ],
+      },
+      {
+        title: "In the list",
+        items: [
+          { term: "Seats", text: "people with access now, out of the number the plan allows." },
+          { term: "Status", text: "only an active tenant can be used. Open a tenant to change it." },
+        ],
+      },
+    ],
+  },
+  "admin-tenant": {
+    title: "Tenant",
+    purpose: "For platform administrators: change one organization’s plan, access and people.",
+    sections: [
+      {
+        title: "Access",
+        items: [
+          { term: "Open workspace", text: "shows the tenant’s recordings and results as its administrator sees them. Changes you make there are recorded under your name." },
+          { term: "Suspend", text: "stops access for a while, for example during a dispute. Nothing is deleted." },
+          { term: "Deactivate", text: "stops access when a customer leaves. Nothing is deleted, and you can activate the tenant again." },
+        ],
+      },
+      {
+        title: "Plan",
+        items: [
+          { text: "The plan sets the seat and team limits. A smaller plan removes nobody, but no one can join until there is room." },
+          { text: "You cannot change the plan here while it follows a Stripe subscription or checkout." },
+        ],
+      },
+      {
+        title: "People",
+        items: [
+          { term: "Role", text: "takes effect at once. A tenant always keeps at least one administrator." },
+          { term: "Deactivate or Remove", text: "ends access to this tenant only. To block the whole account, use Users." },
+          { term: "Invitations", text: "lost the link? Revoke the invitation and create another." },
+        ],
+      },
+    ],
+  },
+  "admin-users": {
+    title: "Users",
+    purpose: "For platform administrators: find anyone with an account, and control whether they can sign in.",
+    sections: [
+      {
+        title: "Actions",
+        items: [
+          { term: "Suspend", text: "signs the person out everywhere and stops them signing in. API keys and folder connections they created stop too, so check with the hotel first." },
+          { term: "Reactivate", text: "lets them sign in again with the same password and role." },
+          { term: "Sign out", text: "ends their sessions on every device, for example after a lost phone. They can sign in again." },
+          { term: "Reset password", text: "emails them a link that works for one hour. Shown when email is on." },
+        ],
+      },
+      { title: "Good to know", items: [{ text: "A superadmin cannot be suspended." }, { text: "People join by invitation. Open a tenant to invite someone or change their role." }] },
     ],
   },
   "admin-plans": {

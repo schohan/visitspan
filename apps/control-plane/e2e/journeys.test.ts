@@ -105,3 +105,77 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     await expect(hotel.getByRole("button", { name: "Review recording doorway.mp4" })).toHaveCount(0);
   });
 });
+
+test("a superadmin sets up a tenant, changes it and controls who gets in", async ({ page, browser }, info) => {
+  const manager = { name: "Robin Manager", email: "manager@visitspan.test", password: "manager-test-password" };
+  page.on("dialog", (dialog) => void dialog.accept());
+  let invitation = "";
+
+  await test.step("they create the tenant", async () => {
+    await page.goto("/app/admin/tenants");
+    await page.getByLabel("Email").fill(admin.email);
+    await page.getByLabel("Password").fill(admin.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL("**/app/admin/tenants");
+    await page.getByRole("button", { name: "New tenant" }).click();
+    await page.getByLabel("Organization name").fill("Lakeside Inn");
+    await page.getByLabel("Administrator email").fill(manager.email);
+    await page.getByLabel("Plan").selectOption("team");
+    await page.getByRole("button", { name: "Create organization" }).click();
+    invitation = await page.getByRole("textbox", { name: "Administrator invite link" }).inputValue();
+  });
+
+  const hotel = await (await browser.newContext({ baseURL: info.project.use.baseURL })).newPage();
+  await test.step("the manager joins, and sees no platform pages", async () => {
+    await hotel.goto(invitation);
+    await hotel.getByRole("link", { name: /create your account/i }).click();
+    await hotel.getByLabel("Name").fill(manager.name);
+    await hotel.getByLabel("Email").fill(manager.email);
+    await hotel.getByLabel("Password").fill(manager.password);
+    await hotel.getByRole("button", { name: "Create account" }).click();
+    await hotel.getByRole("button", { name: "Accept" }).click();
+    await hotel.waitForURL("**/app");
+    await expect(hotel.getByRole("link", { name: "Setup", exact: true })).toBeVisible();
+    await expect(hotel.getByRole("link", { name: "Platform", exact: true })).toHaveCount(0);
+    expect((await hotel.goto("/app/admin/users"))?.status()).toBe(403);
+    await expect(hotel.getByRole("alert")).toContainText("Only a superadmin");
+  });
+
+  await test.step("the superadmin renames the tenant, then suspends and activates it", async () => {
+    await page.getByRole("link", { name: "Open tenant" }).click();
+    await expect(page.getByText("1 of 25 seats")).toBeVisible();
+    await expect(page.getByRole("cell", { name: manager.email })).toBeVisible();
+    await page.getByLabel("Name", { exact: true }).fill("Lakeside Hotel");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("heading", { name: "Lakeside Hotel" })).toBeVisible();
+    await page.getByRole("button", { name: "Suspend" }).click();
+    await expect(page.getByText("Tenant suspended.")).toBeVisible();
+    await hotel.goto("/app");
+    await expect(hotel.getByRole("alert")).toContainText("Organization is not active");
+    await page.getByRole("button", { name: "Activate", exact: true }).click();
+    await expect(page.getByText("Tenant activated.")).toBeVisible();
+  });
+
+  await test.step("they suspend the manager's account, and bring it back", async () => {
+    await page.getByRole("navigation", { name: "Platform" }).getByRole("link", { name: "Users" }).click();
+    await page.getByRole("searchbox", { name: "Search" }).fill(manager.email);
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page.getByRole("row")).toHaveCount(2);
+    await page.getByRole("button", { name: "Suspend" }).click();
+    await expect(page.getByText(`${manager.email} is suspended and signed out.`)).toBeVisible();
+    await hotel.goto("/app");
+    await expect(hotel).toHaveURL(/\/login/);
+    await hotel.getByLabel("Email").fill(manager.email);
+    await hotel.getByLabel("Password").fill(manager.password);
+    // Sign-in allows a few attempts every ten seconds, so wait for the next window when refused.
+    const signIn = (result: () => Promise<void>) => expect(async () => {
+      await hotel.getByRole("button", { name: "Sign in" }).click();
+      await result();
+    }).toPass({ intervals: [11_000] });
+    await signIn(() => expect(hotel.getByRole("alert")).toContainText("suspended", { timeout: 2_000 }));
+    await page.getByRole("button", { name: "Reactivate" }).click();
+    await expect(page.getByText(`${manager.email} can sign in again.`)).toBeVisible();
+    await signIn(() => hotel.waitForURL("**/app", { timeout: 3_000 }));
+    await expect(hotel.getByRole("link", { name: "Setup", exact: true })).toBeVisible();
+  });
+});

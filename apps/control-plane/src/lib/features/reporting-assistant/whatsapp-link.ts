@@ -4,7 +4,7 @@ import { isDuplicateKey } from "@/lib/features/video-processing/collections";
 import { HttpError, json } from "@/lib/errors";
 import { authorizeTenant, requireAuth, runTenant, withRequest } from "@/lib/middleware/tenant";
 import { jsonBody } from "@/lib/modules/premises/shared";
-import { activeMembershipClause, type UserDoc } from "@/lib/types";
+import { activeMembershipClause, activeUserClause, type UserDoc } from "@/lib/types";
 import { parseObjectId } from "@/lib/validate";
 import { canonicalTimezone } from "./time";
 import { configuredWhatsAppAccount, whatsappConfig, type WhatsAppConfig } from "./whatsapp-config";
@@ -42,7 +42,7 @@ async function activeMember(db: Db, organizationId: ObjectId, userId: ObjectId) 
 export async function authorizeWhatsAppLink(db: Db, config: WhatsAppConfig, link: Link) {
   if (!config.organizations.has(link.organizationId.toHexString()) || link.account !== config.account) return null;
   const [user, membership] = await Promise.all([
-    db.collection<UserDoc>("users").findOne({ _id: link.userId, deletedAt: null }),
+    db.collection<UserDoc>("users").findOne({ _id: link.userId, ...activeUserClause() }),
     activeMember(db, link.organizationId, link.userId),
   ]);
   if (!user || !membership) return null;

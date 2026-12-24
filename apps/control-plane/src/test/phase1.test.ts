@@ -3,7 +3,7 @@ import { getMongoDb } from "@/lib/db-config";
 import { acceptInvite, createInvite } from "@/lib/modules/invite/service";
 import { changeMembership } from "@/lib/modules/membership/service";
 import { createOrganization } from "@/lib/modules/organization/service";
-import { updateOrganizationStatus } from "@/lib/modules/organization/service";
+import { updateTenant } from "@/lib/modules/admin/tenants";
 import { createTeam, listTeams, updateTeam } from "@/lib/modules/team/service";
 import { adminCookie, cookieFor, freshOrg, jsonRequest } from "@/test/helpers";
 
@@ -144,7 +144,7 @@ describe("phase 1 tenant lifecycle", () => {
     await expect(again.json()).resolves.toMatchObject({ code: "ONE_ORG_ONLY" });
 
     const admin = await adminCookie();
-    const suspended = await updateOrganizationStatus(
+    const suspended = await updateTenant(
       jsonRequest(`http://localhost/api/admin/orgs/${org.orgId}`, admin, "PATCH", { status: "suspended" }),
       org.orgId,
     );

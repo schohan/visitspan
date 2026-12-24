@@ -26,7 +26,7 @@ Two apps share that database. [The control plane](apps/control-plane/) is the As
 1. Copy `apps/control-plane/.env.example` to `apps/control-plane/.env` and set `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`.
 2. Copy `apps/execution-plane/.env.example` to `apps/execution-plane/.env`. Use the same `MONGODB_URI` and `MONGODB_DB`, and set `PROCESSING_SERVICE_TOKEN`.
 3. `pnpm install`
-4. `pnpm seed`
+4. `pnpm seed` creates the indexes, roles and one superadmin with the bootstrap email and password. Running it again changes nothing. Sign in with that account and open Platform in the header to manage tenants and users.
 5. `./run` starts the web app and Python worker together. If the web app is already running, start the worker separately as shown below.
 
 Run the examples in this README from the repository root. Each app reads the `.env` in its own directory. Relative `data/` paths still resolve from the repository root in a local checkout. When the apps are deployed separately, set `VIDEO_STORAGE_DIR` and `VIDEO_ARTIFACT_DIR` to the same absolute paths in both files.

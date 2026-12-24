@@ -3,18 +3,13 @@ import { settings } from "@/lib/settings";
 import { emailEnabled } from "@/lib/mail";
 import { stripeConfig } from "@/lib/modules/billing/checkout";
 import { loadLegal } from "@/lib/site/config";
-import AppLayout from "../../../layouts/AppLayout.astro";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { getMongoDb } from "@/lib/db-config";
-import { buildSiteConfigReport, isSuperadminSession } from "@/lib/site/admin";
+import { openAdminPage } from "@/lib/modules/admin/page";
+import { buildSiteConfigReport } from "@/lib/site/admin";
 
-if (!Astro.locals.user) {
-  const query = new URLSearchParams({ next: Astro.url.pathname });
-  return Astro.redirect(`/login?${query}`);
-}
-Astro.response.headers.set("cache-control", "private, no-store");
-
-const allowed = await isSuperadminSession(Astro.locals.user);
-if (!allowed) Astro.response.status = 403;
+const allowed = await openAdminPage(Astro);
+if (allowed instanceof Response) return allowed;
 const report = allowed ? await buildSiteConfigReport(await getMongoDb()) : null;
 
 const legal = allowed ? loadLegal() : null;
@@ -34,17 +29,11 @@ function price(value: number | null | undefined): string {
 }
 ---
 
-<AppLayout title="Site and plans · Visitspan" help="admin-plans" wide>
-  <div class="grid gap-8 py-8">
-    <div class="grid gap-2">
-      <a class="ui-link w-fit text-sm" href="/app">← Workspace</a>
-      <h1 class="ui-page-title text-3xl text-ink">Site, plans, and legal pages</h1>
-    </div>
+<AdminLayout title="Site and plans" help="admin-plans" allowed={allowed}>
+    <h1 class="ui-page-title text-3xl text-ink">Site, plans, and legal pages</h1>
 
     {
-      !report ? (
-        <p class="text-sm text-accent" role="alert">Only a superadmin can view this page.</p>
-      ) : (
+      report && (
         <>
           <section class="ui-panel grid gap-3 p-5 sm:p-6" aria-labelledby="how-to-edit">
             <h2 id="how-to-edit" class="text-xl text-ink">How to change the public site</h2>
@@ -174,5 +163,4 @@ function price(value: number | null | undefined): string {
         </>
       )
     }
-  </div>
-</AppLayout>
+</AdminLayout>

@@ -3,6 +3,7 @@
   import OrganizationForm from "./OrganizationForm.svelte";
   import Billing from "./Billing.svelte";
   import Premises from "./Premises.svelte";
+  import CopyLink from "../ui/CopyLink.svelte";
   import { landingView, placeHref, readPlace, views, viewsFor, type View } from "@/lib/navigation/views";
 
   type Organization = {
@@ -370,7 +371,6 @@
         </label>
         {#if superadmin}
           <button id="new-organization" class="ui-button" type="button" onclick={() => (creating = true)}>New organization</button>
-          <a class="ui-button" href="/app/admin/plans">Site and plans</a>
         {/if}
       </div>
     </div>
@@ -386,11 +386,7 @@
         <Premises organizationId={organization.id} organizationName={organization.name} {permissions} settings={organization.settings} bind:view bind:recordingId onchanged={() => loadAccess(selectedOrg)}>
           {#snippet organizationInvite()}
             {#if adminInvitePath}
-              <section class="ui-panel grid gap-2 bg-[var(--ui-surface-subtle)] p-5 sm:p-6" aria-labelledby="new-admin-invite-label">
-                <label id="new-admin-invite-label" class="font-semibold" for="new-admin-invite">Administrator invite link</label>
-                <p class="text-sm text-muted">Copy this link and share it with the administrator.</p>
-                <input id="new-admin-invite" class="ui-field w-full max-w-2xl" value={new URL(adminInvitePath, location.origin).href} readonly onfocus={(event) => event.currentTarget.select()} />
-              </section>
+              <CopyLink label="Administrator invite link" hint="Copy this link and share it with the administrator." path={adminInvitePath} />
             {/if}
           {/snippet}
           {#snippet organizationSetup()}

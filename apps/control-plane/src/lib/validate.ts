@@ -61,6 +61,12 @@ export function slugify(input: string): string {
     .slice(0, 60);
 }
 
+/** A case-insensitive match for what someone typed, taken literally. */
+export function searchPattern(value: string | null): RegExp | null {
+  const text = (value ?? "").trim().slice(0, 100);
+  return text ? new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
+}
+
 export function pageArgs(url: URL): { limit: number; cursor: ObjectId | null } {
   const rawLimit = Number(url.searchParams.get("limit") ?? 20);
   const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.floor(rawLimit), 1), 50) : 20;

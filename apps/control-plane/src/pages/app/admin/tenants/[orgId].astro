@@ -1,0 +1,12 @@
+---
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import Tenant from "../../../../components/admin/Tenant.svelte";
+import { openAdminPage } from "@/lib/modules/admin/page";
+
+const allowed = await openAdminPage(Astro);
+if (allowed instanceof Response) return allowed;
+---
+
+<AdminLayout title="Tenant" help="admin-tenant" allowed={allowed}>
+  <Tenant client:load id={Astro.params.orgId ?? ""} />
+</AdminLayout>

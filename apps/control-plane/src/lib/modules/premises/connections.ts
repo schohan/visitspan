@@ -7,7 +7,7 @@ import { generateApiKey, hashApiKey } from "@/lib/modules/apikey/keys";
 import { findCameraForOrg } from "@/lib/features/video-processing/intake";
 import { receiveFile } from "@/lib/features/video-processing/receive";
 import { isRecord, readJson, requireObjectId } from "@/lib/validate";
-import type { UserDoc } from "@/lib/types";
+import { activeUserClause, type UserDoc } from "@/lib/types";
 import { receiveVideos } from "./videos";
 
 type Connection = {
@@ -99,8 +99,8 @@ export function syncFolder(request: Request, orgId: string) {
     const organizationId = requireObjectId(orgId);
     const link = match && await store.findOne({ organizationId, _id: new ObjectId(match[1]), digest: hashApiKey(match[2]!) });
     if (!link) throw new HttpError(401, "Invalid connection", "UNAUTHORIZED");
-    const user = await ctx.db.collection<UserDoc>("users").findOne({ _id: link.owner });
-    if (!user || user.deletedAt) throw new HttpError(403, "Inactive owner", "FORBIDDEN");
+    const user = await ctx.db.collection<UserDoc>("users").findOne({ _id: link.owner, ...activeUserClause() });
+    if (!user) throw new HttpError(403, "Inactive owner", "FORBIDDEN");
     const access = await authorizeTenant(ctx.db, orgId, { type: "user", userId: user._id, email: user.email }, "camera.manage");
     if (!access.permissions.has("apikey.create") || !access.permissions.has("apikey.revoke")) throw new HttpError(403, "Inactive connection", "FORBIDDEN");
     if (!(await consume("sync:" + link._id, 30, 60000)).ok) throw new HttpError(429, "Retry later", "RATE_LIMITED");
@@ -152,7 +152,7 @@ export function syncFolder(request: Request, orgId: string) {
 }
 
 async function verifiedOwner(db: Db, id: ObjectId) {
-  const user = await db.collection<UserDoc>("users").findOne({ _id: id, deletedAt: null });
+  const user = await db.collection<UserDoc>("users").findOne({ _id: id, ...activeUserClause() });
   if (!user || !ObjectId.isValid(user.authUserId)) return null;
   const account = await db.collection("user").findOne({
     _id: new ObjectId(user.authUserId), email: user.email, emailVerified: true,
