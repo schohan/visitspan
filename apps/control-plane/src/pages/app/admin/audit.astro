@@ -1,0 +1,12 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import Audit from "../../../components/admin/Audit.svelte";
+import { openAdminPage } from "@/lib/modules/admin/page";
+
+const allowed = await openAdminPage(Astro);
+if (allowed instanceof Response) return allowed;
+---
+
+<AdminLayout title="Audit" help="admin-audit" allowed={allowed}>
+  <Audit client:load />
+</AdminLayout>

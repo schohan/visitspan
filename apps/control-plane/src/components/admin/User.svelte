@@ -97,6 +97,7 @@
   <section class="grid gap-3" aria-labelledby="user-by">
     <h2 class="text-2xl" id="user-by">Changes they made</h2>
     <ActivityList items={detail.by} showOrganization />
+    <a class="ui-link justify-self-start text-sm" href={`/app/admin/audit#${new URLSearchParams({ person: user.email })}`}>All changes to or by this person</a>
   </section>
 {:else if !error}
   <p class="text-sm text-muted" role="status">Loading user…</p>

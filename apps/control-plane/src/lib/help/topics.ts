@@ -392,6 +392,31 @@ const topics = {
       { title: "Good to know", items: [{ text: "A superadmin cannot be suspended. Remove superadmin first." }, { text: "Anyone can create an account unless sign-up is set to invitations only. Open a tenant to invite someone or change their role." }] },
     ],
   },
+  "admin-audit": {
+    title: "Audit",
+    purpose: "For platform administrators: find out who changed what, and when, in any tenant.",
+    sections: [
+      {
+        title: "Search",
+        items: [
+          { term: "Tenant", text: "part of a name or organization ID. A complete ID finds that tenant alone." },
+          { term: "Person", text: "changes they made, and changes to their account or membership. A complete email finds that person alone." },
+          { term: "Action", text: "the kind of change, such as membership.role." },
+          { term: "From and To", text: "whole days in your own time zone." },
+        ],
+      },
+      {
+        title: "Read an entry",
+        items: [
+          { term: "Before and After", text: "only the fields that changed." },
+          { term: "Values stay hidden", text: "for cameras, recordings, visits and people, which belong to the tenant’s workspace. You see which fields were recorded." },
+          { term: "as Reviewer", text: "a superadmin made the change while acting with that role." },
+          { term: "Platform", text: "the change belongs to no tenant, such as new prices." },
+        ],
+      },
+      { title: "Good to know", items: [{ text: "Entries cannot be changed or deleted here." }] },
+    ],
+  },
   "admin-pricing": {
     title: "Pricing",
     purpose: "For platform administrators: set what each plan costs in each currency, and what its card says.",

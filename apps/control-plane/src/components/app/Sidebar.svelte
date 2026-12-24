@@ -19,6 +19,7 @@
     billing: "M3 6h18v12H3zM3 10h18M7 15h3",
     tenants: "M3 21h18M5 21V8l7-4v17M12 9h7v12M8 10h1M8 14h1M15 13h1M15 17h1",
     users: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 20.5a8 8 0 0116 0",
+    audit: "M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7",
     pricing: "M3 12V4h8l10 10-8 8zM7.5 8.5h.01",
     discounts: "M6 18L18 6M8 9.5a2 2 0 100-4 2 2 0 000 4zM16 18.5a2 2 0 100-4 2 2 0 000 4z",
     plans: "M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z",
@@ -27,6 +28,7 @@
   const platform = [
     { id: "tenants", label: "Tenants" },
     { id: "users", label: "Users" },
+    { id: "audit", label: "Audit" },
     { id: "pricing", label: "Pricing" },
     { id: "discounts", label: "Discount codes" },
     { id: "plans", label: "Public site" },

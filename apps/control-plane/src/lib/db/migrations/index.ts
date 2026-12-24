@@ -8,6 +8,7 @@ import { removeAuditInviteLinks } from "./0006-remove-audit-invite-links";
 import { discountCodes } from "./0007-discount-codes";
 import { assumedRoles } from "./0008-assumed-roles";
 import { userHistory } from "./0009-user-history";
+import { auditSearch } from "./0010-audit-search";
 
 export type Migration = { id: string; run: (db: Db) => Promise<void> };
 
@@ -26,4 +27,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { id: "0007-discount-codes", run: discountCodes },
   { id: "0008-assumed-roles", run: assumedRoles },
   { id: "0009-user-history", run: userHistory },
+  { id: "0010-audit-search", run: auditSearch },
 ];
