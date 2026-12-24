@@ -2,7 +2,7 @@ import type { Db, Filter } from "mongodb";
 import { ObjectId } from "mongodb";
 import { HttpError, json } from "@/lib/errors";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
-import { requireSuperadmin, withRequest } from "@/lib/middleware/tenant";
+import { assumedRole, requireSuperadmin, withRequest } from "@/lib/middleware/tenant";
 import { billingFor, countActiveSeats, isPlan } from "@/lib/modules/billing/seats";
 import { tierLimits } from "@/lib/modules/rbac/seed";
 import {
@@ -52,7 +52,7 @@ export function listTenants(request: Request): Promise<Response> {
 
 export function getTenant(request: Request, orgIdParam: string): Promise<Response> {
   return withRequest(request, async (ctx) => {
-    await requireSuperadmin(ctx);
+    const actor = await requireSuperadmin(ctx);
     const org = await findTenant(ctx.db, orgIdParam);
     const own = { organizationId: org._id };
     const [billing, seats, teams, memberships, invites, activity] = await Promise.all([
@@ -72,8 +72,11 @@ export function getTenant(request: Request, orgIdParam: string): Promise<Respons
     const role = new Map(roles.map((item) => [item._id.toHexString(), String(item.name)]));
     const team = new Map(teams.map((item) => [item._id.toHexString(), item.name]));
 
+    const acting = actor.type === "user" ? await assumedRole(ctx.db, actor) : null;
     return json({
       organization: publicOrganization(org),
+      // Member changes use the tenant routes, which hold an assumed role to its own permissions.
+      assumedRole: acting?.organizationId.equals(org._id) ? acting.role : null,
       billing: { limits: billing.limits, seats, teams: teams.length, managedByStripe: planIsManaged(billing) },
       members: memberships.map((item) => {
         const person = user.get(item.userId.toHexString());
@@ -98,6 +101,7 @@ export function getTenant(request: Request, orgIdParam: string): Promise<Respons
         at: iso(item.timestamp),
         action: item.action,
         by: item.actor.type === "system" ? "System" : user.get(item.actor.userId)?.email ?? "Unknown",
+        assumedRole: item.actor.assumedRole ?? null,
       })),
     });
   });

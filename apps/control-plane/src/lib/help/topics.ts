@@ -279,6 +279,29 @@ const topics = {
       },
     ],
   },
+  "assume-role": {
+    title: "Assume a role",
+    purpose: "For platform administrators: open one tenant’s workspace with the access of a role you choose.",
+    sections: [
+      {
+        title: "Open a workspace",
+        steps: [
+          "In Tenants, select Assume role beside the tenant.",
+          "Choose the role, and say why you need access.",
+          "When you are done, select Exit role in the banner at the top.",
+        ],
+      },
+      {
+        title: "Good to know",
+        items: [
+          { text: "You can do exactly what the role allows, and nothing more. To see what a reviewer sees, choose Reviewer." },
+          { text: "It ends after one hour, when you exit, or when you sign out." },
+          { text: "The visit, your reason and every change are recorded under your name." },
+          { text: "You cannot create folder connections or API keys while acting, because they would keep working after you leave." },
+        ],
+      },
+    ],
+  },
   "admin-tenants": {
     title: "Tenants",
     purpose: "For platform administrators: every organization that uses Visitspan. Find one, or set up a new customer.",
@@ -296,6 +319,7 @@ const topics = {
         items: [
           { term: "Seats", text: "people with access now, out of the number the plan allows." },
           { term: "Status", text: "only an active tenant can be used. Open a tenant to change it." },
+          { term: "Assume role", text: "opens the tenant’s workspace as someone with that role sees it, for up to an hour." },
         ],
       },
     ],
@@ -307,7 +331,7 @@ const topics = {
       {
         title: "Access",
         items: [
-          { term: "Open workspace", text: "shows the tenant’s recordings and results as its administrator sees them. Changes you make there are recorded under your name." },
+          { term: "Assume role", text: "opens the tenant’s workspace as someone with that role sees it, for up to an hour." },
           { term: "Suspend", text: "stops access for a while, for example during a dispute. Nothing is deleted." },
           { term: "Deactivate", text: "stops access when a customer leaves. Nothing is deleted, and you can activate the tenant again." },
         ],
@@ -325,6 +349,7 @@ const topics = {
           { term: "Role", text: "takes effect at once. A tenant always keeps at least one administrator." },
           { term: "Deactivate or Remove", text: "ends access to this tenant only. To block the whole account, use Users." },
           { term: "Invitations", text: "lost the link? Revoke the invitation and create another." },
+          { text: "While you act with a role in this tenant, exit it before you change people here." },
         ],
       },
     ],
@@ -340,9 +365,11 @@ const topics = {
           { term: "Reactivate", text: "lets them sign in again with the same password and role." },
           { term: "Sign out", text: "ends their sessions on every device, for example after a lost phone. They can sign in again." },
           { term: "Reset password", text: "emails them a link that works for one hour. Shown when email is on." },
+          { term: "Make superadmin", text: "lets them manage every tenant and user. Give it only to people who run the platform." },
+          { term: "Remove superadmin", text: "takes that away at once. One superadmin always stays." },
         ],
       },
-      { title: "Good to know", items: [{ text: "A superadmin cannot be suspended." }, { text: "Anyone can create an account unless sign-up is set to invitations only. Open a tenant to invite someone or change their role." }] },
+      { title: "Good to know", items: [{ text: "A superadmin cannot be suspended. Remove superadmin first." }, { text: "Anyone can create an account unless sign-up is set to invitations only. Open a tenant to invite someone or change their role." }] },
     ],
   },
   "admin-pricing": {

@@ -2,7 +2,7 @@ import { ObjectId } from "mongodb";
 import { HttpError, json, rethrowDuplicate } from "@/lib/errors";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
 import { checkUserRateLimit } from "@/lib/middleware/rate-limit";
-import { isSuperadmin, requireAuth, runTenant, withRequest } from "@/lib/middleware/tenant";
+import { assumedRole, auditActor, isSuperadmin, requireAuth, runTenant, withRequest } from "@/lib/middleware/tenant";
 import { isPlan, syncSeats } from "@/lib/modules/billing/seats";
 import { createInviteForNewAdmin } from "@/lib/modules/invite/service";
 import { assertCanJoinOrganization } from "@/lib/modules/membership/service";
@@ -172,11 +172,14 @@ export function currentProfile(request: Request): Promise<Response> {
     const organization = orgId
       ? await ctx.db.collection<OrganizationDoc>("organizations").findOne({ _id: orgId, organizationId: orgId })
       : null;
+    const superadmin = await isSuperadmin(ctx.db, actor.userId);
+    const acting = superadmin && actor.type === "user" ? await assumedRole(ctx.db, actor) : null;
     return json({
       user: { id: actor.userId.toHexString(), email: actor.email, name: user?.name ?? "" },
       organization: organization ? publicOrganization(organization) : null,
       membershipStatus: membership?.status ?? null,
-      superadmin: await isSuperadmin(ctx.db, actor.userId),
+      superadmin,
+      actingIn: acting?.organizationId.toHexString() ?? null,
     });
   });
 }
@@ -207,7 +210,7 @@ export function updateOrganization(request: Request, orgId: string): Promise<Res
       const after = { ...tenant.org, name, settings, updatedAt };
       await logAudit(ctx.db, {
         organizationId: tenant.orgId,
-        actor: { userId: tenant.actor.userId.toHexString(), type: tenant.actor.type === "apikey" ? "apikey" : "user" },
+        actor: auditActor(tenant),
         action: "org.update",
         resourceType: "organization",
         resourceId: tenant.orgId.toHexString(),

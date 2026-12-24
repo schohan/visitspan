@@ -21,6 +21,7 @@ Host scripts for installing, operating, backing up, and releasing VisitSpan with
   - [`cron.sh`](#cronsh)
   - [`prune.sh`](#prunesh)
   - [`pass.sh`](#passsh)
+  - [`superadmin.sh`](#superadminsh)
   - [`reset-env.sh`](#reset-envsh)
   - [`ports.sh`](#portssh)
   - [`compose.sh`](#composesh)
@@ -82,6 +83,7 @@ visitspan --env NAME restore --yes FILE   # restore-db.sh
 visitspan cron install           # cron.sh
 visitspan prune                  # prune.sh
 visitspan pass add EMAIL         # pass.sh
+visitspan superadmin add EMAIL   # superadmin.sh
 visitspan setup --env NAME --admin-email E   # initial-setup.sh
 visitspan reset                  # reset-env.sh
 visitspan compose ps             # compose.sh
@@ -289,6 +291,17 @@ infra/scripts/pass.sh reset you@example.com
 ```
 
 ---
+
+### `superadmin.sh`
+
+**File:** [superadmin.sh](superadmin.sh)
+
+Lists, adds or removes superadmins, who manage every tenant and user. The account must already exist. Each change writes an audit entry, and the last superadmin cannot be removed. It runs in the same place as `pass.sh`.
+
+```bash
+infra/scripts/superadmin.sh list
+infra/scripts/superadmin.sh add teammate@example.com
+```
 
 ### `reset-env.sh`
 

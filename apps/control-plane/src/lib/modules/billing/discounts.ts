@@ -46,13 +46,6 @@ const GUESSES = { limit: 10, windowMs: 10 * 60_000 };
 const codes = (db: Db) => db.collection<DiscountDoc>("discountCodes");
 const redemptions = (db: Db) => db.collection<RedemptionDoc>("discountRedemptions");
 
-export async function ensureDiscountIndexes(db: Db): Promise<void> {
-  await codes(db).createIndex({ code: 1 }, { unique: true });
-  // An organization uses a code once, and holds one unused discount at a time.
-  await redemptions(db).createIndex({ organizationId: 1, codeId: 1 }, { unique: true });
-  await redemptions(db).createIndex({ organizationId: 1 }, { name: "one_open_discount", unique: true, partialFilterExpression: { open: true } });
-}
-
 // Superadmin
 
 export function listDiscounts(request: Request): Promise<Response> {

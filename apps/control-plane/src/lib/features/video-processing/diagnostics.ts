@@ -8,7 +8,7 @@ import type { ProcessingJobDoc } from "@/lib/features/video-processing/processin
 import type { TrackDoc } from "@/lib/features/video-processing/tracks/associate";
 import type { VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
 import { resolveLocalPath } from "@/lib/load-env";
-import { permissionSet, requireAuth, resolveTenantContext, withRequest, type RequestContext } from "@/lib/middleware/tenant";
+import { accessIn, requireAuth, requirePermission, resolveTenantContext, withRequest, type RequestContext } from "@/lib/middleware/tenant";
 import type { OrganizationDoc } from "@/lib/types";
 import { pageArgs, requireObjectId } from "@/lib/validate";
 
@@ -219,9 +219,9 @@ async function workspaceResponse(
     const actor = await requireAuth(ctx);
     if (actor.type !== "user") throw new HttpError(403, "Workspace session required", "INSUFFICIENT_PERMISSION");
     const { org } = await resolveTenantContext(ctx.db, orgId, actor);
-    const permissions = await permissionSet(ctx.db, actor, org._id);
-    if (permission && !permissions.has(permission)) throw new HttpError(403, "Missing permission", "INSUFFICIENT_PERMISSION");
-    return run(ctx, org, permissions);
+    const access = await accessIn(ctx.db, actor, org._id);
+    requirePermission(access, permission);
+    return run(ctx, org, access.permissions);
   });
   response.headers.set("cache-control", "private, no-store");
   return response;

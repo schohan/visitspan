@@ -31,11 +31,13 @@ describe("workspace navigation", () => {
       const row = await (await getMongoDb()).collection("users").findOne({ email });
       return { id: String(row!.authUserId), email };
     };
-    const owner = await navigationFor(await user(org.email), other.orgId);
+    const owner = await navigationFor(await user(org.email), other.orgId, "");
     expect(owner).toMatchObject({ org: org.orgId, orgName: "navigation", superadmin: false });
     expect(owner.permissions).toContain("billing.manage");
-    expect(await navigationFor(await user("admin@visitspan.test"), other.orgId)).toMatchObject({ org: other.orgId, superadmin: true });
-    expect(await navigationFor(null, org.orgId)).toMatchObject({ org: "", permissions: [], superadmin: false });
+    // A superadmin gets the platform pages, and a workspace only once they assume a role.
+    const admin = await navigationFor(await user("admin@visitspan.test"), other.orgId, "a-session");
+    expect(admin).toEqual({ org: "", orgName: "", permissions: [], superadmin: true, acting: null });
+    expect(await navigationFor(null, org.orgId, "")).toMatchObject({ org: "", permissions: [], superadmin: false });
   });
 
   it("lands on a view the person can open", () => {

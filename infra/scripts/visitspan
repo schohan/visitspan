@@ -48,6 +48,8 @@ Data
 Accounts
   pass add EMAIL [--name NAME]      Create a sign-in account.
   pass reset EMAIL                  Set a new password. Use ssh -t for the prompt.
+  superadmin list                   Who manages every tenant and user.
+  superadmin add|remove EMAIL       Give or take away that access. The account must exist.
 
 Install
   setup --env NAME --admin-email EMAIL [...]
@@ -96,6 +98,7 @@ case $cmd in
   restore-files) exec "$scripts_dir/restore-files.sh" "$@" ;;
   cron) exec "$scripts_dir/cron.sh" "$@" ;;
   pass) exec "$scripts_dir/pass.sh" "$@" ;;
+  superadmin) exec "$scripts_dir/superadmin.sh" "$@" ;;
   reset) exec "$scripts_dir/reset-env.sh" "$@" ;;
   compose) exec "$scripts_dir/compose.sh" "$@" ;;
   ports) exec "$scripts_dir/ports.sh" "$@" ;;

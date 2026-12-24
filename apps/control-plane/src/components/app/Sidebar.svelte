@@ -33,7 +33,7 @@
   ];
 
   const place = $derived(shell.place ?? { ...initial, view });
-  const known = $derived(initial.superadmin || place.org !== "");
+  const known = $derived(place.org !== "");
   const allowed = $derived(viewsFor(place.permissions));
 
   function section(name: "workspace" | "organization"): Item[] {
@@ -43,12 +43,14 @@
   }
 
   const sections = $derived([
-    { id: "workspace", label: "Workspace", items: known ? section("workspace") : [{ id: "start", label: "Get started", href: "/app", current: path === "/app" }] },
+    { id: "workspace", label: "Workspace", items: known ? section("workspace")
+      // A superadmin works from the platform pages until they assume a role.
+      : initial.superadmin ? [] : [{ id: "start", label: "Get started", href: "/app", current: path === "/app" }] },
     { id: "organization", label: "Organization", items: known ? section("organization") : [] },
     { id: "platform", label: "Platform", items: initial.superadmin ? platform.map((page): Item => {
       const href = `/app/admin/${page.id}`;
       return { id: page.id, label: page.label, href, current: path === href || path.startsWith(`${href}/`) };
-    }) : [] },
+    }).toSpliced(1, 0, { id: "start", label: "New tenant", href: "/app/admin/tenants?new=1", current: false }) : [] },
   ].filter((item) => item.items.length > 0));
 
   function follow(event: MouseEvent, item: Item) {

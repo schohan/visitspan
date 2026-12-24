@@ -1,8 +1,11 @@
 import type { Db } from "mongodb";
 import { getAuth } from "@/lib/auth";
+import { logInfo } from "@/lib/log";
 import { logAudit } from "@/lib/middleware/audit";
+import { isSuperadmin } from "@/lib/middleware/tenant";
+import { grantSuperadmin } from "@/lib/modules/admin/superadmins";
 import { HttpError } from "@/lib/errors";
-import { isMigrated, runMigrations } from "@/lib/modules/rbac/migrate";
+import { isMigrated, runMigrations } from "@/lib/db/migrate";
 import { seedPlatform } from "@/lib/modules/rbac/seed";
 import { settings } from "@/lib/settings";
 import type { UserDoc } from "@/lib/types";
@@ -37,8 +40,14 @@ async function getMongoAndBoot(): Promise<void> {
   }
 }
 
-export async function runBoot(db: Db): Promise<void> {
-  await runMigrations(db);
+/** Everything a database needs before the app can use it. Safe to run again. */
+export async function runBoot(db: Db, report?: (line: string) => void): Promise<void> {
+  await runMigrations(db, { report });
+  await runSeeds(db);
+}
+
+/** Roles, permissions, plan limits and the first superadmin. */
+export async function runSeeds(db: Db): Promise<void> {
   await seedPlatform(db);
   await ensureSuperadmin(db);
 }
@@ -52,9 +61,15 @@ async function ensureSuperadmin(db: Db): Promise<void> {
     organizationId: null,
     status: { $nin: ["deactivated", "deleted"] },
   });
-  if (existing) return;
-
   const email = settings.bootstrapEmail;
+  if (existing) {
+    const named = email ? await db.collection<UserDoc>("users").findOne({ email }) : null;
+    if (email && !(named && await isSuperadmin(db, named._id))) {
+      logInfo({ code: "BOOTSTRAP_ADMIN_UNUSED", msg: "BOOTSTRAP_ADMIN_EMAIL is not a superadmin. It only applies while there is none. Use the superadmin command to add one." });
+    }
+    return;
+  }
+
   const password = settings.bootstrapPassword;
   if (!email || !password) {
     throw new Error("BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD are required when no superadmin exists");
@@ -63,12 +78,7 @@ async function ensureSuperadmin(db: Db): Promise<void> {
   const { user, created } = await ensureSuperadminAccount(db, email, password);
 
   // Only reached when nobody holds the role, so this also restores a removed membership.
-  const now = new Date();
-  await db.collection("memberships").updateOne(
-    { userId: user._id, organizationId: null, teamId: null },
-    { $set: { roleId: role._id, status: "active", deletedAt: null, updatedAt: now }, $setOnInsert: { createdAt: now } },
-    { upsert: true },
-  );
+  await grantSuperadmin(db, user._id);
   await logAudit(db, {
     organizationId: null,
     actor: { userId: user._id.toHexString(), type: "system" },

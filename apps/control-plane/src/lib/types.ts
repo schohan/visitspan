@@ -226,7 +226,8 @@ export type ApiKeyDoc = {
 
 export type AuditDoc = {
   organizationId: ObjectId | null;
-  actor: { userId: string; type: "user" | "system" | "apikey" };
+  /** `assumedRole` is set when a superadmin made the change while acting with that role. */
+  actor: { userId: string; type: "user" | "system" | "apikey"; assumedRole?: RoleName };
   action: string;
   resourceType: string;
   resourceId: string;
@@ -234,6 +235,17 @@ export type AuditDoc = {
   after: unknown;
   metadata: { ip: string; userAgent: string; correlationId: string };
   timestamp: Date;
+};
+
+/** The role a superadmin is acting with in one organization. It belongs to one sign-in, so signing out ends it. */
+export type AssumedRoleDoc = {
+  /** The Better Auth session. */
+  _id: string;
+  userId: ObjectId;
+  organizationId: ObjectId;
+  role: RoleName;
+  startedAt: Date;
+  expiresAt: Date;
 };
 
 /** Accounts that may use the app. Every check of who a person is goes through this. */

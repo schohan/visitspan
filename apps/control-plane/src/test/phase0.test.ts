@@ -5,7 +5,7 @@ import { getMongoDb, setMongoDb } from "@/lib/db-config";
 import { runBoot } from "@/lib/boot";
 import { aliveResponse, readyResponse } from "@/lib/modules/health/health";
 import { assertRoleMutable } from "@/lib/boot";
-import { isMigrated } from "@/lib/modules/rbac/migrate";
+import { isMigrated } from "@/lib/db/migrate";
 import { listTeams } from "@/lib/modules/team/service";
 import { HttpError } from "@/lib/errors";
 

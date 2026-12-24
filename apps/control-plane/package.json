@@ -15,7 +15,12 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "test:staging": "playwright test --config playwright.staging.config.ts",
-    "seed": "node --import tsx src/scripts/bootstrap.ts",
+    "initdb": "node --import tsx src/scripts/db.ts init",
+    "db:migrate": "node --import tsx src/scripts/db.ts migrate",
+    "db:status": "node --import tsx src/scripts/db.ts status",
+    "db:seed": "node --import tsx src/scripts/db.ts seed",
+    "seed": "node --import tsx src/scripts/db.ts init",
+    "superadmin": "node --import tsx src/scripts/superadmin.ts",
     "reporting-worker": "node --import tsx src/reporting-worker.ts"
   },
   "dependencies": {

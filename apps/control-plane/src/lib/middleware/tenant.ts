@@ -6,11 +6,15 @@ import { logError, logInfo } from "@/lib/log";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
 import { checkRateLimit, checkUserRateLimit } from "@/lib/middleware/rate-limit";
 import { hashApiKey } from "@/lib/modules/apikey/keys";
-import { PERMISSIONS, activeMembershipClause, activeUserClause, type OrganizationDoc, type UserDoc } from "@/lib/types";
+import {
+  PERMISSIONS, activeMembershipClause, activeUserClause,
+  type AssumedRoleDoc, type AuditDoc, type OrganizationDoc, type PermissionKey, type RoleName, type UserDoc,
+} from "@/lib/types";
 import { parseObjectId } from "@/lib/validate";
 
 export type Actor =
-  | { type: "user"; userId: ObjectId; email: string; permissionsHint?: undefined }
+  /** `sessionId` is missing for background work, which runs for a person who is not there. */
+  | { type: "user"; userId: ObjectId; email: string; sessionId?: string }
   | { type: "apikey"; userId: ObjectId; email: string; apiKeyId: ObjectId; grants: string[] };
 
 export type RequestContext = {
@@ -23,8 +27,21 @@ export type TenantContext = RequestContext & {
   actor: Actor;
   orgId: ObjectId;
   org: OrganizationDoc;
+} & Access;
+
+/** What a person may do in one organization. */
+export type Access = {
   permissions: Set<string>;
+  /** The role a superadmin is acting with here. */
+  assumedRole: RoleName | null;
+  /** A superadmin who has not assumed a role here. They manage who gets in, from the platform pages. */
+  platform: boolean;
+  /** False for a superadmin who has no role here at all, so they are asked to assume one. */
+  inside: boolean;
 };
+
+/** All a superadmin can do in an organization before assuming a role: manage who gets in. */
+const PLATFORM_PERMISSIONS: readonly PermissionKey[] = ["member.invite", "member.manage"];
 
 export async function withRequest(
   request: Request,
@@ -71,7 +88,7 @@ export async function requireAuth(ctx: RequestContext): Promise<Actor> {
     ...activeUserClause(),
   });
   if (!user) throw new HttpError(401, "Sign in required", "UNAUTHORIZED");
-  return { type: "user", userId: user._id, email: user.email };
+  return { type: "user", userId: user._id, email: user.email, sessionId: session.session.id };
 }
 
 async function authenticateApiKey(db: Db, raw: string): Promise<Actor> {
@@ -134,25 +151,47 @@ export async function rolePermissions(db: Db, roleIds: ObjectId[]): Promise<Set<
   return new Set(permissions.map((permission) => String(permission.key)));
 }
 
-export async function permissionSet(db: Db, actor: Actor, orgId: ObjectId): Promise<Set<string>> {
-  const held = await heldPermissions(db, actor.userId, orgId);
-  if (actor.type === "apikey") {
-    return new Set(actor.grants.filter((key) => held.has(key)));
-  }
-  return held;
+export async function accessIn(db: Db, actor: Actor, orgId: ObjectId): Promise<Access> {
+  const access = await heldAccess(db, actor, orgId);
+  if (actor.type !== "apikey") return access;
+  return { ...access, permissions: new Set(actor.grants.filter((key) => access.permissions.has(key))) };
 }
 
-async function heldPermissions(db: Db, userId: ObjectId, orgId: ObjectId): Promise<Set<string>> {
-  if (await isSuperadmin(db, userId)) {
-    const rows = await db.collection("permissions").find({ key: { $in: [...PERMISSIONS] } }).toArray();
-    return new Set(rows.map((row) => String(row.key)));
+async function heldAccess(db: Db, actor: Actor, orgId: ObjectId): Promise<Access> {
+  const none = { assumedRole: null, platform: false, inside: true };
+  const superadmin = await isSuperadmin(db, actor.userId);
+  if (superadmin && (actor.type === "apikey" || !actor.sessionId)) {
+    // Keys and folder connections a superadmin made keep working. Each has its own limits.
+    return { ...none, permissions: new Set(PERMISSIONS) };
+  }
+  if (superadmin && actor.type === "user") {
+    const assumed = await assumedRole(db, actor);
+    if (assumed?.organizationId.equals(orgId)) {
+      // Exactly what that role allows, so the superadmin sees what its holder sees.
+      const role = await db.collection("roles").findOne({ name: assumed.role });
+      return { permissions: role ? await rolePermissions(db, [role._id]) : new Set(), assumedRole: assumed.role, platform: false, inside: true };
+    }
   }
   const memberships = await db
     .collection("memberships")
-    .find({ userId, organizationId: orgId, ...activeMembershipClause() })
+    .find({ userId: actor.userId, organizationId: orgId, ...activeMembershipClause() })
     .toArray();
-  if (memberships.length === 0) return new Set();
-  return rolePermissions(db, memberships.map((membership) => membership.roleId as ObjectId));
+  const permissions = memberships.length > 0
+    ? await rolePermissions(db, memberships.map((membership) => membership.roleId as ObjectId))
+    : new Set<string>();
+  if (!superadmin) return { ...none, permissions };
+  return { assumedRole: null, platform: true, inside: memberships.length > 0, permissions: new Set([...permissions, ...PLATFORM_PERMISSIONS]) };
+}
+
+/** The role this sign-in is acting with. MongoDB deletes old ones late, so the time is checked here. */
+export async function assumedRole(db: Db, who: { userId: ObjectId; sessionId?: string }): Promise<AssumedRoleDoc | null> {
+  if (!who.sessionId) return null;
+  return db.collection<AssumedRoleDoc>("assumedRoles").findOne({ _id: who.sessionId, userId: who.userId, expiresAt: { $gt: new Date() } });
+}
+
+/** Keys and connections work long after the visit ends, so the tenant's own people make them. */
+export function refuseWhileActing(tenant: Access): void {
+  if (tenant.assumedRole) throw new HttpError(403, "You cannot create this while acting in a role. Ask someone in the organization to do it.", "NOT_WHILE_ACTING");
 }
 
 export async function isSuperadmin(db: Db, userId: ObjectId): Promise<boolean> {
@@ -193,11 +232,20 @@ export async function runTenant(
 
 export async function authorizeTenant(db: Db, orgIdParam: string, actor: Actor, permission: string) {
   const { org } = await resolveTenantContext(db, orgIdParam, actor);
-  const permissions = await permissionSet(db, actor, org._id);
-  if (!permissions.has(permission)) {
-    throw new HttpError(403, "Missing permission", "INSUFFICIENT_PERMISSION");
-  }
-  return { actor, orgId: org._id, org, permissions };
+  const access = await accessIn(db, actor, org._id);
+  requirePermission(access, permission);
+  return { actor, orgId: org._id, org, ...access };
+}
+
+export function requirePermission(access: Access, permission: string | null): void {
+  if (permission !== null && access.permissions.has(permission)) return;
+  if (!access.inside) throw new HttpError(403, "Assume a role to open this organization", "ROLE_REQUIRED");
+  if (permission !== null) throw new HttpError(403, "Missing permission", "INSUFFICIENT_PERMISSION");
+}
+
+/** Who made a change, for its audit record. */
+export function auditActor({ actor, assumedRole }: Pick<TenantContext, "actor" | "assumedRole">): AuditDoc["actor"] {
+  return { userId: actor.userId.toHexString(), type: actor.type, ...(assumedRole ? { assumedRole } : {}) };
 }
 
 export async function auditMutation(
@@ -210,10 +258,7 @@ export async function auditMutation(
 ): Promise<void> {
   await logAudit(tenant.db, {
     organizationId: tenant.orgId,
-    actor: {
-      userId: tenant.actor.userId.toHexString(),
-      type: tenant.actor.type === "apikey" ? "apikey" : "user",
-    },
+    actor: auditActor(tenant),
     action,
     resourceType,
     resourceId,

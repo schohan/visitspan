@@ -584,3 +584,22 @@ send_alert() {
       ;;
   esac
 }
+
+# Run one of the app's own command-line scripts. On a deployed host it runs in
+# the running control-plane container, so the host needs no Node. With no env
+# file or no running container it runs from the checkout.
+run_app_script() {
+  local cid tty=(-T)
+  if [[ -f "$env_file" ]] && docker info >/dev/null 2>&1; then
+    load_env
+    apply_defaults
+    announce_environment
+    cid=$(compose ps -q control-plane 2>/dev/null | head -n 1 || true)
+    if [[ -n "$cid" ]]; then
+      [[ -t 0 ]] && tty=()
+      exec "$scripts_dir/compose.sh" exec ${tty[@]+"${tty[@]}"} control-plane node --import tsx "$@"
+    fi
+  fi
+  cd "$root_dir/apps/control-plane" || exit 1
+  exec node --import tsx "$@"
+}

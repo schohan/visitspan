@@ -4,6 +4,7 @@ import { HttpError, json } from "@/lib/errors";
 import { emailEnabled, mailConfig } from "@/lib/mail";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
 import { isSuperadmin, requireSuperadmin, withRequest } from "@/lib/middleware/tenant";
+import { grantSuperadmin, removeSuperadmin } from "@/lib/modules/admin/superadmins";
 import { iso, type MembershipDoc, type OrganizationDoc, type UserDoc } from "@/lib/types";
 import { isRecord, pageArgs, readJson, requireObjectId, searchPattern } from "@/lib/validate";
 
@@ -12,6 +13,8 @@ const ACTIONS = {
   reactivate: "user.reactivate",
   sign_out: "user.sign_out",
   reset_password: "user.password_reset_request",
+  add_superadmin: "user.superadmin_add",
+  remove_superadmin: "user.superadmin_remove",
 } as const;
 
 export function listUsers(request: Request): Promise<Response> {
@@ -69,10 +72,23 @@ export function changeUser(request: Request, userIdParam: string): Promise<Respo
     const user = await users.findOne({ _id: requireObjectId(userIdParam, "INVALID_USER_ID"), deletedAt: null });
     if (!user) throw new HttpError(404, "User not found", "USER_NOT_FOUND");
 
+    const wasSuperadmin = await isSuperadmin(ctx.db, user._id);
+    let superadmin = wasSuperadmin;
+    if (action === "add_superadmin") {
+      if (user.suspendedAt) throw new HttpError(409, "Reactivate this account first", "ACCOUNT_SUSPENDED");
+      await grantSuperadmin(ctx.db, user._id);
+      superadmin = true;
+    }
+    if (action === "remove_superadmin") {
+      if (!wasSuperadmin) throw new HttpError(409, "This person is not a superadmin", "NOT_SUPERADMIN");
+      await removeSuperadmin(ctx.db, user._id);
+      superadmin = false;
+    }
+
     let suspendedAt = user.suspendedAt ?? null;
     if (action === "suspend") {
       // Otherwise the platform could end up with nobody able to run it.
-      if (await isSuperadmin(ctx.db, user._id)) throw new HttpError(409, "A superadmin cannot be suspended", "SUPERADMIN_PROTECTED");
+      if (wasSuperadmin) throw new HttpError(409, "A superadmin cannot be suspended", "SUPERADMIN_PROTECTED");
       suspendedAt ??= new Date();
     }
     if (action === "reactivate") suspendedAt = null;
@@ -93,10 +109,10 @@ export function changeUser(request: Request, userIdParam: string): Promise<Respo
       action: ACTIONS[action],
       resourceType: "user",
       resourceId: user._id.toHexString(),
-      before: { suspendedAt: iso(user.suspendedAt) },
-      after: { suspendedAt: iso(suspendedAt) },
+      before: { suspendedAt: iso(user.suspendedAt), superadmin: wasSuperadmin },
+      after: { suspendedAt: iso(suspendedAt), superadmin },
       metadata: requestMeta(ctx.request, ctx.requestId),
     });
-    return json({ user: { id: user._id.toHexString(), suspendedAt: iso(suspendedAt) } });
+    return json({ user: { id: user._id.toHexString(), suspendedAt: iso(suspendedAt), superadmin } });
   });
 }

@@ -43,7 +43,14 @@
     document.getElementById("new-tenant")?.focus();
   }
 
-  onMount(() => void load());
+  onMount(() => {
+    // The navigation links straight to the form.
+    const url = new URL(location.href);
+    creating = url.searchParams.has("new");
+    url.searchParams.delete("new");
+    if (creating) history.replaceState(history.state, "", url);
+    void load();
+  });
 </script>
 
 {#if creating}
@@ -85,9 +92,9 @@
 
   {#if items.length > 0}
     <div class="ui-panel overflow-x-auto">
-      <table class="w-full min-w-[42rem] text-left text-sm">
+      <table class="w-full min-w-[48rem] text-left text-sm">
         <thead class="border-b border-line text-xs tracking-wide text-muted uppercase">
-          <tr><th class="px-4 py-3">Name</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Plan</th><th class="px-4 py-3">Seats</th><th class="px-4 py-3">Created</th></tr>
+          <tr><th class="px-4 py-3">Name</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Plan</th><th class="px-4 py-3">Seats</th><th class="px-4 py-3">Created</th><th class="px-4 py-3">Actions</th></tr>
         </thead>
         <tbody class="divide-y divide-line">
           {#each items as item (item.id)}
@@ -97,6 +104,9 @@
               <td class="px-4 py-3 capitalize">{item.plan}</td>
               <td class="px-4 py-3">{item.seats} of {item.maxSeats}</td>
               <td class="px-4 py-3">{day(item.createdAt)}</td>
+              <td class="px-4 py-3">
+                {#if item.status === "active"}<a class="ui-link whitespace-nowrap" href={`/app?org=${item.id}`} aria-label={`Assume role in ${item.name}`}>Assume role</a>{/if}
+              </td>
             </tr>
           {/each}
         </tbody>

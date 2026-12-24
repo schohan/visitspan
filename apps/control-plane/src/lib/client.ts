@@ -29,6 +29,13 @@ export const roles = [
   { id: "viewer", label: "Viewer" },
 ] as const;
 
-export const roleLabel = (id: string): string => roles.find((role) => role.id === id)?.label ?? id.replace(/_/g, " ");
+/** Every role a superadmin can act with, including the ones given inside a team. */
+export const assumableRoles = [
+  ...roles,
+  { id: "team_admin", label: "Team administrator" },
+  { id: "team_member", label: "Team member" },
+] as const;
+
+export const roleLabel = (id: string): string => assumableRoles.find((role) => role.id === id)?.label ?? id.replace(/_/g, " ");
 
 export const day = (value: string | null): string => (value ? new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" }) : "");

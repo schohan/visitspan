@@ -75,7 +75,7 @@ Pass `--no-cron` on disposable environments that should not schedule backups.
 4. Starts the reporting worker only when the WhatsApp settings in the env file are complete. A fresh env file leaves them empty, so the worker stays stopped.
 5. Installs three cron jobs: a nightly backup, a health check every five minutes, and a weekly image prune. See [Operate](operate.md#scheduled-jobs).
 
-The script prints the bootstrap admin email and password. The password is also stored in `~/visitspan/.env`. It is used only while the database has no superadmin. Copy it to a password manager during this run. The account can sign in at once, without a verification email. It manages tenants and users under Platform in the header.
+The script prints the bootstrap admin email and password. The password is also stored in `~/visitspan/.env`. It is used only while the database has no superadmin. Copy it to a password manager during this run. The account can sign in at once, without a verification email. It manages tenants and users under Platform in the navigation.
 
 ## Start the first release
 

@@ -5,11 +5,12 @@ import { runBoot } from "@/lib/boot";
 import { getMongoDb } from "@/lib/db-config";
 import { resetRateLimiter } from "@/lib/middleware/rate-limit";
 import { getTenant, listTenants, updateTenant } from "@/lib/modules/admin/tenants";
+import { grantSuperadmin, removeSuperadmin, superadminIds } from "@/lib/modules/admin/superadmins";
 import { changeUser, listUsers } from "@/lib/modules/admin/users";
 import { hashApiKey } from "@/lib/modules/apikey/keys";
 import { acceptInvite, createInvite, revokeInvite } from "@/lib/modules/invite/service";
 import { changeMembership } from "@/lib/modules/membership/service";
-import { createOrganization, currentProfile } from "@/lib/modules/organization/service";
+import { createOrganization, currentProfile, getAccess } from "@/lib/modules/organization/service";
 import { isSuperadminSession } from "@/lib/site/admin";
 import { adminCookie, cookieFor, freshOrg, jsonRequest } from "@/test/helpers";
 
@@ -232,6 +233,37 @@ describe("users", () => {
     expect((await act(admin, String(new ObjectId()), "suspend")).status).toBe(404);
     const authUser = await (await getMongoDb()).collection("user").findOne({ email: "admin@visitspan.test" });
     expect(await isSuperadminSession({ id: String(authUser!._id), email: "admin@visitspan.test" } as never)).toBe(true);
+  });
+
+  it("makes and removes superadmins, but always keeps one", async () => {
+    const admin = await adminCookie();
+    const org = await freshOrg("promote");
+    const id = await idOf(org.email);
+    const first = await idOf("admin@visitspan.test");
+    expect((await act(org.cookie, id, "add_superadmin")).status).toBe(403);
+    const last = await act(admin, first, "remove_superadmin");
+    await expect(last.json()).resolves.toMatchObject({ code: "LAST_SUPERADMIN" });
+    expect((await act(admin, id, "remove_superadmin")).status).toBe(409);
+
+    expect((await (await act(admin, id, "add_superadmin")).json()).user).toMatchObject({ superadmin: true });
+    expect((await listUsers(jsonRequest(`${base}/admin/users`, org.cookie, "GET"))).status).toBe(200);
+    // Their own organization still works as it did.
+    const own = await getAccess(jsonRequest(`${base}/orgs/${org.orgId}`, org.cookie, "GET"), org.orgId);
+    expect((await own.json()).permissions).toContain("billing.manage");
+
+    // Two people removing each other at once cannot leave nobody.
+    await Promise.all([act(admin, id, "remove_superadmin"), act(org.cookie, first, "remove_superadmin")]);
+    const db = await getMongoDb();
+    const left = await superadminIds(db);
+    expect(left.length).toBeGreaterThan(0);
+    await grantSuperadmin(db, new ObjectId(first));
+    await removeSuperadmin(db, new ObjectId(id));
+    expect((await listUsers(jsonRequest(`${base}/admin/users`, org.cookie, "GET"))).status).toBe(403);
+    const actions = await db.collection("auditLogs").find({ resourceId: id }).map((row) => row.action).toArray();
+    expect(actions[0]).toBe("user.superadmin_add");
+
+    await act(admin, id, "suspend");
+    expect((await act(admin, id, "add_superadmin")).status).toBe(409);
   });
 
   it("emails a reset link when email is on", async () => {

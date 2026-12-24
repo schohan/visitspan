@@ -7,6 +7,7 @@ Real users or data: no.
 
 - Run: `./run` (first-time setup is in `README.md`)
 - Check: `./check` (types, tests, build, lint, scripts). `./check browser` runs the main journeys in a real browser. `./check all` adds the image builds and scans, as CI does
+- Database: `pnpm db:status`, `pnpm db:migrate`, `pnpm initdb`. How to add a migration: `docs/migrations.md`
 - Release and roll back: `infra/playbook/release.md`
 
 ## Where things live
@@ -14,6 +15,7 @@ Real users or data: no.
 - `apps/control-plane/`: the Astro and Svelte web app, in TypeScript
   - `src/lib/features/<feature>/`: product features
   - `src/lib/modules/<module>/`: organizations, invites, roles, premises, billing
+  - `src/lib/db/migrations/`: database changes, one numbered file each
   - `src/lib/navigation/views.ts`: the workspace views, their order and the permissions they need
   - `src/lib/help/topics.ts`: the text behind the help icon. When a page changes, update its topic
   - `src/pages/api/`: thin routes. They call a service in `src/lib/`

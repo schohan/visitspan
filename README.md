@@ -26,10 +26,12 @@ Two apps share that database. [The control plane](apps/control-plane/) is the As
 1. Copy `apps/control-plane/.env.example` to `apps/control-plane/.env` and set `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD`.
 2. Copy `apps/execution-plane/.env.example` to `apps/execution-plane/.env`. Use the same `MONGODB_URI` and `MONGODB_DB`, and set `PROCESSING_SERVICE_TOKEN`.
 3. `pnpm install`
-4. `pnpm seed` creates the indexes, roles and one superadmin with the bootstrap email and password. Running it again changes nothing. Sign in with that account and open Platform in the header to manage tenants and users.
+4. `pnpm initdb` creates the indexes, roles and one superadmin with the bootstrap email and password. Running it again changes nothing. Sign in with that account and use Platform in the navigation to manage tenants and users. Changing the bootstrap email later has no effect: use `pnpm superadmin add EMAIL` to make another existing account a superadmin.
 5. `./run` starts the web app and Python worker together. If the web app is already running, start the worker separately as shown below.
 
 Run the examples in this README from the repository root. Each app reads the `.env` in its own directory. Relative `data/` paths still resolve from the repository root in a local checkout. When the apps are deployed separately, set `VIDEO_STORAGE_DIR` and `VIDEO_ARTIFACT_DIR` to the same absolute paths in both files.
+
+Database changes are numbered migrations. `pnpm db:status` shows which have run, and `pnpm db:migrate` runs the rest. See [database migrations](docs/migrations.md).
 
 `GET /api/health` returns 200 while the web app is running. `GET /api/ready` returns 200 only when MongoDB answers and every migration has been applied. Neither needs a session.
 

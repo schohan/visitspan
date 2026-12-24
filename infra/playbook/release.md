@@ -19,7 +19,7 @@ Release to staging first. Then give production the same commit.
 1. Moves the server's checkout to that commit, so the scripts and `compose.yaml` match the images.
 2. Starts MongoDB if needed and takes a **database backup** into `~/visitspan/data/backups`. Migrations are not reversible, so this archive is the way back. A failed backup stops the deploy before anything changes. `--skip-backup` skips it.
 3. Tags the running `:current` images as `:previous`, and pulls the new ones as `:current` and `:<commit>`.
-4. Runs migrations. The web app never runs them itself, and is not ready until they are done.
+4. Runs [migrations](../../docs/migrations.md), printing each one as it finishes. The web app never runs them itself, and is not ready until they are done.
 5. Recreates the application containers and waits for `/api/ready`, on this host and at `BETTER_AUTH_URL`.
 6. Appends the release id to `~/visitspan/data/releases.log`.
 7. Removes release images older than the newest `IMAGE_KEEP` (default 5), dangling layers, and week-old build cache.

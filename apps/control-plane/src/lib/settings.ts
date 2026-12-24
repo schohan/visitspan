@@ -110,6 +110,16 @@ export function settingsProblems(source: Source = process.env): string[] {
   return problems;
 }
 
+/** Why a command meant for a developer's own database must not change this one. Null when it may. */
+export function localDatabaseProblem(source: Source = process.env): string | null {
+  const environment = environmentOf(source);
+  const database = source.MONGODB_DB?.trim() || "visitspan";
+  const hosts = /^mongodb(?:\+srv)?:\/\/(?:[^/@]*@)?([^/?]+)/.exec(source.MONGODB_URI?.trim() ?? "")?.[1]?.split(",") ?? [];
+  const here = hosts.length > 0 && hosts.every((host) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host));
+  if (environment === "development" && !database.endsWith("-staging") && (here || /-(dev|test)$/.test(database))) return null;
+  return `This command is for a development database, and ${database} does not look like one. On a server, \`visitspan deploy\` takes a backup and runs the migrations.`;
+}
+
 export function assertSettings(): void {
   const problems = settingsProblems();
   if (problems.length > 0) throw new Error(`Visitspan cannot start:\n- ${problems.join("\n- ")}`);
