@@ -4,10 +4,15 @@ import { json } from "@/lib/errors";
 import { VideoCollections } from "@/lib/features/video-processing/collections";
 import type { ProcessingJobDoc } from "@/lib/features/video-processing/processing-job/jobs";
 import type { VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
+import { openRanges, type OpeningHours, type Range } from "@/lib/features/reporting-assistant/time";
 import { runTenant, withRequest } from "@/lib/middleware/tenant";
 import { PremisesCollections, type CameraDoc, type LocationDoc } from "@/lib/modules/premises/documents";
 
-export type Range = { start: Date; end: Date };
+/** The gaps that matter: while the place is closed, no footage is expected. */
+export function openGaps(from: Date, until: Date, ranges: Range[], timezone: string, hours: OpeningHours): Range[] {
+  return openRanges(from, until, timezone, hours).flatMap((open) =>
+    recordingGaps(open.start < from ? from : open.start, open.end > until ? until : open.end, ranges));
+}
 
 export function recordingGaps(windowStart: Date, windowEnd: Date, ranges: Range[]): Range[] {
   if (!(windowEnd > windowStart)) return [];
@@ -44,7 +49,8 @@ export async function buildCoverage(db: Db, organizationId: ObjectId, window: { 
     const ownJobs = jobs.filter((job) => job.cameraId.equals(camera._id));
     const ready = ownFiles.filter((file) => (file.status ?? "ready") === "ready" && file.sourceEnd);
     const ranges = ready.map((file) => ({ start: file.sourceStart, end: file.sourceEnd as Date }));
-    const gaps = camera.status === "active" ? recordingGaps(from, to, ranges) : [];
+    const gaps = camera.status === "active"
+      ? openGaps(from, to, ranges, location?.timezone ?? "UTC", location?.configuration?.operatingHours) : [];
     const completed = ownJobs.filter((job) => job.status === "completed" && job.completedAt);
     const last = completed.sort((left, right) => (right.completedAt?.getTime() ?? 0) - (left.completedAt?.getTime() ?? 0))[0];
     return {

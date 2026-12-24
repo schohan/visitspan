@@ -60,6 +60,18 @@ Not built: deleting an organization or account.
 
 Video processing. Astro creates the `videoFiles` and `processingJobs` documents. The Python worker claims queued jobs and writes `frameIndex`, `tracks`, `crossings`, `personEvents`, and `visits`. The TypeScript modules under `apps/control-plane/src/lib/features/video-processing/` define that contract.
 
+## Traffic numbers
+
+`src/lib/modules/premises/traffic.ts` is the only place that counts entries and exits. The Dashboard, the daily report, reporting chat and `GET /api/orgs/:orgId/analytics/traffic` all read it, so they agree. The route takes `locationId` and `period`, such as `today` or `from 2026-10-01 to 2026-10-07`, in the location's time zone.
+
+- Unknown is `null` with a reason, never 0.
+- Coverage compares processed footage with the location's opening hours, or the whole day if none are set.
+- Counts outlive their footage. They go when the event limit removes them, or when a person deletes the recording.
+- People inside is entries minus exits since opening, up to the last time every door has footage. It is marked `atLeast` when people were already inside.
+- Average stay is the average exit time minus the average entry time. It needs opening hours, a finished day, footage from every door, and entries within 10% of exits. A place that never closes gets no figure. It is never one person's stay.
+
+The older `analytics/occupancy`, `entries`, `exits` and `visit-duration` routes read only events and visits, which the default door count does not write. The app no longer uses them.
+
 ## Collections
 
 Global, with no `organizationId` filter:

@@ -279,6 +279,7 @@ This milestone adds:
 - `POST /api/orgs/:orgId/videos/:videoId/reprocess`
 - `DELETE /api/orgs/:orgId/videos/:videoId`
 - `GET /api/orgs/:orgId/analytics/coverage`
+- `GET /api/orgs/:orgId/analytics/traffic`
 
 Existing organization, location, camera, people, event, visit, pipeline, and occupancy routes remain. Camera credentials and embeddings are not returned.
 

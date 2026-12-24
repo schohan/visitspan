@@ -16,25 +16,25 @@ export type HelpSection = {
 };
 
 const topics = {
-  activity: {
-    title: "Activity",
+  dashboard: {
+    title: "Dashboard",
     purpose: "See how many people came and went, and what still needs a person to check it.",
     sections: [
       {
         title: "Yesterday’s traffic",
         items: [
-          { text: "Estimated entries and exits for each property, from midnight to midnight in its own time zone. It refreshes every hour, so late recordings are added." },
-          { term: "Full coverage", text: "all the expected footage was processed." },
+          { text: "Estimated entries and exits for each property, from midnight to midnight in its own time zone. It refreshes every hour, so late recordings are added. Totals stay after the footage itself expires." },
+          { term: "Full coverage", text: "footage from every door was processed for all the opening hours, or for the whole day if none are set." },
           { term: "Partial coverage", text: "some footage is missing, so the real numbers may be higher." },
           { term: "No processed footage", text: "the totals are unknown. It does not mean nobody came." },
         ],
       },
       {
-        title: "Today’s activity",
+        title: "Today so far",
         items: [
-          { term: "On site", text: "visits with an entry and no exit yet." },
-          { term: "Peak", text: "the most people on site at one time." },
-          { term: "Needs review", text: "visits the system could not complete or match with confidence." },
+          { term: "Entered, Exited", text: "people counted since midnight in the property’s time zone. A dash means no footage has been processed, not that nobody came." },
+          { term: "People inside", text: "an estimate: entries minus exits since opening, up to the last time every door has footage." },
+          { term: "At least", text: "some people were already inside before counting began, so the real number may be higher." },
         ],
       },
       {
@@ -74,7 +74,7 @@ const topics = {
         title: "Good to know",
         items: [
           { term: "Delete", text: "removes the footage, its counts and its visits for good." },
-          { text: "No upload button? You need an active camera in Setup and permission to manage cameras." },
+          { text: "No upload button? You need an active camera in Locations and cameras, and permission to manage cameras." },
         ],
       },
       { title: "Learn more", links: [{ label: "Export from a DVR or NVR", href: "/help#export" }, { label: "Troubleshooting", href: "/help#troubleshooting" }] },
@@ -87,7 +87,7 @@ const topics = {
       {
         title: "Check a count",
         steps: [
-          "Choose a recording.",
+          "In Recordings, select Review recording beside a recording. You can choose another at the top of the page.",
           "In Passage timeline, select a clip time to jump to that entry or exit.",
           "Compare the video with the Entries and Exits totals.",
         ],
@@ -117,8 +117,8 @@ const topics = {
       },
     ],
   },
-  reporting: {
-    title: "Reporting chat",
+  reports: {
+    title: "Reports",
     purpose: "Ask about entries, exits and how long visits lasted, in your own words.",
     sections: [
       {
@@ -140,9 +140,9 @@ const topics = {
       { title: "WhatsApp", items: [{ text: "If WhatsApp is shown here, you can link your number and ask the same questions there. A link code works once and lasts 10 minutes." }] },
     ],
   },
-  connections: {
-    title: "Connections",
-    purpose: "Send finished recordings from a hotel computer automatically, and get an alert when they stop.",
+  sync: {
+    title: "Folder sync",
+    purpose: "Send finished recordings from a computer at your site automatically, and get an alert when they stop.",
     sections: [
       {
         title: "Connect a folder",
@@ -173,9 +173,9 @@ const topics = {
       { title: "Learn more", links: [{ label: "Folder sync guide", href: "/help#sync" }] },
     ],
   },
-  setup: {
-    title: "Setup",
-    purpose: "Add your properties and cameras, and choose how long data is kept. You see only the parts your role allows.",
+  locations: {
+    title: "Locations and cameras",
+    purpose: "Add your properties and the cameras that watch their doorways. You see only the parts your role allows.",
     sections: [
       {
         title: "Get to your first count",
@@ -185,6 +185,13 @@ const topics = {
           "Upload a short recording and compare its count with the clip.",
         ],
       },
+      { title: "Learn more", links: [{ label: "Hotel setup guide", href: "/help" }] },
+    ],
+  },
+  organization: {
+    title: "Organization",
+    purpose: "Change your organization’s name and choose how long data is kept. You see only the parts your role allows.",
+    sections: [
       {
         title: "People registry",
         items: [
@@ -198,7 +205,6 @@ const topics = {
           { text: "Biometric processing is off unless you turn it on. Check the law where your cameras are first." },
         ],
       },
-      { title: "Learn more", links: [{ label: "Hotel setup guide", href: "/help" }] },
     ],
   },
   members: {

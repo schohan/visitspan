@@ -130,21 +130,21 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     await hotel.getByRole("button", { name: "Accept" }).click();
     await loading;
     // A page chosen that early must still open once the permissions arrive.
-    await hotel.getByRole("link", { name: "Setup", exact: true }).click();
+    await hotel.getByRole("link", { name: "Locations and cameras", exact: true }).click();
     release();
     await expect(hotel.getByLabel("Location name")).toBeVisible();
-    await expect(hotel).toHaveURL(/view=setup/);
+    await expect(hotel).toHaveURL(/view=locations/);
     await hotel.unrouteAll({ behavior: "wait" });
   });
 
   await test.step("the sidebar uncovers the page once a view is chosen", async () => {
     const width = (pixels: number) =>
       expect.poll(async () => Math.round((await hotel.locator(".app-nav-panel").boundingBox())!.width), { timeout: 5_000 }).toBe(pixels);
-    const setup = hotel.getByRole("link", { name: "Setup", exact: true });
+    const locations = hotel.getByRole("link", { name: "Locations and cameras", exact: true });
     await hotel.getByRole("heading", { level: 1 }).hover();
-    await setup.hover();
+    await locations.hover();
     await width(240);
-    await setup.click();
+    await locations.click();
     // The pointer still rests on the link.
     await width(68);
   });
@@ -184,30 +184,86 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
   });
 
   await test.step("the report shows the count", async () => {
-    await hotel.getByRole("link", { name: "Activity", exact: true }).click();
+    await hotel.getByRole("link", { name: "Dashboard", exact: true }).click();
     await expect(hotel.getByText("1 entries · 0 exits")).toBeVisible();
+    await expect(hotel.getByRole("listitem").filter({ hasText: "doorway.mp4" }).getByRole("button", { name: "Review recording" })).toBeVisible();
+  });
+
+  await test.step("today's figures wait for footage, then count it", async () => {
+    const today = hotel.getByRole("article", { name: "Harbour Hotel Lobby today" });
+    await expect(today).toContainText("No processed footage yet");
+    await expect(today.getByRole("definition").first()).toHaveText("—");
+    await hotel.getByRole("button", { name: "Upload recordings" }).click();
+    await hotel.getByLabel("Video files").setInputFiles(doorwayVideo(info.outputPath("today.mp4"), "today"));
+    await hotel.getByLabel("Recording start").fill(`${new Date().toISOString().slice(0, 10)}T00:00`);
+    await hotel.getByRole("button", { name: "Upload and count" }).click();
+    await expect(hotel.getByLabel("Estimated people counts")).toHaveCount(2, { timeout: 45_000 });
+    await hotel.getByRole("link", { name: "Dashboard", exact: true }).click();
+    await expect(today.getByRole("definition").first()).toHaveText("1");
+    await expect(today.getByRole("definition").last()).toHaveText("at least 1");
+    await expect(today).toContainText("Estimate at 12:00 AM");
+  });
+
+  await test.step("a recording has its own page, which older links still open", async () => {
+    const review = hotel.getByRole("heading", { name: "Review recording", level: 1 });
+    await hotel.getByRole("listitem").filter({ hasText: "doorway.mp4" }).getByRole("button", { name: "Review recording" }).click();
+    await expect(review).toBeVisible();
+    await expect(hotel.getByRole("link", { name: "Recordings", exact: true })).toHaveAttribute("aria-current", "page");
+    const { searchParams } = new URL(hotel.url());
+    await hotel.getByRole("button", { name: "All recordings" }).click();
+    await expect(hotel.getByRole("list", { name: "Uploaded recordings" })).toBeVisible();
+    await hotel.goBack();
+    await expect(review).toBeVisible();
+    // The main link leaves the recording.
+    await hotel.getByRole("link", { name: "Recordings", exact: true }).click();
+    await expect(hotel.getByRole("list", { name: "Uploaded recordings" })).toBeVisible();
+
+    const link = `/app?org=${searchParams.get("org")}`;
+    await hotel.goto(`${link}&view=review&video=${searchParams.get("video")}`);
+    await expect(review).toBeVisible();
+    await expect(hotel.getByRole("combobox", { name: "Recording", exact: true })).toHaveValue(searchParams.get("video")!);
+    for (const [old, title] of [["activity", "Dashboard"], ["reporting", "Reports"], ["setup", "Locations and cameras"], ["connections", "Folder sync"]]) {
+      await hotel.goto(`${link}&view=${old}`);
+      await expect(hotel.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+    }
+  });
+
+  await test.step("the organization page saves a new name", async () => {
+    await hotel.getByRole("link", { name: "Organization", exact: true }).click();
+    await hotel.getByLabel("Organization name").fill("Harbour Hotels");
+    await hotel.getByRole("button", { name: "Save name" }).click();
+    await expect(hotel.getByText("Organization name saved.")).toBeVisible();
+    await expect(hotel.getByTitle("Harbour Hotels")).toBeAttached();
+    await hotel.getByLabel("Keep video for (days)").fill("30");
+    await hotel.getByRole("button", { name: "Save settings" }).click();
+    await expect(hotel.getByText("Organization settings saved.")).toBeVisible();
+    await hotel.reload();
+    await expect(hotel.getByLabel("Keep video for (days)")).toHaveValue("30");
   });
 
   await test.step("Back returns to the last view, and a reload stays on it", async () => {
+    await hotel.getByRole("link", { name: "Recordings", exact: true }).click();
+    await hotel.getByRole("link", { name: "Dashboard", exact: true }).click();
+    await expect(hotel.getByText("1 entries · 0 exits")).toBeVisible();
     await hotel.goBack();
     await expect(hotel.getByRole("heading", { name: "Recordings", exact: true })).toBeVisible();
     await hotel.goForward();
     await expect(hotel.getByText("1 entries · 0 exits")).toBeVisible();
     await hotel.reload();
-    await expect(hotel.getByRole("link", { name: "Activity", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(hotel.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("aria-current", "page");
   });
 
   await test.step("the help icon explains the page they are on", async () => {
     const icon = hotel.getByRole("button", { name: "Help for this page" });
     const help = hotel.getByRole("dialog");
     await icon.click();
-    await expect(help.getByRole("heading", { name: "Activity", exact: true })).toBeVisible();
+    await expect(help.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
     await hotel.keyboard.press("Escape");
     await expect(help).toBeHidden();
     await expect(icon).toBeFocused();
-    await hotel.getByRole("link", { name: "Setup", exact: true }).click();
+    await hotel.getByRole("link", { name: "Locations and cameras", exact: true }).click();
     await icon.click();
-    await expect(help.getByRole("heading", { name: "Setup", exact: true })).toBeVisible();
+    await expect(help.getByRole("heading", { name: "Locations and cameras", exact: true })).toBeVisible();
     await help.getByRole("button", { name: "Close help" }).click();
   });
 
@@ -262,7 +318,7 @@ test("a superadmin sets up a tenant, changes it and controls who gets in", async
     await submit(hotel, "Create account", () => hotel.waitForURL("**/app/invites/**", { timeout: 3_000 }));
     await hotel.getByRole("button", { name: "Accept" }).click();
     await hotel.waitForURL("**/app");
-    await expect(hotel.getByRole("link", { name: "Setup", exact: true })).toBeVisible();
+    await expect(hotel.getByRole("link", { name: "Locations and cameras", exact: true })).toBeVisible();
     await expect(hotel.getByRole("group", { name: "Platform" })).toHaveCount(0);
     expect((await hotel.goto("/app/admin/users"))?.status()).toBe(403);
     await expect(hotel.getByRole("alert")).toContainText("Only a superadmin");
@@ -323,7 +379,7 @@ test("a superadmin sets up a tenant, changes it and controls who gets in", async
     await page.getByRole("button", { name: "Reactivate" }).click();
     await expect(page.getByText(`${manager.email} can sign in again.`)).toBeVisible();
     await submit(hotel, "Sign in", () => hotel.waitForURL("**/app", { timeout: 3_000 }));
-    await expect(hotel.getByRole("link", { name: "Setup", exact: true })).toBeVisible();
+    await expect(hotel.getByRole("link", { name: "Locations and cameras", exact: true })).toBeVisible();
   });
 
   await test.step("they find those changes on the audit page", async () => {

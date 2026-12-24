@@ -32,14 +32,55 @@ function wallClock(formatter: Intl.DateTimeFormat, instant: number): number {
 }
 
 // A local clock time can map to two instants when clocks fall back or none when they spring forward.
-function instantAt(formatter: Intl.DateTimeFormat, local: number): Date | null {
+function instantsAt(formatter: Intl.DateTimeFormat, local: number): number[] {
   const offsets = new Set([-2, -1, 0, 1, 2].map((days) => {
     const sample = local + days * dayMs;
     return wallClock(formatter, sample) - sample;
   }));
-  const candidates = [...offsets].map((offset) => local - offset)
+  return [...offsets].map((offset) => local - offset)
     .filter((candidate) => wallClock(formatter, candidate) === local);
+}
+
+function instantAt(formatter: Intl.DateTimeFormat, local: number): Date | null {
+  const candidates = instantsAt(formatter, local);
   return candidates.length === 1 ? new Date(candidates[0]!) : null;
+}
+
+/** For schedules, which need an answer: the first of two instants, or the one just after a skipped hour. */
+function scheduledAt(formatter: Intl.DateTimeFormat, local: number): Date {
+  const candidates = instantsAt(formatter, local);
+  if (candidates.length) return new Date(Math.min(...candidates));
+  const dayBefore = local - dayMs;
+  return new Date(local - (wallClock(formatter, dayBefore) - dayBefore));
+}
+
+export type Range = { start: Date; end: Date };
+export type OpeningHours = { start: string; end: string } | null | undefined;
+
+const minutesOf = (clock: string) => {
+  const [hour, minute] = clock.split(":").map(Number);
+  return hour! * 60 + minute!;
+};
+
+/** No hours, or the same start and end, means open all day. */
+export function alwaysOpen(hours: OpeningHours): boolean {
+  return !hours || minutesOf(hours.start) === minutesOf(hours.end);
+}
+
+/** The opening times that touch a window, whole, even where they reach outside it. Always open gives calendar days. */
+export function openRanges(from: Date, until: Date, timezone: string, hours: OpeningHours): Range[] {
+  const formatter = calendarFormatter(timezone);
+  const opens = alwaysOpen(hours) ? 0 : minutesOf(hours!.start);
+  let closes = alwaysOpen(hours) ? 24 * 60 : minutesOf(hours!.end);
+  if (closes <= opens) closes += 24 * 60;
+  const ranges: Range[] = [];
+  // Start a day early for a place that closes after midnight.
+  for (let day = Math.floor(wallClock(formatter, from.getTime()) / dayMs) * dayMs - dayMs; ; day += dayMs) {
+    const start = scheduledAt(formatter, day + opens * 60_000);
+    if (start >= until) return ranges;
+    const end = scheduledAt(formatter, day + closes * 60_000);
+    if (end > from && end > start) ranges.push({ start, end });
+  }
 }
 
 function calendarDay(year: number, monthIndex: number, day: number): number | null {

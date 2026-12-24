@@ -54,7 +54,7 @@
         </p>
       </article>
     {:else}
-      <p>Add an active property in Setup to start receiving reports.</p>
+      <p>Add an active property in Locations and cameras to start receiving reports.</p>
     {/each}
   {/if}
 </section>

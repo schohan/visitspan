@@ -11,13 +11,13 @@ const read = (search: string) => readPlace(new URLSearchParams(search));
 
 describe("workspace navigation", () => {
   it("shows only the views a person can open", () => {
-    expect(ids([])).toEqual(["activity", "review"]);
-    expect(ids(["camera.view", "analytics.view"])).toEqual(["activity", "recordings", "review", "reporting"]);
-    expect(ids(["camera.view", "camera.manage", "apikey.create"])).not.toContain("connections");
-    expect(ids(["camera.view", "camera.manage", "apikey.create", "apikey.revoke"])).toContain("connections");
+    expect(ids([])).toEqual(["recordings"]);
+    expect(ids(["camera.view", "analytics.view"])).toEqual(["dashboard", "recordings", "reports"]);
+    expect(ids(["camera.view", "camera.manage", "apikey.create"])).not.toContain("sync");
+    expect(ids(["camera.view", "camera.manage", "apikey.create", "apikey.revoke"])).toContain("sync");
   });
 
-  it("gives an administrator the organization section, and other members only the workspace", () => {
+  it("gives an administrator the settings section, and other members only the workspace", () => {
     const sections = (role: "org_admin" | "org_member" | "viewer") => new Set(viewsFor(ROLE_PERMISSIONS[role]).map((view) => view.section));
     expect(viewsFor(ROLE_PERMISSIONS.org_admin).map((view) => view.id)).toEqual(views.map((view) => view.id));
     expect(sections("org_member")).toEqual(new Set(["workspace"]));
@@ -44,15 +44,22 @@ describe("workspace navigation", () => {
     for (const permissions of [[], ["analytics.view"], ["camera.view"]]) {
       expect(ids(permissions)).toContain(landingView(permissions));
     }
-    expect(landingView(["analytics.view"])).toBe("activity");
+    expect(landingView(["analytics.view"])).toBe("dashboard");
   });
 
   it("reads the addresses it writes, and older ones", () => {
     for (const { id } of views) {
       expect(readPlace(new URL(placeHref("abc", id), "http://app.test").searchParams)).toEqual({ org: "abc", video: "", view: id });
     }
-    expect(read("org=ABC&video=DEF")).toEqual({ org: "abc", video: "def", view: "review" });
-    expect(read("view=nowhere").view).toBeNull();
+    // A link to a recording opens that recording, with or without the old view name.
+    for (const link of ["org=ABC&video=DEF", "org=ABC&view=review&video=DEF", "org=ABC&view=recordings&video=DEF"]) {
+      expect(read(link)).toEqual({ org: "abc", video: "def", view: "recordings" });
+    }
+    const renamed = { activity: "dashboard", review: "recordings", reporting: "reports", setup: "locations", connections: "sync" };
+    for (const [old, view] of Object.entries(renamed)) expect(read(`view=${old}`).view).toBe(view);
+    // The old pages carried the last recording along. Only a recording needs it.
+    expect(read("view=activity&video=DEF")).toMatchObject({ video: "", view: "dashboard" });
+    for (const unknown of ["nowhere", "constructor"]) expect(read(`view=${unknown}`).view).toBeNull();
   });
 });
 

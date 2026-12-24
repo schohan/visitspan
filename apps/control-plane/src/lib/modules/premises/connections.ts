@@ -180,12 +180,12 @@ export async function deliverUploadAlerts(db: Db, organizationId: ObjectId, now:
       const key = { organizationId, _id: link._id, emailAlert: true, alertMinutes: link.alertMinutes,
         lastUpload: link.lastUpload ?? { $exists: false }, mailedFor: { $ne: since } };
       if (!await store.findOne(key)) continue;
-      const url = mailConfig().origin + "/app?org=" + organizationId + "&view=connections";
+      const url = mailConfig().origin + "/app?org=" + organizationId + "&view=sync";
       await sendMail(owner.email, "Visitspan recording overdue", {
         heading: "A recording is overdue",
         body: `Connection ${link._id.toHexString().slice(-6)} has received no new recording since ${mailTime.format(since)} UTC. Check the recorder schedule and sync client.`,
-        action: { label: "View connections", url },
-        note: "You can turn off these email alerts in Connections.",
+        action: { label: "View folder sync", url },
+        note: "You can turn off these email alerts in Folder sync.",
       }, "overdue-" + link._id + "-" + since.getTime());
       await store.updateOne(key, { $set: { mailedFor: since } });
     } catch (error) {

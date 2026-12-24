@@ -165,7 +165,7 @@ Use a staging inbox first. Check the bootstrap administrator address and ensure 
 
 Invitations are emailed too. On the Members page an administrator can send a pending one again. When email is off or fails, they copy the link and send it themselves.
 
-In Connections, the verified connection owner can choose an alert interval and enable overdue emails. Every 15 minutes the control plane checks for missing uploads, rechecks access and sends one notice per gap. A new recording starts the next interval. Delivery failures retry on the next check. Daily traffic reports remain in Activity.
+In Folder sync, the verified connection owner can choose an alert interval and enable overdue emails. Every 15 minutes the control plane checks for missing uploads, rechecks access and sends one notice per gap. A new recording starts the next interval. Delivery failures retry on the next check. Daily traffic reports remain in Activity.
 
 Live checkout is unavailable. See the [hotel release review and Stripe sandbox guide](docs/hotel-launch.md) for test billing and release gates. Leave the placeholder flag on to hide sample prices. The admin page at `/app/admin/plans` shows readiness and checks configured plan limits.
 
@@ -191,7 +191,7 @@ On a server, Compose mounts `~/visitspan/data/site-config/` as `SITE_CONFIG_DIR`
 
 ## Reporting chat
 
-Open **Reporting chat** in a workspace with the Analytics permission. Try “How many people entered or exited on 10 Oct?” or “How many visits lasted more than 2 hours since yesterday?” The assistant asks for missing required information. The selected timezone controls which local dates are queried, and reporting uses UTC bounds internally. Entry and exit totals are observed crossings. Duration counts use completed correlated visits that ended in the requested period. Door-count-only processing supplies movement data. Replies identify incomplete coverage when some inputs have yet to be processed or footage is missing.
+Open **Reports** in a workspace with the Analytics permission. Try “How many people entered or exited on 10 Oct?” or “How many visits lasted more than 2 hours since yesterday?” The assistant asks for missing required information. The selected timezone controls which local dates are queried, and reporting uses UTC bounds internally. Entry and exit totals are observed crossings. Duration counts use completed correlated visits that ended in the requested period. Door-count-only processing supplies movement data. Replies identify incomplete coverage when some inputs have yet to be processed or footage is missing.
 
 Common English questions work with the built-in interpreter. Set `REPORTING_OPENAI_API_KEY` and `REPORTING_OPENAI_MODEL` to enable model interpretation in web chat. The model receives the question and the field being clarified. It returns structured filters for server validation. Report counts are rendered from database results. `REPORTING_AI_MONTHLY_REQUESTS` (default 1000) limits how many questions reach the model each calendar month, for the whole server. After that, questions use the built-in interpreter until the next month. A question is at most 1,000 characters and an answer at most 500 tokens, so the limit also bounds the cost. Set a budget at the AI provider too.
 
@@ -200,7 +200,7 @@ Common English questions work with the built-in interpreter. Set `REPORTING_OPEN
 1. Configure the `REPORTING_WHATSAPP_*` values in the control plane and worker environments. Use the Meta business phone number ID and the public number in international digits. Set `REPORTING_WHATSAPP_ORGS` to the comma-separated VisitSpan organization IDs participating in the pilot. Generate a dedicated 32-byte hex storage key with `openssl rand -hex 32`.
 2. In Meta, configure the public HTTPS callback `/api/webhooks/whatsapp` and subscribe to the `messages` field. Set the matching verification token and app secret, an access token with message permissions, and the Graph API version for the configured business number. [Meta WhatsApp webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview)
 3. Start the Astro app and run `pnpm reporting-worker` as a separate process against the same MongoDB database. Keep the worker running to process inbound turns and send replies. On the [Docker host](#deploy-to-a-server) the `reporting-worker` service starts by itself once all `REPORTING_WHATSAPP_*` values in `~/visitspan/.env` are complete. Edit the file, then run `visitspan restart`.
-4. In **Reporting chat**, opt in, generate a one-time link code, and send the prefilled message to the business number. Wait for the confirmation before asking a report question. The workspace provides link status and an unlink control.
+4. In **Reports**, opt in, generate a one-time link code, and send the prefilled message to the business number. Wait for the confirmation before asking a report question. The workspace provides link status and an unlink control.
 
 The WhatsApp adapter sends text replies within the user’s service window. Set `REPORTING_WHATSAPP_MODEL_ENABLED=1` only when the model provider is approved to process WhatsApp question text for the intended deployment. The built-in interpreter is the default on WhatsApp. [Meta service messages](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages)
 
@@ -228,7 +228,7 @@ WEBHOOK_SECRET='visitspan-whap-local' \
 bun whap server --port 3010
 ```
 
-Restart VisitSpan and start `pnpm reporting-worker`. In **Reporting chat**, generate a link code under **WhatsApp simulator (Whap)**. Send it in Whap from 621234567890 to 621234567891, wait for confirmation, then ask a reporting question. If Whap returns 400 from `POST /mock/simulate-message`, check `GET /mock/config` for an active mapping or fallback URL. [Whap webhook configuration](https://github.com/fdarian/whap#webhook-urls)
+Restart VisitSpan and start `pnpm reporting-worker`. In **Reports**, generate a link code under **WhatsApp simulator (Whap)**. Send it in Whap from 621234567890 to 621234567891, wait for confirmation, then ask a reporting question. If Whap returns 400 from `POST /mock/simulate-message`, check `GET /mock/config` for an active mapping or fallback URL. [Whap webhook configuration](https://github.com/fdarian/whap#webhook-urls)
 
 ## Checks
 

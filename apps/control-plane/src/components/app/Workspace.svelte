@@ -1,31 +1,19 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import OrganizationForm from "./OrganizationForm.svelte";
-  import Members from "./Members.svelte";
-  import Billing from "./Billing.svelte";
-  import Premises from "./Premises.svelte";
+  import Pages from "./Pages.svelte";
+  import type { Organization } from "./OrganizationPage.svelte";
   import AssumeRole from "./AssumeRole.svelte";
   import { shell } from "@/lib/navigation/shell.svelte";
   import { landingView, readPlace, views, viewsFor, type View } from "@/lib/navigation/views";
 
-  type Organization = {
-    id: string;
-    name: string;
-    slug?: string;
-    plan?: string;
-    status?: string;
-    settings?: {
-      biometricProcessing?: boolean;
-      retention?: { videoDays: number | null; faceImageDays: number | null; embeddingDays: number | null };
-    };
-  };
   type Access = { organization: Organization; permissions: string[] };
 
   let { initial }: { initial: ReturnType<typeof readPlace> } = $props();
 
   let selectedOrg = $state(untrack(() => initial.org));
   let recordingId = $state(untrack(() => initial.video));
-  let view = $state<View>(untrack(() => initial.view ?? "activity"));
+  let view = $state<View>(untrack(() => initial.view ?? "dashboard"));
   // Which view to land on depends on permissions, so wait for them.
   let needsLanding = untrack(() => initial.view === null);
   let shownPlace = "";
@@ -42,12 +30,6 @@
   let superadmin = $state(false);
   let hasHomeOrganization = $state(false);
   let setupFocused = $state(false);
-  let editedName = $state("");
-  let nameError = $state("");
-  let nameNotice = $state("");
-  let savingName = $state(false);
-
-  const can = (key: string) => permissions.includes(key);
 
   async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
     const response = await fetch(path, { signal });
@@ -129,15 +111,17 @@
     const video = recordingId;
     const currentView = view;
     if (loadingProfile || loadingWorkspace || workspaceError || roleRequired || !id) return;
-    document.title = `${views.find((item) => item.id === currentView)?.label} · Visitspan`;
+    // The page of one recording. Without the library there is nothing to go back to, so it is not a page of its own.
+    const recording = currentView === "recordings" && video !== "" && permissions.includes("camera.view");
+    document.title = `${recording ? "Review recording" : views.find((item) => item.id === currentView)?.label} · Visitspan`;
     const url = new URL(location.href);
     url.hash = "";
     url.searchParams.set("org", id);
     if (video) url.searchParams.set("video", video);
     else url.searchParams.delete("video");
     url.searchParams.set("view", currentView);
-    // Back returns to the last view. Choosing another recording is not a new page.
-    const place = `${id}/${currentView}`;
+    // Back returns to the last page. Choosing another recording is not a new page.
+    const place = `${id}/${currentView}/${recording}`;
     const moved = shownPlace !== "" && shownPlace !== place;
     shownPlace = place;
     if (url.href === location.href) return;
@@ -158,10 +142,16 @@
     view = next;
   }
 
-  function openView(id: View) {
+  function open(id: View, video = "") {
     // Also while permissions still load. Otherwise the landing view would replace this choice.
     needsLanding = false;
     view = id;
+    recordingId = video;
+  }
+
+  function openFromNavigation(id: View) {
+    // Without the library, Recordings is the open recording.
+    open(id, id === "recordings" && !permissions.includes("camera.view") ? recordingId : "");
   }
 
   // Keep the navigation beside this page on the same organization and view.
@@ -174,7 +164,7 @@
     shell.place = { org: selectedOrg, orgName: organization?.name ?? "", permissions: workspaceError ? [] : permissions, view };
   });
   $effect(() => {
-    shell.open = openView;
+    shell.open = openFromNavigation;
     return () => { shell.open = null; shell.place = null; };
   });
 
@@ -183,14 +173,7 @@
     loadingWorkspace = true;
     selectedOrg = id;
     recordingId = "";
-    nameError = "";
-    nameNotice = "";
-    savingName = false;
   }
-
-  $effect(() => {
-    editedName = organization?.name ?? "";
-  });
 
   function openCreatedOrganization(result: {
     organization: Organization;
@@ -200,49 +183,16 @@
     organizations = [...organizations, result.organization].sort((a, b) => a.name.localeCompare(b.name));
     if (result.membership?.userId === profileUserId) hasHomeOrganization = true;
     needsLanding = false;
-    view = "setup";
+    view = "locations";
     setupFocused = true;
   }
 
   $effect(() => {
-    if (setupFocused && !loadingWorkspace && !loadingProfile && view === "setup") {
+    if (setupFocused && !loadingWorkspace && !loadingProfile && view === "locations") {
       setupFocused = false;
-      void tick().then(() => document.getElementById("workspace-setup-heading")?.focus());
+      void tick().then(() => document.getElementById("locations-heading")?.focus());
     }
   });
-
-  async function saveOrganizationName(event: SubmitEvent) {
-    event.preventDefault();
-    if (!organization || savingName) return;
-    nameNotice = "";
-    nameError = "";
-    const name = editedName.trim();
-    if (!name) {
-      nameError = "Enter an organization name.";
-      return;
-    }
-    const id = organization.id;
-    savingName = true;
-    try {
-      const response = await fetch(`/api/orgs/${id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Could not save the organization name.");
-      organizations = organizations.map((item) => item.id === id ? { ...item, name: body.organization.name } : item)
-        .sort((a, b) => a.name.localeCompare(b.name));
-      if (selectedOrg === id) {
-        editedName = body.organization.name;
-        nameNotice = "Organization name saved.";
-      }
-    } catch (reason) {
-      if (selectedOrg === id) nameError = reason instanceof Error ? reason.message : "Could not save the organization name.";
-    } finally {
-      if (selectedOrg === id) savingName = false;
-    }
-  }
 </script>
 
 <svelte:window onpopstate={restorePlace} />
@@ -286,37 +236,8 @@
       </div>
     {:else if organization}
       {#key organization.id}
-        {#if view === "members"}
-          <Members organizationId={organization.id} {permissions} self={profileUserId} />
-        {:else if view === "billing"}
-          <Billing organizationId={organization.id} />
-        {/if}
-        <Premises organizationId={organization.id} organizationName={organization.name} {permissions} settings={organization.settings} bind:view bind:recordingId onchanged={() => loadAccess(selectedOrg)}>
-          {#snippet organizationSetup()}
-            <div class="flex flex-col gap-6 border-t border-line pt-6">
-              <section class="ui-panel grid gap-4 p-5 sm:p-6" aria-labelledby="org-details-heading">
-                <div>
-                  <h2 class="text-2xl" id="org-details-heading">Organization details</h2>
-                  {#if organization.slug}<p class="mt-1 text-sm text-muted">Organization ID <span class="font-semibold break-all text-ink">{organization.slug}</span></p>{/if}
-                </div>
-                {#if can("org.manage")}
-                  <form class="grid gap-2" onsubmit={saveOrganizationName} aria-busy={savingName}>
-                    <label class="text-sm font-semibold" for="edit-org-name">Organization name</label>
-                    <div class="flex flex-wrap items-start gap-2">
-                      <input id="edit-org-name" class="ui-field w-full sm:max-w-sm" bind:value={editedName} maxlength="80" required readonly={savingName}
-                        oninput={() => { nameNotice = ""; nameError = ""; }} />
-                      <button class="ui-button" type="submit" disabled={savingName || editedName.trim() === organization.name}>{savingName ? "Saving…" : "Save name"}</button>
-                    </div>
-                    {#if nameError}<p class="text-sm text-accent" role="alert">{nameError}</p>{/if}
-                    {#if nameNotice}<p class="text-sm text-muted" role="status">{nameNotice}</p>{/if}
-                  </form>
-                {:else}
-                  <p>{organization.name}</p>
-                {/if}
-              </section>
-            </div>
-          {/snippet}
-        </Premises>
+        <Pages {organization} {permissions} self={profileUserId} {view} {recordingId} {open} onchanged={() => loadAccess(selectedOrg)}
+          onrenamed={(name) => { organizations = organizations.map((item) => (item.id === selectedOrg ? { ...item, name } : item)).sort((a, b) => a.name.localeCompare(b.name)); }} />
       {/key}
     {/if}
   </div>

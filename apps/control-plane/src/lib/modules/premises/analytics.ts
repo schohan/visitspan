@@ -1,10 +1,12 @@
 import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
-import { json } from "@/lib/errors";
+import { HttpError, json } from "@/lib/errors";
+import { reportingWindow } from "@/lib/features/reporting-assistant/time";
 import { runTenant, withRequest } from "@/lib/middleware/tenant";
 import { VideoCollections } from "@/lib/features/video-processing/collections";
 import { PremisesCollections, type LocationDoc, type PersonCategoryDoc, type PersonDoc } from "@/lib/modules/premises/documents";
 import { buildCoverage } from "@/lib/modules/premises/coverage";
+import { measureTraffic } from "@/lib/modules/premises/traffic";
 import { eventFilter } from "@/lib/modules/premises/events";
 import { optionalQueryDate, optionalQueryId, withinHours } from "@/lib/modules/premises/shared";
 
@@ -16,6 +18,25 @@ type VisitRow = {
   durationSeconds: number | null;
   entryTimestamp: Date | null;
 };
+
+/** One location's traffic for a period in its own time zone: "today", "last 7 days", "from 2026-10-01 to 2026-10-07". */
+export function traffic(request: Request, orgId: string): Promise<Response> {
+  return withRequest(request, (ctx) =>
+    runTenant(ctx, orgId, "analytics.view", async (tenant) => {
+      const url = new URL(request.url);
+      const locationId = optionalQueryId(url, "locationId");
+      if (!locationId) throw new HttpError(400, "locationId is required", "VALIDATION_ERROR");
+      const location = await tenant.db.collection<LocationDoc>(PremisesCollections.locations)
+        .findOne({ _id: locationId, organizationId: tenant.orgId });
+      if (!location) throw new HttpError(404, "Location not found", "LOCATION_NOT_FOUND");
+      const window = reportingWindow(url.searchParams.get("period") ?? "today", location.timezone, new Date());
+      if (!window) throw new HttpError(400, "Use a day or a range of up to one year", "INVALID_PERIOD");
+      const response = json({ locationId: locationId.toHexString(), ...await measureTraffic(tenant.db, tenant.orgId, location, window) });
+      response.headers.set("cache-control", "private, no-store");
+      return response;
+    }),
+  );
+}
 
 export function occupancy(request: Request, orgId: string): Promise<Response> {
   return withRequest(request, (ctx) =>
