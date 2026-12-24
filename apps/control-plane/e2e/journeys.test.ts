@@ -48,7 +48,7 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
   });
 
   await test.step("they add a property and a camera", async () => {
-    await hotel.getByRole("button", { name: "Setup", exact: true }).click();
+    await hotel.getByRole("link", { name: "Setup", exact: true }).click();
     await hotel.getByLabel("Location name").fill("Harbour Hotel Lobby");
     await hotel.getByRole("button", { name: "Save location" }).click();
     await hotel.getByLabel("Camera name").fill("Front door");
@@ -57,7 +57,7 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
   });
 
   await test.step("they upload yesterday's recording and it is counted", async () => {
-    await hotel.getByRole("button", { name: "Recordings", exact: true }).click();
+    await hotel.getByRole("link", { name: "Recordings", exact: true }).click();
     await hotel.getByRole("button", { name: "Upload recordings" }).first().click();
     await hotel.getByLabel("Video files").setInputFiles(doorwayVideo(info.outputPath("doorway.mp4")));
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -70,12 +70,35 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
   });
 
   await test.step("the report shows the count", async () => {
-    await hotel.getByRole("button", { name: "Activity", exact: true }).click();
+    await hotel.getByRole("link", { name: "Activity", exact: true }).click();
     await expect(hotel.getByText("1 entries · 0 exits")).toBeVisible();
   });
 
+  await test.step("Back returns to the last view, and a reload stays on it", async () => {
+    await hotel.goBack();
+    await expect(hotel.getByRole("heading", { name: "Recordings", exact: true })).toBeVisible();
+    await hotel.goForward();
+    await expect(hotel.getByText("1 entries · 0 exits")).toBeVisible();
+    await hotel.reload();
+    await expect(hotel.getByRole("link", { name: "Activity", exact: true })).toHaveAttribute("aria-current", "page");
+  });
+
+  await test.step("the help icon explains the page they are on", async () => {
+    const icon = hotel.getByRole("button", { name: "Help for this page" });
+    const help = hotel.getByRole("dialog");
+    await icon.click();
+    await expect(help.getByRole("heading", { name: "Activity", exact: true })).toBeVisible();
+    await hotel.keyboard.press("Escape");
+    await expect(help).toBeHidden();
+    await expect(icon).toBeFocused();
+    await hotel.getByRole("link", { name: "Setup", exact: true }).click();
+    await icon.click();
+    await expect(help.getByRole("heading", { name: "Setup", exact: true })).toBeVisible();
+    await help.getByRole("button", { name: "Close help" }).click();
+  });
+
   await test.step("they delete the recording", async () => {
-    await hotel.getByRole("button", { name: "Recordings", exact: true }).click();
+    await hotel.getByRole("link", { name: "Recordings", exact: true }).click();
     hotel.once("dialog", (dialog) => void dialog.accept());
     await hotel.getByRole("button", { name: "Delete recording doorway.mp4" }).click();
     await expect(hotel.getByText("Deleted doorway.mp4.")).toBeVisible();

@@ -14,6 +14,8 @@ Real users or data: no.
 - `apps/control-plane/`: the Astro and Svelte web app, in TypeScript
   - `src/lib/features/<feature>/`: product features
   - `src/lib/modules/<module>/`: organizations, invites, roles, premises, billing
+  - `src/lib/navigation/views.ts`: the workspace views, their order and the permissions they need
+  - `src/lib/help/topics.ts`: the text behind the help icon. When a page changes, update its topic
   - `src/pages/api/`: thin routes. They call a service in `src/lib/`
   - `src/lib/middleware/tenant.ts`: sign-in, tenant and permission checks
   - `src/styles/theme.css`, `src/components/ui/`: design tokens and shared components

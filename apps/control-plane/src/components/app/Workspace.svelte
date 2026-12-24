@@ -3,6 +3,7 @@
   import OrganizationForm from "./OrganizationForm.svelte";
   import Billing from "./Billing.svelte";
   import Premises from "./Premises.svelte";
+  import { landingView, placeHref, readPlace, views, viewsFor, type View } from "@/lib/navigation/views";
 
   type Organization = {
     id: string;
@@ -19,13 +20,14 @@
   type Membership = { id: string; role: string; status: string; teamId: string | null };
   type Access = { organization: Organization; permissions: string[] };
 
-  type View = "review" | "activity" | "recordings" | "connections" | "reporting" | "setup";
-  const viewTitles: Record<View, string> = { review: "Review recording", activity: "Activity", recordings: "Recordings", connections: "Connections", reporting: "Reporting chat", setup: "Setup" };
-  let { initialOrg, initialRecording, initialView }: { initialOrg: string; initialRecording: string; initialView: string } = $props();
+  let { initial }: { initial: ReturnType<typeof readPlace> } = $props();
 
-  let selectedOrg = $state(untrack(() => initialOrg.toLowerCase()));
-  let recordingId = $state(untrack(() => initialRecording.toLowerCase()));
-  let view = $state<View>(untrack(() => parseView(initialView)));
+  let selectedOrg = $state(untrack(() => initial.org));
+  let recordingId = $state(untrack(() => initial.video));
+  let view = $state<View>(untrack(() => initial.view ?? "activity"));
+  // Which view to land on depends on permissions, so wait for them.
+  let needsLanding = untrack(() => initial.view === null);
+  let shownPlace = "";
   let organizations = $state<Organization[]>([]);
   let organization = $derived(organizations.find((org) => org.id === selectedOrg));
   let loadingProfile = $state(true);
@@ -51,10 +53,6 @@
   let inviteEmail = $state("");
 
   const can = (key: string) => permissions.includes(key);
-
-  function parseView(value: string): View {
-    return value === "activity" || value === "recordings" || value === "connections" || value === "reporting" || value === "setup" ? value : "review";
-  }
 
   async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
     const response = await fetch(path, { signal });
@@ -115,6 +113,8 @@
     organizations = [...organizations.filter((item) => item.id !== id), access.organization]
       .sort((left, right) => left.name.localeCompare(right.name));
     permissions = access.permissions;
+    if (needsLanding || !viewsFor(permissions).some((item) => item.id === view)) view = landingView(permissions);
+    needsLanding = false;
   }
 
   async function loadAdmin() {
@@ -161,16 +161,43 @@
     const id = selectedOrg;
     const video = recordingId;
     const currentView = view;
-    if (loadingProfile || !id) return;
-    document.title = `${viewTitles[currentView]} · Visitspan`;
+    if (loadingProfile || loadingWorkspace || workspaceError || !id) return;
+    document.title = `${views.find((item) => item.id === currentView)?.label} · Visitspan`;
     const url = new URL(location.href);
+    url.hash = "";
     url.searchParams.set("org", id);
     if (video) url.searchParams.set("video", video);
     else url.searchParams.delete("video");
-    if (currentView !== "review") url.searchParams.set("view", currentView);
-    else url.searchParams.delete("view");
-    if (url.href !== location.href) history.replaceState(history.state, "", url);
+    url.searchParams.set("view", currentView);
+    // Back returns to the last view. Choosing another recording is not a new page.
+    const place = `${id}/${currentView}`;
+    const moved = shownPlace !== "" && shownPlace !== place;
+    shownPlace = place;
+    if (url.href === location.href) return;
+    if (moved) {
+      history.pushState(null, "", url);
+      window.scrollTo(0, 0);
+    } else {
+      history.replaceState(history.state, "", url);
+    }
   });
+
+  function restorePlace() {
+    const place = readPlace(new URL(location.href).searchParams);
+    const next = place.view ?? landingView(permissions);
+    if (place.org === selectedOrg && next === view && place.video === recordingId) return;
+    creating = false;
+    if (place.org) selectOrganization(place.org);
+    recordingId = place.video;
+    view = next;
+  }
+
+  function openView(event: MouseEvent, id: View) {
+    // Leave a new tab or window to the browser.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    view = id;
+  }
 
   function selectOrganization(id: string) {
     if (id === selectedOrg) return;
@@ -187,7 +214,6 @@
     nameError = "";
     nameNotice = "";
     savingName = false;
-    view = "review";
   }
 
   $effect(() => {
@@ -203,6 +229,7 @@
     organizations = [...organizations, result.organization].sort((a, b) => a.name.localeCompare(b.name));
     if (result.membership?.userId === profileUserId) hasHomeOrganization = true;
     adminInvitePath = result.invite?.acceptPath ?? "";
+    needsLanding = false;
     view = "setup";
     setupFocused = true;
     creating = false;
@@ -303,6 +330,9 @@
 
 </script>
 
+<svelte:window onpopstate={restorePlace} />
+
+<div class="pt-4" data-help={creating || (!loadingProfile && !selectedOrg) ? "new-organization" : view}>
 {#if error}
   <p class="mb-4 text-sm text-accent" role="alert">{error}</p>
 {/if}
@@ -320,9 +350,17 @@
       document.getElementById("new-organization")?.focus();
     } : undefined} />
 {:else}
-  <div>
-    {#snippet organizationPicker()}
-      <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+  <div class="flex flex-col gap-6 sm:gap-8">
+    <div class="flex min-w-0 flex-col gap-x-6 border-b border-line lg:flex-row lg:justify-between">
+      <nav class="flex min-h-11 min-w-0 flex-wrap gap-x-5 sm:gap-x-7" aria-label="Workspace">
+        {#if !loadingWorkspace && !workspaceError}
+          {#each viewsFor(permissions) as item (item.id)}
+            <a class="ui-tab" href={placeHref(selectedOrg, item.id)} aria-current={view === item.id ? "page" : undefined}
+              onclick={(event) => openView(event, item.id)}>{item.label}</a>
+          {/each}
+        {/if}
+      </nav>
+      <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line py-2 lg:border-0 lg:pt-0">
         <label class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-muted">
           Organization
           <select class="ui-field max-w-full sm:max-w-64" value={selectedOrg} onchange={(event) => selectOrganization(event.currentTarget.value)}>
@@ -335,18 +373,17 @@
           <a class="ui-button" href="/app/admin/plans">Site and plans</a>
         {/if}
       </div>
-    {/snippet}
+    </div>
 
     {#if loadingWorkspace}
       <p class="py-6 text-sm text-muted" role="status">Loading organization…</p>
     {:else if workspaceError}
       <div class="grid justify-items-start gap-3 py-6">
-        {@render organizationPicker()}
         <p class="text-sm text-accent" role="alert">{workspaceError}</p>
       </div>
     {:else if organization}
       {#key organization.id}
-        <Premises organizationId={organization.id} organizationName={organization.name} {permissions} settings={organization.settings} bind:view bind:recordingId onchanged={() => loadAccess(selectedOrg)} {organizationPicker}>
+        <Premises organizationId={organization.id} organizationName={organization.name} {permissions} settings={organization.settings} bind:view bind:recordingId onchanged={() => loadAccess(selectedOrg)}>
           {#snippet organizationInvite()}
             {#if adminInvitePath}
               <section class="ui-panel grid gap-2 bg-[var(--ui-surface-subtle)] p-5 sm:p-6" aria-labelledby="new-admin-invite-label">
@@ -436,3 +473,4 @@
     {/if}
   </div>
 {/if}
+</div>

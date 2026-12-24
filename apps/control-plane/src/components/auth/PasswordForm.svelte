@@ -38,19 +38,6 @@
       busy = false;
     }
   }
-
-  async function signOut() {
-    busy = true;
-    try {
-      const result = await auth.signOut();
-      if (result.error) throw new Error();
-      location.assign("/login");
-    } catch {
-      error = "Couldn’t sign out. Try again.";
-    } finally {
-      busy = false;
-    }
-  }
 </script>
 
 <form class="mx-auto grid max-w-md gap-4 px-6 py-10" onsubmit={submit}>
@@ -71,9 +58,7 @@
   {/if}
   {#if error}<p role="alert">{error}</p>{/if}
   {#if mode === "reset" && error}<a class="ui-link" href="/recover">Request a new link</a>{/if}
-  {#if mode === "change"}
-    <button type="button" class="ui-button" onclick={signOut} disabled={busy}>Sign out</button>
-  {:else}
+  {#if mode !== "change"}
     <a href="/login" class="ui-link">Return to sign in</a>
   {/if}
 </form>
