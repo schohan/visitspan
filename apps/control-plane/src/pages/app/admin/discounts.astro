@@ -1,0 +1,12 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import Discounts from "../../../components/admin/Discounts.svelte";
+import { openAdminPage } from "@/lib/modules/admin/page";
+
+const allowed = await openAdminPage(Astro);
+if (allowed instanceof Response) return allowed;
+---
+
+<AdminLayout title="Discount codes" help="admin-discounts" allowed={allowed}>
+  <Discounts client:load />
+</AdminLayout>

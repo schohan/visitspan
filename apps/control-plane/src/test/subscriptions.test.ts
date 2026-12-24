@@ -3,10 +3,11 @@ import Stripe from "stripe";
 import { afterEach, expect, it, vi } from "vitest";
 import { getMongoDb } from "@/lib/db-config";
 import { startCheckout, stripeConfig, stripeWebhook } from "@/lib/modules/billing/checkout";
-import { freshOrg, jsonRequest } from "./helpers";
+import { createDiscount, openDiscount, redeemDiscount } from "@/lib/modules/billing/discounts";
+import { adminCookie, freshOrg, jsonRequest } from "./helpers";
 
 const mock = vi.hoisted(() => ({
-  checkout: vi.fn(), price: vi.fn(), customer: vi.fn(), list: vi.fn(), portal: vi.fn(),
+  checkout: vi.fn(), price: vi.fn(), customer: vi.fn(), list: vi.fn(), portal: vi.fn(), coupon: vi.fn(),
 }));
 vi.mock("stripe", async importOriginal => {
   const { default: Original } = await importOriginal<typeof import("stripe")>();
@@ -16,6 +17,7 @@ vi.mock("stripe", async importOriginal => {
       this.checkout.sessions.create = mock.checkout;
       this.prices.retrieve = mock.price;
       this.customers.create = mock.customer;
+      this.coupons.create = mock.coupon;
       this.subscriptions.list = mock.list;
       this.billingPortal.sessions.create = mock.portal;
     }
@@ -69,12 +71,21 @@ it("checks catalog prices, isolates billing and reconciles signed events against
   mock.price.mockResolvedValueOnce({ ...price, unit_amount: 1 }).mockResolvedValue(price);
   expect((await post(choice)).status).toBe(409);
   expect(mock.checkout).not.toHaveBeenCalled();
+  const code = { code: "SUBSCRIBE-25", percentOff: 25, months: 3, maxRedemptions: 1, plans: ["team"] };
+  expect((await createDiscount(jsonRequest("http://localhost/api/admin/discounts", await adminCookie(), "POST", code))).status).toBe(201);
+  expect((await redeemDiscount(jsonRequest(url, org.cookie, "POST", { code: code.code }), org.orgId)).status).toBe(201);
+  mock.coupon.mockResolvedValue({ id: "coupon_1" });
   mock.customer.mockResolvedValue({ id: "cus_123" });
   mock.checkout.mockResolvedValue({ url: "https://checkout.stripe.com/test" });
   expect((await post(choice)).status).toBe(200);
   expect((await post(choice)).status).toBe(200);
   expect(mock.checkout.mock.calls[0]?.[1]).toEqual(mock.checkout.mock.calls[1]?.[1]);
+  expect(mock.checkout.mock.calls[0]?.[0]).toMatchObject({ discounts: [{ coupon: "coupon_1" }] });
+  expect(mock.checkout.mock.calls[1]?.[0]).toEqual(mock.checkout.mock.calls[0]?.[0]);
+  expect(mock.coupon.mock.calls[0]).toMatchObject([{ percent_off: 25, duration: "repeating", duration_in_months: 3, max_redemptions: 1 }, {}]);
+  expect(mock.coupon.mock.calls[1]?.[1]).toEqual(mock.coupon.mock.calls[0]?.[1]);
   expect((await account())?.plan).toBe("free");
+  expect(await openDiscount(db, organizationId)).not.toBeNull();
   const sub = { id: "sub_123", customer: "cus_123", metadata: { organizationId: org.orgId }, status: "active",
     items: { data: [{ price, quantity: 1 }] } };
   const sdk = new Stripe("sk_test_fixture");
@@ -93,6 +104,7 @@ it("checks catalog prices, isolates billing and reconciles signed events against
   expect((await deliver()).status).toBe(200);
   expect((await deliver()).status).toBe(200);
   expect(await account()).toMatchObject({ plan: "team", limits: { maxSeats: 25, maxTeams: 10 } });
+  expect(await openDiscount(db, organizationId)).toBeNull();
   expect((await post(choice)).status).toBe(409);
   mock.portal.mockResolvedValue({ url: "https://billing.stripe.com/test" });
   expect((await post({ portal: true })).status).toBe(200);

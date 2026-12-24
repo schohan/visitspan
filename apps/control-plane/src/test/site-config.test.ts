@@ -31,23 +31,23 @@ describe("shipped site config", () => {
     const { planDrift } = await import("@/lib/site/admin");
     const { getMongoDb } = await import("@/lib/db-config");
     resetSiteConfigCache();
-    expect(await planDrift(await getMongoDb(), loadSiteConfigSnapshot())).toEqual([]);
+    expect(await planDrift(await getMongoDb(), loadSiteConfigSnapshot().plans.value)).toEqual([]);
   });
 });
 
 describe("validation", () => {
   it("lists every problem with its path", () => {
     const plans = bundled("plans.json");
-    plans.currency = "dollars";
-    plans.plans[1].price = { monthly: -5, yearly: null, label: null, unit: null };
+    plans.currencies = ["dollars", "USD"];
+    plans.plans[1].price = { label: null, unit: null, amounts: { USD: { monthly: -5, yearly: null } } };
     plans.plans[1].cta.href = "javascript:alert(1)";
     plans.plans[2].id = plans.plans[0].id;
     const { value, issues } = parsePlansConfig(plans);
     expect(value).toBeNull();
     const paths = issues.map((issue) => issue.path);
-    expect(paths).toContain("currency");
-    expect(paths).toContain("plans[1].price.monthly");
-    expect(paths).toContain("plans[1].price");
+    expect(paths).toContain("currencies[0]");
+    expect(paths).toContain("plans[1].price.amounts.USD.monthly");
+    expect(paths).toContain("plans[1].price.amounts.USD.yearly");
     expect(paths).toContain("plans[1].cta.href");
     expect(paths).toContain("plans[2].id");
   });
@@ -78,7 +78,7 @@ describe("validation", () => {
     const { value, issues } = parsePlansConfig(bundled("plans.json"));
     expect(issues).toEqual([]);
     const enterprise = value!.plans.find((plan) => plan.id === "enterprise")!;
-    expect(enterprise.price).toMatchObject({ monthly: null, yearly: null, label: "Custom" });
+    expect(enterprise.price).toEqual({ amounts: {}, label: "Custom", unit: null });
   });
 
   it("hides plans marked not visible", () => {
@@ -156,23 +156,23 @@ describe("loader", () => {
 
   it("falls back to the bundled file for anything missing from the override folder", () => {
     const plans = bundled("plans.json");
-    plans.plans[1].price.monthly = 123;
+    plans.plans[1].price.amounts.USD.monthly = 123;
     write("plans.json", plans, 1_700_000_000);
 
     const snapshot = loadSiteConfigSnapshot();
     expect(snapshot.plans.path).toBe(join(dir, "plans.json"));
     expect(snapshot.site.path).toBe(join(bundledConfigDir(), "site.json"));
-    expect(loadPublicSite()!.plans.plans[1]!.price.monthly).toBe(123);
+    expect(loadPublicSite()!.plans.plans[1]!.price.amounts.USD!.monthly).toBe(123);
   });
 
   it("picks up an edit without a restart", () => {
     const plans = bundled("plans.json");
     write("plans.json", plans, 1_700_000_000);
-    expect(loadPublicSite()!.plans.plans[1]!.price.monthly).toBe(99);
+    expect(loadPublicSite()!.plans.plans[1]!.price.amounts.USD!.monthly).toBe(99);
 
-    plans.plans[1].price.monthly = 149;
+    plans.plans[1].price.amounts.USD.monthly = 149;
     write("plans.json", plans, 1_700_000_100);
-    expect(loadPublicSite()!.plans.plans[1]!.price.monthly).toBe(149);
+    expect(loadPublicSite()!.plans.plans[1]!.price.amounts.USD!.monthly).toBe(149);
   });
 
   it("keeps serving the last good version when an edit breaks the file", () => {

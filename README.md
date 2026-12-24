@@ -33,7 +33,7 @@ Run the examples in this README from the repository root. Each app reads the `.e
 
 `GET /api/health` returns 200 while the web app is running. `GET /api/ready` returns 200 only when MongoDB answers and every migration has been applied. Neither needs a session.
 
-Accounts are by invitation. Set `VISITSPAN_SIGNUP=open` in the web app's `.env` to let anyone sign up.
+Anyone can create an account and an organization. Set `VISITSPAN_SIGNUP=invite` in the web app's `.env` to allow only invited people.
 
 ## Make a change
 
@@ -160,14 +160,16 @@ The landing page (`/`) and pricing page (`/pricing`) are written from three JSON
 | File | Controls |
 | --- | --- |
 | `site.json` | Hero, how it works, features (`available` or `coming-soon`), privacy, FAQ, call to action, footer |
-| `plans.json` | Currency, the "sample pricing" notice, and each plan's price, limits, feature list, and button |
+| `plans.json` | Sample prices for each plan and currency, used until a superadmin saves pricing |
 | `legal.json` | Company details and the legal pages: Terms of Service (`/terms`), Privacy Policy (`/privacy`), Cookie Notice (`/cookies`). Pages with `"footer": true` are linked in the site footer. |
 
 Edit a file and save. The server reads it again on the next request, so there is no rebuild or restart. A file with a mistake is rejected as a whole: the last good version keeps serving and the problems are logged and listed on `/app/admin/plans`, which only a superadmin can open. `GET /api/admin/site-config` returns the same report.
 
 `legal.json` ships as a draft that a lawyer has not reviewed. Fill in the `company` block (`{{name}}`, `{{email}}` and the other tokens in the text come from it), have the text reviewed, then set `"draft": false` to remove the notice. The sign-up form links to `/terms` and `/privacy`, so keep pages with those slugs. `/contact` uses the addresses in `site.json` and `legal.json`.
 
-In `plans.json`, set `"placeholder": false` to publish the plan cards after reviewing the prices and destinations, `"visible": false` to hide a plan, and a `price.label` such as `"Custom"` to show text instead of a number. Plan ids `free`, `team`, `platform`, and `enterprise` match the tiers the app enforces. The seat and team numbers on the page are copy only. The superadmin page warns when they differ from the enforced tier limits. Checkout is still off.
+A superadmin sets the real prices at `/app/admin/pricing`: the currencies, a monthly and a yearly price for each plan in each currency, and what each card says. The first save is stored in the database and replaces `plans.json` from then on. Prices are not converted between currencies. Plan ids `free`, `team`, `platform`, and `enterprise` match the tiers the app enforces, and saved pricing always shows the enforced seat and team limits.
+
+Superadmins create discount codes at `/app/admin/discounts`, with a percentage, a number of uses and optionally a last day. An organization administrator enters a code in Billing. Each organization can use a code once, and the code stops working after its last use. The discount applies to the organization's first Stripe checkout. Live checkout is still off, so no one is charged and no discount is taken yet.
 
 On a server, Compose mounts `~/visitspan/data/site-config/` as `SITE_CONFIG_DIR`, so edits survive a deploy. Copy `site.json`, `plans.json`, or `legal.json` from `apps/control-plane/config/` into that folder and edit the copy. A file that is not there falls back to the one in the image. Locally, edit `apps/control-plane/config/` directly, or set `SITE_CONFIG_DIR`.
 

@@ -4,9 +4,11 @@ import { HttpError, json, jsonError } from "@/lib/errors";
 import { auditMutation, runTenant, withRequest } from "@/lib/middleware/tenant";
 import { resolveFlag } from "@/lib/modules/flags/flags";
 import { tierLimits } from "@/lib/modules/rbac/seed";
-import { loadPublicSite } from "@/lib/site/config";
+import { visiblePlans } from "@/lib/site/config";
+import { currentPlans } from "@/lib/site/prices";
 import type { BillingDoc, PlanName } from "@/lib/types";
 import { isRecord, parseObjectId, readJson } from "@/lib/validate";
+import { closeDiscount, discountForCheckout, openDiscount, publicDiscount, type RedemptionDoc } from "./discounts";
 import { billingFor } from "./seats";
 import { settings } from "@/lib/settings";
 
@@ -40,12 +42,12 @@ export function startCheckout(request: Request, orgId: string) {
     const enabled = await resolveFlag(tenant.db, "enableBillingCheckout", tenant.orgId, tenant.org.plan);
     const config = stripeConfig();
     const account = await billingFor(ctx.db, tenant.orgId) as Account;
-    const catalog = loadPublicSite()?.plans;
+    const catalog = await currentPlans(ctx.db);
     const options = [];
     for (const row of config?.prices ?? []) {
       const plan = catalog?.plans.find(p => p.visible && p.id === row.plan);
-      const amount = plan?.price[row.interval];
-      if (!catalog || !plan || !amount || catalog.currency !== "USD") continue;
+      const amount = plan?.price.amounts.USD?.[row.interval];
+      if (!plan || !amount) continue;
       const limits = await tierLimits(ctx.db, row.plan);
       if (limits.maxSeats !== plan.limits.seats || limits.maxTeams !== plan.limits.teams) continue;
       options.push({ ...row, name: plan.name, amount: Math.round(amount * (row.interval === "yearly" ? 12 : 1) * 100) });
@@ -54,6 +56,9 @@ export function startCheckout(request: Request, orgId: string) {
       const response = json({
         plan: account.plan, usage: account.usage, limits: account.limits,
         status: account.providerStatus,
+        subscribed: Boolean(account.stripeSubscriptionId),
+        catalog: catalog && { ...catalog, plans: visiblePlans(catalog) },
+        discount: publicDiscount(await openDiscount(ctx.db, tenant.orgId)),
         portal: !!(enabled === true && config && account.stripeCustomerId),
         offers: enabled === true && account.plan === "free" && !account.stripeSubscriptionId
           ? options.map(({ name, plan, interval, amount }) => ({ name, plan, interval, amount })) : [],
@@ -66,7 +71,7 @@ export function startCheckout(request: Request, orgId: string) {
     const body = await readJson(request);
     if (!isRecord(body)) throw new HttpError(400, "Choose a plan", "INVALID_PLAN");
     const stripe = stripeClient(config.secret);
-    const returnUrl = config.origin + "/app?view=setup&org=" + tenant.orgId;
+    const returnUrl = config.origin + "/app?view=billing&org=" + tenant.orgId;
     const store = ctx.db.collection<Account>("billingAccounts");
     const key = { organizationId: tenant.orgId, _id: account._id };
     try {
@@ -100,19 +105,30 @@ export function startCheckout(request: Request, orgId: string) {
       if (!attempt || attempt.price !== price.id || attempt.until <= now) {
         throw new HttpError(409, "An existing checkout is pending. Retry the original plan or wait one hour.", "PENDING");
       }
+      const discount = await discountForCheckout(ctx.db, tenant.orgId, offer.plan);
       const session = await stripe.checkout.sessions.create({
         mode: "subscription", customer, line_items: [{ price: price.id, quantity: 1 }],
+        ...(discount ? { discounts: [{ coupon: await couponFor(stripe, discount) }] } : {}),
         subscription_data: { metadata: { organizationId: String(tenant.orgId) } },
         success_url: returnUrl + "&billing=returned", cancel_url: returnUrl,
         expires_at: Math.floor(+attempt.until / 1000),
       }, { idempotencyKey: attempt.nonce });
-      await auditMutation(tenant, "billing.checkout", "billingAccount", String(account._id), null, { plan: offer.plan, interval: offer.interval });
+      await auditMutation(tenant, "billing.checkout", "billingAccount", String(account._id), null, { plan: offer.plan, interval: offer.interval, discount: discount?.code ?? null });
       return json({ url: session.url });
     } catch (error) {
       if (error instanceof HttpError) throw error;
       return jsonError(502, "Billing is temporarily unavailable. Retry the same plan.", "PROVIDER_ERROR");
     }
   }));
+}
+
+/** One Stripe coupon for each use of a code, so Stripe cannot apply it twice either. */
+async function couponFor(stripe: Stripe, discount: RedemptionDoc): Promise<string> {
+  const coupon = await stripe.coupons.create({
+    name: discount.code, percent_off: discount.percentOff, max_redemptions: 1,
+    ...(discount.months === null ? { duration: "forever" } : { duration: "repeating", duration_in_months: discount.months }),
+  }, { idempotencyKey: "discount-" + discount._id });
+  return coupon.id;
 }
 
 export function stripeWebhook(request: Request) {
@@ -163,6 +179,7 @@ export function stripeWebhook(request: Request) {
       });
       if (!result.matchedCount) return jsonError(503, "Retry later", "BUSY");
       await db.collection("organizations").updateOne({ _id: organizationId, organizationId }, { $set: { plan, updatedAt } });
+      if (plan !== "free") await closeDiscount(db, organizationId);
       return json({ received: true });
     } catch {
       return jsonError(503, "Retry later", "RECONCILIATION_FAILED");

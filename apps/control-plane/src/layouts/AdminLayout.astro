@@ -10,28 +10,14 @@ type Props = {
 };
 
 const { title, help, allowed } = Astro.props;
-const path = Astro.url.pathname;
-const pages = [
-  { href: "/app/admin/tenants", label: "Tenants" },
-  { href: "/app/admin/users", label: "Users" },
-  { href: "/app/admin/plans", label: "Site and plans" },
-];
 ---
 
 <AppLayout title={`${title} · Visitspan`} help={help} wide>
   {
     allowed ? (
-      <nav class="flex min-h-11 flex-wrap gap-x-5 border-b border-line pt-4 sm:gap-x-7" aria-label="Platform">
-        {pages.map((page) => (
-          <a class="ui-tab" href={page.href} aria-current={path === page.href || path.startsWith(`${page.href}/`) ? "page" : undefined}>
-            {page.label}
-          </a>
-        ))}
-      </nav>
       <div class="grid gap-8 py-8"><slot /></div>
     ) : (
       <div class="grid justify-items-start gap-3 py-8">
-        <a class="ui-link text-sm" href="/app">← Workspace</a>
         <p class="text-sm text-accent" role="alert">Only a superadmin can view this page.</p>
       </div>
     )

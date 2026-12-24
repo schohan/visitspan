@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { helpTopics } from "@/lib/help/topics";
+import { getMongoDb } from "@/lib/db-config";
+import { navigationFor } from "@/lib/navigation/server";
+import { ROLE_PERMISSIONS } from "@/lib/types";
+import { freshOrg } from "./helpers";
 import { landingView, placeHref, readPlace, views, viewsFor } from "@/lib/navigation/views";
 
 const ids = (permissions: string[]) => viewsFor(permissions).map((view) => view.id);
@@ -7,10 +11,31 @@ const read = (search: string) => readPlace(new URLSearchParams(search));
 
 describe("workspace navigation", () => {
   it("shows only the views a person can open", () => {
-    expect(ids([])).toEqual(["activity", "review", "setup"]);
-    expect(ids(["camera.view", "analytics.view"])).toEqual(["activity", "recordings", "review", "reporting", "setup"]);
+    expect(ids([])).toEqual(["activity", "review"]);
+    expect(ids(["camera.view", "analytics.view"])).toEqual(["activity", "recordings", "review", "reporting"]);
     expect(ids(["camera.view", "camera.manage", "apikey.create"])).not.toContain("connections");
     expect(ids(["camera.view", "camera.manage", "apikey.create", "apikey.revoke"])).toContain("connections");
+  });
+
+  it("gives an administrator the organization section, and other members only the workspace", () => {
+    const sections = (role: "org_admin" | "org_member" | "viewer") => new Set(viewsFor(ROLE_PERMISSIONS[role]).map((view) => view.section));
+    expect(viewsFor(ROLE_PERMISSIONS.org_admin).map((view) => view.id)).toEqual(views.map((view) => view.id));
+    expect(sections("org_member")).toEqual(new Set(["workspace"]));
+    expect(sections("viewer")).toEqual(new Set(["workspace"]));
+  });
+
+  it("is worked out on the server for each kind of person", async () => {
+    const org = await freshOrg("navigation");
+    const other = await freshOrg("elsewhere");
+    const user = async (email: string) => {
+      const row = await (await getMongoDb()).collection("users").findOne({ email });
+      return { id: String(row!.authUserId), email };
+    };
+    const owner = await navigationFor(await user(org.email), other.orgId);
+    expect(owner).toMatchObject({ org: org.orgId, orgName: "navigation", superadmin: false });
+    expect(owner.permissions).toContain("billing.manage");
+    expect(await navigationFor(await user("admin@visitspan.test"), other.orgId)).toMatchObject({ org: other.orgId, superadmin: true });
+    expect(await navigationFor(null, org.orgId)).toMatchObject({ org: "", permissions: [], superadmin: false });
   });
 
   it("lands on a view the person can open", () => {

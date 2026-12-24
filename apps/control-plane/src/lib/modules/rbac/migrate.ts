@@ -1,38 +1,32 @@
 import type { Db } from "mongodb";
 import { ensureReportingIndexes } from "@/lib/features/reporting-assistant/storage";
 import { ensureDiagnosticIndexes, ensureVideoProcessingIndexes } from "@/lib/features/video-processing/indexes";
+import { ensureDiscountIndexes } from "@/lib/modules/billing/discounts";
 import { ensurePremisesIndexes } from "@/lib/modules/premises/indexes";
 
-/** Rename this with each new migration. A release waits for it. */
-const LATEST_MIGRATION = "0006-remove-audit-invite-links";
+/** Add new migrations at the end. The app does not start until every one has run. */
+const MIGRATIONS: [id: string, run: (db: Db) => Promise<unknown>][] = [
+  ["0001-platform-indexes", applyPlatformIndexes],
+  ["0002-video-processing-indexes", ensureVideoProcessingIndexes],
+  ["0003-premises-indexes", ensurePremisesIndexes],
+  ["0004-reporting-assistant", ensureReportingIndexes],
+  ["0005-diagnostic-indexes", ensureDiagnosticIndexes],
+  // Older audit rows kept the invitation link, which lets anyone holding it join.
+  ["0006-remove-audit-invite-links", (db) =>
+    db.collection("auditLogs").updateMany({ "after.acceptPath": { $exists: true } }, { $unset: { "after.acceptPath": "" } })],
+  ["0007-discount-codes", ensureDiscountIndexes],
+];
 
 export async function runMigrations(db: Db): Promise<void> {
-  await applyMigration(db, "0001-platform-indexes", async () => {
-    await applyPlatformIndexes(db);
-  });
-  await applyMigration(db, "0002-video-processing-indexes", async () => {
-    await ensureVideoProcessingIndexes(db);
-  });
-  await applyMigration(db, "0003-premises-indexes", async () => {
-    await ensurePremisesIndexes(db);
-  });
-  await applyMigration(db, "0004-reporting-assistant", async () => {
-    await ensureReportingIndexes(db);
-  });
-  await applyMigration(db, "0005-diagnostic-indexes", async () => {
-    await ensureDiagnosticIndexes(db);
-  });
-  await applyMigration(db, LATEST_MIGRATION, async () => {
-    // Older audit rows kept the invitation link, which lets anyone holding it join.
-    await db.collection("auditLogs").updateMany({ "after.acceptPath": { $exists: true } }, { $unset: { "after.acceptPath": "" } });
-  });
+  for (const [id, run] of MIGRATIONS) await applyMigration(db, id, () => run(db));
 }
 
 export async function isMigrated(db: Db): Promise<boolean> {
-  return (await db.collection("schemaMigrations").findOne({ id: LATEST_MIGRATION })) !== null;
+  const ids = MIGRATIONS.map(([id]) => id);
+  return (await db.collection("schemaMigrations").distinct("id", { id: { $in: ids } })).length === ids.length;
 }
 
-async function applyMigration(db: Db, id: string, run: () => Promise<void>): Promise<void> {
+async function applyMigration(db: Db, id: string, run: () => Promise<unknown>): Promise<void> {
   const migrations = db.collection("schemaMigrations");
   const existing = await migrations.findOne({ id });
   if (existing) return;

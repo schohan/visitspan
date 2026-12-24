@@ -2,11 +2,11 @@
 
 December 13, 2026
 
-**Recommendation — keep public paid registration closed.** Use an isolated test hotel with synthetic recordings until the checks below pass. This review covers the repository and local tests. It does not certify a deployed service, payment account or hotel network.
+**Recommendation: do not sell paid plans yet.** Anyone can create an account, unless `VISITSPAN_SIGNUP=invite`. Use an isolated test hotel with synthetic recordings until the checks below pass. This review covers the repository and local tests. It does not certify a deployed service, payment account or hotel network.
 
 ## Pricing proposal for review
 
-These are the existing estimates in `apps/control-plane/config/plans.json`. They remain hidden on the public site. Annual checkout uses the full yearly total in USD.
+These are the existing estimates in `apps/control-plane/config/plans.json`. The public site shows them, marked as sample prices, until a superadmin saves others at `/app/admin/pricing`. EUR, GBP and INR prices are estimates too. Annual checkout uses the full yearly total in USD.
 
 | Plan | Monthly | Annual | Savings per year | Seats | Teams |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -29,15 +29,15 @@ Only seats and teams have verified subscription limits. Do not sell exclusive fe
 | Notifications | Desktop notifications depend on an open workspace. Email checks use the control plane timer. | Close the browser, skip an export and confirm one email. Resume uploads and verify a second incident can trigger a new email. |
 | Isolation and retention | Tests exercise organization separation. No production media lifecycle was observed. | Verify separate hotel users cannot see each other's videos, reports or billing. Demonstrate deletion of originals, artifacts and derived records under the agreed policy. |
 | Operations | Infrastructure scripts support database archives and health checks. | Confirm HTTPS, worker health, storage capacity and off-host backups. Restore a test database and verify media recovery separately. Load-test simultaneous uploads and processing. |
-| Paid launch | Test-only Stripe integration. Public prices and live keys remain disabled. | Complete a real sandbox purchase, failed renewal, portal change, cancellation and webhook replay. Review the live-mode implementation and reconcile both billing collections before publishing. |
+| Paid launch | Test-only Stripe integration. Public prices are samples and live keys remain disabled. | Complete a real sandbox purchase, failed renewal, portal change, cancellation and webhook replay. Review the live-mode implementation and reconcile both billing collections before publishing. |
 
 ## Run a Stripe sandbox rehearsal
 
 1. Use a development server with an isolated database. Never point it at production data. Set the exact app origin in `BETTER_AUTH_URL`.
-2. Create fixed USD recurring prices in Stripe test mode. Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and the matching price IDs from the control plane's `.env.example`. Only configured offers appear. Leave public pricing marked as placeholder.
+2. Create fixed USD recurring prices in Stripe test mode. Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and the matching price IDs from the control plane's `.env.example`. Only configured offers appear. Leave public pricing marked as sample prices. Checkout uses the USD price on the Pricing page.
 3. Configure the test customer portal. Forward subscription creation, update and deletion events to `/api/webhooks/stripe`. The signing secret must match the forwarding endpoint.
 4. For the test organization only, set a `systemConfig` document with key `enableBillingCheckout`, scope `org`, scopeId equal to its hexadecimal organization ID, valueType `boolean` and value `true`. Leave the global flag off.
-5. Sign in as the organization administrator. Open Setup → Billing. Confirm the amount and interval, use Stripe test details, then refresh after the webhook arrives. Check that the plan and limits match. Retry a webhook and confirm no additional subscription is created.
+5. Sign in as the organization administrator. Open Billing. To rehearse a discount, enter a code from `/app/admin/discounts` first and check that Stripe shows it. Confirm the amount and interval, use Stripe test details, then refresh after the webhook arrives. Check that the plan and limits match. Retry a webhook and confirm no additional subscription is created.
 6. Manage the subscription from the portal. Verify cancellation restores Starter limits. Turn the organization flag off after the rehearsal.
 
 A pending checkout reserves the selected price for one hour. Retry that offer to reopen the session. Production builds reject Stripe configuration and checkout. A future live rollout needs separate live credentials, explicit approval and isolated provider records. The flag alone cannot activate live charging.

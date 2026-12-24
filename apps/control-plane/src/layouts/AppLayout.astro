@@ -2,7 +2,9 @@
 import "../styles/theme.css";
 import HelpPanel from "../components/app/HelpPanel.svelte";
 import SignOut from "../components/app/SignOut.svelte";
-import { isSuperadminSession } from "@/lib/site/admin";
+import Sidebar from "../components/app/Sidebar.svelte";
+import { navigationFor } from "@/lib/navigation/server";
+import { landingView, readPlace } from "@/lib/navigation/views";
 import type { HelpTopicId } from "@/lib/help/topics";
 
 type Props = {
@@ -15,8 +17,9 @@ type Props = {
 const { title = "Visitspan", wide = false, help } = Astro.props;
 const onAccount = Astro.url.pathname === "/app/account";
 const email = Astro.locals.user?.email ?? "";
-const superadmin = await isSuperadminSession(Astro.locals.user);
-const onAdmin = Astro.url.pathname.startsWith("/app/admin/");
+const place = readPlace(Astro.url.searchParams);
+const navigation = await navigationFor(Astro.locals.user, place.org);
+const inWorkspace = Astro.url.pathname === "/app";
 ---
 
 <html lang="en">
@@ -27,11 +30,15 @@ const onAdmin = Astro.url.pathname.startsWith("/app/admin/");
   </head>
   <body>
     <a class="ui-button sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50" href="#main-content">Skip to content</a>
-    <header class="border-b border-line bg-panel">
-      <div class="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-x-4 px-4 py-2 sm:px-6">
-        <a class="ui-brand" href="/app">Visitspan</a>
+    <header class="sticky top-0 z-30 border-b border-line bg-panel">
+      <div class="flex h-16 items-center justify-between gap-x-4 px-4 sm:px-6">
+        <div class="flex items-center gap-2">
+          <button id="nav-toggle" class="ui-icon-button -ml-2 lg:hidden" type="button" aria-label="Navigation" aria-controls="app-nav" aria-expanded="false">
+            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+          <a class="ui-brand" href="/app">Visitspan</a>
+        </div>
         <div class="flex min-w-0 items-center gap-x-4 sm:gap-x-5">
-          {superadmin && <a href="/app/admin/tenants" class="ui-tab" aria-current={onAdmin ? "page" : undefined}>Platform</a>}
           <a href="/app/account" class="ui-tab min-w-0" title={email} aria-current={onAccount ? "page" : undefined}>
             <span>Account</span><span class="hidden max-w-64 truncate font-normal sm:inline">{email}</span>
           </a>
@@ -40,8 +47,41 @@ const onAdmin = Astro.url.pathname.startsWith("/app/admin/");
         </div>
       </div>
     </header>
-    <main id="main-content" tabindex="-1" data-help={help} class:list={["mx-auto", wide ? "max-w-7xl px-4 pb-10 sm:px-6" : "max-w-5xl px-6 py-10"]}>
-      <slot />
-    </main>
+    <div class="lg:flex">
+      <div id="nav-backdrop" class="fixed inset-0 z-30 bg-ink/35 lg:hidden" hidden></div>
+      <!-- Beside the page on wide screens, and a drawer that the header button opens on narrow ones. -->
+      <aside
+        id="app-nav"
+        class="invisible fixed inset-y-0 left-0 z-40 w-64 -translate-x-full overflow-y-auto border-r border-line bg-panel transition-transform motion-reduce:transition-none data-open:visible data-open:translate-x-0 lg:visible lg:sticky lg:top-16 lg:z-20 lg:h-[calc(100dvh-4rem)] lg:w-60 lg:shrink-0 lg:translate-x-0"
+      >
+        <Sidebar client:load initial={navigation} view={inWorkspace ? place.view ?? landingView(navigation.permissions) : null} path={Astro.url.pathname} />
+      </aside>
+      <main id="main-content" tabindex="-1" data-help={help} class:list={["mx-auto min-w-0 flex-1", wide ? "max-w-7xl px-4 pb-10 sm:px-6" : "max-w-5xl px-6 py-10"]}>
+        <slot />
+      </main>
+    </div>
+    <script>
+      const nav = document.getElementById("app-nav");
+      const toggle = document.getElementById("nav-toggle");
+      const backdrop = document.getElementById("nav-backdrop");
+
+      function show(open: boolean) {
+        nav?.toggleAttribute("data-open", open);
+        if (backdrop) backdrop.hidden = !open;
+        toggle?.setAttribute("aria-expanded", String(open));
+        if (open) nav?.querySelector("a")?.focus();
+      }
+
+      toggle?.addEventListener("click", () => show(!nav?.hasAttribute("data-open")));
+      backdrop?.addEventListener("click", () => show(false));
+      nav?.addEventListener("click", (event) => {
+        if (event.target instanceof Element && event.target.closest("a")) show(false);
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !nav?.hasAttribute("data-open")) return;
+        show(false);
+        toggle?.focus();
+      });
+    </script>
   </body>
 </html>

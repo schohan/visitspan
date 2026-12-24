@@ -18,13 +18,17 @@ Setting up a new database seeds one superadmin from `BOOTSTRAP_ADMIN_EMAIL` and 
 
 ## Platform pages
 
-Superadmins see a Platform link in the header. The services are in `apps/control-plane/src/lib/modules/admin/`.
+The navigation on the left has up to three sections. Everyone in an organization sees Workspace. People who can manage something see Organization: Setup, Connections, Members and Billing, by permission. Superadmins also see Platform. The views and their permissions are in `apps/control-plane/src/lib/navigation/views.ts`.
+
+The services behind the platform pages are in `apps/control-plane/src/lib/modules/admin/`.
 
 | Page | What it does |
 | --- | --- |
 | `/app/admin/tenants` | Find an organization, or create one with a plan and an administrator invitation |
 | `/app/admin/tenants/[orgId]` | Rename, change plan, suspend, deactivate or activate. Change member roles, end access, invite and revoke invitations. Recent audit entries |
 | `/app/admin/users` | Find an account. Suspend, reactivate, sign out everywhere, email a password reset |
+| `/app/admin/pricing` | Currencies, prices and plan cards. Stored in `systemConfig` under `pricing` |
+| `/app/admin/discounts` | Create discount codes, change their number of uses, turn them off |
 | `/app/admin/plans` | Public site files and launch checks |
 
 Suspending an account sets `users.suspendedAt`, ends its sessions and stops the API keys and folder connections it created. A superadmin cannot be suspended. Not built: adding or removing superadmins, and deleting an organization or account.
@@ -43,6 +47,7 @@ Global, with no `organizationId` filter:
 - `rolePermissions`
 - `systemConfig`
 - `schemaMigrations`
+- `discountCodes`: created by superadmins. `redemptions` is raised in the same update that checks `maxRedemptions`
 
 Tenant-scoped. Every query includes `organizationId`:
 
@@ -51,6 +56,7 @@ Tenant-scoped. Every query includes `organizationId`:
 - `memberships`
 - `invites`
 - `billingAccounts`
+- `discountRedemptions`: one for each code an organization has used, with the terms copied from the code
 - `apiKeys`
 - `aiUsage`: AI requests per month, for the whole server
 - `auditLogs`

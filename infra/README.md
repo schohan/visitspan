@@ -326,7 +326,7 @@ The full runbook for each task is in the [playbooks](#playbooks).
 | --- | --- | --- |
 | `VISITSPAN_ENV` | from setup | `development`, `staging` or `production`. Must match the database name. |
 | `IMAGE_REGISTRY` | empty | Where CI pushes images, for example `ghcr.io/OWNER`. |
-| `VISITSPAN_SIGNUP` | `invite` | `open` lets anyone create an account. |
+| `VISITSPAN_SIGNUP` | `open`, or `invite` on staging | `open` lets anyone create an account. `invite` allows only invited people. |
 | `RATE_LIMIT_PER_WINDOW` | `60` | Requests one person can make in `RATE_LIMIT_WINDOW_MS` (a minute). |
 | `RATE_LIMIT_ORG_PER_WINDOW` | `600` | The same, for everyone in one organization together. |
 | `REPORTING_AI_MONTHLY_REQUESTS` | `1000` | Questions sent to the AI model each month, for the whole server. |

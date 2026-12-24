@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { plans } from "../admin/api";
+  import { plans } from "@/lib/client";
 
   type Created = {
     organization: { id: string; name: string; slug: string };

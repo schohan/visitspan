@@ -25,6 +25,8 @@ const env: NodeJS.ProcessEnv = {
   MONGODB_URI: mongo.getUri(),
   MONGODB_DB: "visitspan-test",
   BETTER_AUTH_URL: "http://localhost:4329",
+  // The journeys share one administrator and work faster than a person.
+  RATE_LIMIT_PER_WINDOW: "600",
   BETTER_AUTH_SECRET: "browser-test-secret-browser-test-secret",
   PROCESSING_SERVICE_TOKEN: "browser-test-token-browser-test-token",
   CAMERA_CREDENTIAL_KEY: "0".repeat(64),

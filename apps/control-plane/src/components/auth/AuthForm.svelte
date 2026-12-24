@@ -76,6 +76,6 @@
     {pending ? "Working…" : mode === "sign-up" ? "Create account" : "Sign in"}
   </button>
   {#if mode === "sign-in" && mail}<a class="ui-link" href="/recover">Forgot your password?</a>{/if}
-  {#if mode === "sign-in"}<a class="ui-link" href={signupHref}>Have an invitation? Create your account</a>{/if}
+  {#if mode === "sign-in"}<a class="ui-link" href={signupHref}>{open ? "New to Visitspan?" : "Have an invitation?"} Create your account</a>{/if}
   {/if}
 </form>

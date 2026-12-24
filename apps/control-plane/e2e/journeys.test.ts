@@ -1,18 +1,78 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { admin } from "./admin";
 import { doorwayVideo } from "./video";
 
 const owner = { name: "Casey Owner", email: "owner@visitspan.test", password: "owner-test-password" };
 
-test("nobody can create an account without an invitation", async ({ page }) => {
-  await page.goto("/signup");
-  await page.getByLabel("Name").fill("Stranger");
-  await page.getByLabel("Email").fill("stranger@visitspan.test");
-  await page.getByLabel("Password").fill("stranger-password");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("alert")).toContainText(/invit/i);
-  await page.goto("/app");
-  await expect(page).toHaveURL(/\/login/);
+/** Sign-in and sign-up each allow a few attempts every ten seconds, so wait for the next window when refused. */
+async function submit(page: Page, button: string, arrived: () => Promise<unknown>) {
+  await expect(async () => {
+    await page.getByRole("button", { name: button }).click();
+    await arrived();
+  }).toPass({ intervals: [11_000] });
+}
+
+test("anyone can sign up, and a discount code works only as often as a superadmin allows", async ({ page, browser }, info) => {
+  const context = async () => (await browser.newContext({ baseURL: info.project.use.baseURL })).newPage();
+  const signUp = async (name: string) => {
+    const visitor = await context();
+    await visitor.goto("/signup");
+    await visitor.getByLabel("Name").fill(name);
+    await visitor.getByLabel("Email").fill(`${name.toLowerCase()}@visitspan.test`);
+    await visitor.getByLabel("Password").fill(`${name}-test-password`);
+    await submit(visitor, "Create account", () => visitor.waitForURL("**/app", { timeout: 3_000 }));
+    await visitor.getByLabel("Organization name").fill(`${name} Hotel`);
+    await visitor.getByRole("button", { name: /create/i }).click();
+    await visitor.getByRole("link", { name: "Billing", exact: true }).click();
+    return visitor;
+  };
+
+  await test.step("a superadmin sets a price and makes a code for one use", async () => {
+    await page.goto("/app/admin/pricing");
+    await page.getByLabel("Email").fill(admin.email);
+    await page.getByLabel("Password").fill(admin.password);
+    await submit(page, "Sign in", () => page.waitForURL("**/app/admin/pricing", { timeout: 3_000 }));
+    await page.getByLabel("Team monthly price in EUR").fill("90");
+    await page.getByRole("button", { name: "Save pricing" }).click();
+    await expect(page.getByText("Pricing saved.")).toBeVisible();
+    await page.getByRole("link", { name: "Discount codes", exact: true }).click();
+    await page.getByRole("button", { name: "New code" }).click();
+    await page.getByLabel("Code", { exact: true }).fill("welcome-50");
+    await page.getByLabel("Percent off").fill("50");
+    await page.getByRole("button", { name: "Create code" }).click();
+    await expect(page.getByRole("cell", { name: "0 of 1" })).toBeVisible();
+  });
+
+  await test.step("the first hotel gets the discount", async () => {
+    const hotel = await signUp("First");
+    await hotel.getByLabel("Code", { exact: true }).fill("welcome-50");
+    await hotel.getByRole("button", { name: "Apply code" }).click();
+    await expect(hotel.getByText("50% off")).toBeVisible();
+    await hotel.getByLabel("Currency").selectOption("EUR");
+    await expect(hotel.locator('[data-plan="team"]')).toContainText("€45");
+    await expect(hotel.getByRole("group", { name: "Platform" })).toHaveCount(0);
+  });
+
+  await test.step("the second hotel is told it has been used up", async () => {
+    const hotel = await signUp("Second");
+    await hotel.getByLabel("Code", { exact: true }).fill("WELCOME-50");
+    await hotel.getByRole("button", { name: "Apply code" }).click();
+    await expect(hotel.getByRole("alert")).toContainText("used up");
+    await page.reload();
+    await expect(page.getByRole("cell", { name: "1 of 1" })).toBeVisible();
+  });
+
+  await test.step("visitors see the saved price, and the navigation opens on a phone", async () => {
+    const visitor = await context();
+    await visitor.goto("/pricing");
+    await visitor.getByLabel("Currency").selectOption("EUR");
+    await expect(visitor.locator('[data-plan="team"]')).toContainText("€90");
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(page.getByRole("link", { name: "Tenants", exact: true })).toBeHidden();
+    await page.getByRole("button", { name: "Navigation" }).click();
+    await page.getByRole("link", { name: "Tenants", exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/admin\/tenants/);
+  });
 });
 
 test("an invited hotel sets up a camera, counts a recording, reads the report and deletes it", async ({ page, browser }, info) => {
@@ -22,8 +82,7 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     await page.goto("/login");
     await page.getByLabel("Email").fill(admin.email);
     await page.getByLabel("Password").fill(admin.password);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL("**/app");
+    await submit(page, "Sign in", () => page.waitForURL("**/app", { timeout: 3_000 }));
     const name = page.getByLabel("Organization name");
     const another = page.getByRole("button", { name: "New organization" });
     await expect(name.or(another).first()).toBeVisible();
@@ -42,7 +101,7 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     await hotel.getByLabel("Name").fill(owner.name);
     await hotel.getByLabel("Email").fill(owner.email);
     await hotel.getByLabel("Password").fill(owner.password);
-    await hotel.getByRole("button", { name: "Create account" }).click();
+    await submit(hotel, "Create account", () => hotel.waitForURL("**/app/invites/**", { timeout: 3_000 }));
     await hotel.getByRole("button", { name: "Accept" }).click();
     await hotel.waitForURL("**/app");
   });
@@ -115,8 +174,7 @@ test("a superadmin sets up a tenant, changes it and controls who gets in", async
     await page.goto("/app/admin/tenants");
     await page.getByLabel("Email").fill(admin.email);
     await page.getByLabel("Password").fill(admin.password);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL("**/app/admin/tenants");
+    await submit(page, "Sign in", () => page.waitForURL("**/app/admin/tenants", { timeout: 3_000 }));
     await page.getByRole("button", { name: "New tenant" }).click();
     await page.getByLabel("Organization name").fill("Lakeside Inn");
     await page.getByLabel("Administrator email").fill(manager.email);
@@ -132,11 +190,11 @@ test("a superadmin sets up a tenant, changes it and controls who gets in", async
     await hotel.getByLabel("Name").fill(manager.name);
     await hotel.getByLabel("Email").fill(manager.email);
     await hotel.getByLabel("Password").fill(manager.password);
-    await hotel.getByRole("button", { name: "Create account" }).click();
+    await submit(hotel, "Create account", () => hotel.waitForURL("**/app/invites/**", { timeout: 3_000 }));
     await hotel.getByRole("button", { name: "Accept" }).click();
     await hotel.waitForURL("**/app");
     await expect(hotel.getByRole("link", { name: "Setup", exact: true })).toBeVisible();
-    await expect(hotel.getByRole("link", { name: "Platform", exact: true })).toHaveCount(0);
+    await expect(hotel.getByRole("group", { name: "Platform" })).toHaveCount(0);
     expect((await hotel.goto("/app/admin/users"))?.status()).toBe(403);
     await expect(hotel.getByRole("alert")).toContainText("Only a superadmin");
   });
@@ -157,7 +215,7 @@ test("a superadmin sets up a tenant, changes it and controls who gets in", async
   });
 
   await test.step("they suspend the manager's account, and bring it back", async () => {
-    await page.getByRole("navigation", { name: "Platform" }).getByRole("link", { name: "Users" }).click();
+    await page.getByRole("group", { name: "Platform" }).getByRole("link", { name: "Users" }).click();
     await page.getByRole("searchbox", { name: "Search" }).fill(manager.email);
     await page.getByRole("button", { name: "Search" }).click();
     await expect(page.getByRole("row")).toHaveCount(2);
@@ -167,15 +225,10 @@ test("a superadmin sets up a tenant, changes it and controls who gets in", async
     await expect(hotel).toHaveURL(/\/login/);
     await hotel.getByLabel("Email").fill(manager.email);
     await hotel.getByLabel("Password").fill(manager.password);
-    // Sign-in allows a few attempts every ten seconds, so wait for the next window when refused.
-    const signIn = (result: () => Promise<void>) => expect(async () => {
-      await hotel.getByRole("button", { name: "Sign in" }).click();
-      await result();
-    }).toPass({ intervals: [11_000] });
-    await signIn(() => expect(hotel.getByRole("alert")).toContainText("suspended", { timeout: 2_000 }));
+    await submit(hotel, "Sign in", () => expect(hotel.getByRole("alert")).toContainText("suspended", { timeout: 2_000 }));
     await page.getByRole("button", { name: "Reactivate" }).click();
     await expect(page.getByText(`${manager.email} can sign in again.`)).toBeVisible();
-    await signIn(() => hotel.waitForURL("**/app", { timeout: 3_000 }));
+    await submit(hotel, "Sign in", () => hotel.waitForURL("**/app", { timeout: 3_000 }));
     await expect(hotel.getByRole("link", { name: "Setup", exact: true })).toBeVisible();
   });
 });

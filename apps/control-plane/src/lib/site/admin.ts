@@ -7,6 +7,8 @@ import { isPlan } from "@/lib/modules/billing/seats";
 import { tierLimits } from "@/lib/modules/rbac/seed";
 import { activeUserClause, type UserDoc } from "@/lib/types";
 import { loadSiteConfigSnapshot, type SiteConfigSnapshot } from "./config";
+import { currentPlans } from "./prices";
+import type { PlansConfig } from "./types";
 
 export type PlanDrift = {
   planId: string;
@@ -26,19 +28,19 @@ export type SiteConfigReport = {
     issues: { path: string; message: string }[];
   }[];
   site: SiteConfigSnapshot["site"]["value"];
-  plans: SiteConfigSnapshot["plans"]["value"];
+  /** The plans in use: saved by a superadmin, or from plans.json. */
+  plans: PlansConfig | null;
   /** Limits shown on the pricing page that differ from the limits the app enforces. */
   drift: PlanDrift[];
 };
 
 /**
  * Compares the seat and team limits shown on the pricing page with the tier
- * limits the app enforces. The page copy is editable. The enforced limits are
- * not, so a mismatch is worth a warning.
+ * limits the app enforces. Saved pricing always matches. The file can differ.
  */
-export async function planDrift(db: Db, snapshot: SiteConfigSnapshot): Promise<PlanDrift[]> {
+export async function planDrift(db: Db, plans: PlansConfig | null): Promise<PlanDrift[]> {
   const drift: PlanDrift[] = [];
-  for (const plan of snapshot.plans.value?.plans ?? []) {
+  for (const plan of plans?.plans ?? []) {
     if (!isPlan(plan.id)) continue;
     const enforced = await tierLimits(db, plan.id);
     if (plan.limits.seats !== enforced.maxSeats) {
@@ -53,6 +55,7 @@ export async function planDrift(db: Db, snapshot: SiteConfigSnapshot): Promise<P
 
 export async function buildSiteConfigReport(db: Db): Promise<SiteConfigReport> {
   const snapshot = loadSiteConfigSnapshot();
+  const plans = await currentPlans(db);
   const files = [snapshot.site, snapshot.plans, snapshot.legal].map((status) => ({
     file: status.file,
     path: status.path,
@@ -65,8 +68,8 @@ export async function buildSiteConfigReport(db: Db): Promise<SiteConfigReport> {
     ok: files.every((file) => file.issues.length === 0),
     files,
     site: snapshot.site.value,
-    plans: snapshot.plans.value,
-    drift: await planDrift(db, snapshot),
+    plans,
+    drift: await planDrift(db, plans),
   };
 }
 

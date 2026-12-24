@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Badge from "../ui/Badge.svelte";
-  import { call, day, messageOf, roleLabel } from "./api";
+  import { call, day, messageOf, roleLabel } from "@/lib/client";
 
   type User = {
     id: string; name: string; email: string; createdAt: string; suspendedAt: string | null; superadmin: boolean;
