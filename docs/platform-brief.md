@@ -35,11 +35,13 @@ The services behind the platform pages are in `apps/control-plane/src/lib/module
 | Page | What it does |
 | --- | --- |
 | `/app/admin/tenants` | Find an organization, or create one with a plan and an administrator invitation |
-| `/app/admin/tenants/[orgId]` | Rename, change plan, suspend, deactivate or activate. Change member roles, end access, invite and revoke invitations. Assume a role. Recent audit entries |
+| `/app/admin/tenants/[orgId]` | Rename, change plan, suspend, deactivate or activate. Turn a feature on or off. Change member roles, end access, invite and revoke invitations. Assume a role. Recent audit entries |
 | `/app/admin/users` | Find an account. Suspend, reactivate, sign out everywhere, email a password reset, add or remove a superadmin |
 | `/app/admin/users/[userId]` | One person: tenants and teams, sign-ins, and changes to or by them. The same actions |
 | `/app/admin/audit` | Search the audit entries of every tenant and the platform by tenant, person, action and date |
 | `/app/admin/logs` | Search what the web app and the workers logged by tenant, person, request or job, level, service and date |
+| `/app/admin/jobs` | The video jobs of every tenant by tenant and status. Try a failed one again |
+| `/app/admin/health` | Database, workers, job queue, disk, daily clean-up, WhatsApp replies and email |
 | `/app/admin/pricing` | Currencies, prices and plan cards. Stored in `systemConfig` under `pricing` |
 | `/app/admin/discounts` | Create discount codes, change their number of uses, turn them off |
 | `/app/admin/plans` | Public site files and launch checks |
@@ -66,7 +68,9 @@ Global, with no `organizationId` filter:
 - `permissions`
 - `roles`
 - `rolePermissions`
-- `systemConfig`
+- `systemConfig`: plan limits, prices and feature switches. A switch for one tenant has scope `org`
+- `workerHeartbeats`: when each worker last looked for work
+- `maintenance`: when the daily clean-up last ran and is next due
 - `schemaMigrations`, `migrationLock`: see [database migrations](migrations.md)
 - `signIns`: when, from where and with which browser each account signed in. MongoDB deletes each after 90 days. People get their own in the account download
 - `assumedRoles`: the role each superadmin is acting with, and where
@@ -103,7 +107,7 @@ The organization starts with one seat and one default team named General.
 
 ## What waits
 
-- SSO/SAML waits. `enableSsoSaml` is off globally and on the free, team, and platform tiers. The enterprise tier definition turns the flag on. No SSO code ships.
+- SSO/SAML waits. `enableSsoSaml` is off globally and on the free, team, and platform tiers. The enterprise tier definition turns the flag on. No SSO code ships, so the tenant page offers no switch for it. Add a feature to `FEATURES` in `src/lib/modules/admin/features.ts` once code reads its flag.
 - A second queue waits. `processingJobs` is the queue. The Python worker claims it. No Redis or BullMQ until that claim is the measured bottleneck. The Node worker entry connects, finds no job, and exits.
 - Payments ship as a stub. Creating an organization creates a billing account. `enableBillingCheckout` stays off. `POST /api/orgs/[orgId]/billing/checkout` returns 403 `BILLING_CHECKOUT_DISABLED`. No Stripe SDK.
 

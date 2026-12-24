@@ -142,6 +142,10 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     const lines = page.getByRole("list", { name: "Log lines" }).getByRole("listitem");
     await expect(lines.filter({ hasText: "Video worker" }).filter({ hasText: "direction count completed" })).toHaveCount(1);
     await expect(lines.filter({ hasText: "Web app" }).filter({ hasText: "POST /api/orgs/" })).toHaveCount(1);
+    await page.getByRole("group", { name: "Platform" }).getByRole("link", { name: "Jobs" }).click();
+    await expect(page.getByRole("list", { name: "Video jobs" }).getByRole("listitem").filter({ hasText: "Count entries and exits" }).filter({ hasText: "Finished" })).not.toHaveCount(0);
+    await page.getByRole("group", { name: "Platform" }).getByRole("link", { name: "Health" }).click();
+    await expect(page.getByRole("list", { name: "Checks" }).getByRole("listitem").filter({ hasText: "Video worker" })).toContainText("Working");
   });
 
   await test.step("the report shows the count", async () => {
@@ -242,6 +246,10 @@ test("a superadmin sets up a tenant, changes it and controls who gets in", async
     await expect(hotel.getByRole("alert")).toContainText("Organization is not active");
     await page.getByRole("button", { name: "Activate", exact: true }).click();
     await expect(page.getByText("Tenant activated.")).toBeVisible();
+    await page.getByLabel("Online checkout").selectOption("On");
+    await expect(page.getByText("Online checkout changed.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Online checkout").locator("option:checked")).toHaveText("On");
   });
 
   await test.step("they see the workspace as a reviewer, until they exit", async () => {

@@ -1,0 +1,12 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import Jobs from "../../../components/admin/Jobs.svelte";
+import { openAdminPage } from "@/lib/modules/admin/page";
+
+const allowed = await openAdminPage(Astro);
+if (allowed instanceof Response) return allowed;
+---
+
+<AdminLayout title="Jobs" help="admin-jobs" allowed={allowed}>
+  <Jobs client:load />
+</AdminLayout>

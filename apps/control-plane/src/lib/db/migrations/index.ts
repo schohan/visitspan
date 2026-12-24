@@ -9,6 +9,7 @@ import { discountCodes } from "./0007-discount-codes";
 import { assumedRoles } from "./0008-assumed-roles";
 import { userHistory } from "./0009-user-history";
 import { auditSearch } from "./0010-audit-search";
+import { jobSearch } from "./0011-job-search";
 
 export type Migration = { id: string; run: (db: Db) => Promise<void> };
 
@@ -28,4 +29,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { id: "0008-assumed-roles", run: assumedRoles },
   { id: "0009-user-history", run: userHistory },
   { id: "0010-audit-search", run: auditSearch },
+  { id: "0011-job-search", run: jobSearch },
 ];

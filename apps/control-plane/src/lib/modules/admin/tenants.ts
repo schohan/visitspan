@@ -6,6 +6,8 @@ import { logAudit, requestMeta } from "@/lib/middleware/audit";
 import { assumedRole, requireSuperadmin, withRequest } from "@/lib/middleware/tenant";
 import { billingFor, countActiveSeats, isPlan } from "@/lib/modules/billing/seats";
 import { describeActivity } from "@/lib/modules/admin/activity";
+import { tenantFeatures } from "@/lib/modules/admin/features";
+import { findTenant } from "@/lib/modules/admin/find";
 import { pendingInvites } from "@/lib/modules/invite/service";
 import { describeMembers } from "@/lib/modules/membership/service";
 import { tierLimits } from "@/lib/modules/rbac/seed";
@@ -18,7 +20,7 @@ import {
   type PlanName,
   type TeamDoc,
 } from "@/lib/types";
-import { isRecord, pageArgs, readJson, requireName, requireObjectId, searchPattern } from "@/lib/validate";
+import { isRecord, pageArgs, readJson, requireName, searchPattern } from "@/lib/validate";
 
 // Platform routes: the only ones that read across organizations. Each starts with requireSuperadmin.
 
@@ -56,13 +58,14 @@ export function getTenant(request: Request, orgIdParam: string): Promise<Respons
     const actor = await requireSuperadmin(ctx);
     const org = await findTenant(ctx.db, orgIdParam);
     const own = { organizationId: org._id };
-    const [billing, seats, teams, memberships, invites, activity] = await Promise.all([
+    const [billing, seats, teams, memberships, invites, activity, features] = await Promise.all([
       billingFor(ctx.db, org._id),
       countActiveSeats(ctx.db, org._id),
       ctx.db.collection<TeamDoc>("teams").find(own).sort({ name: 1 }).toArray(),
       ctx.db.collection<MembershipDoc>("memberships").find({ ...own, status: { $ne: "deleted" } }).sort({ _id: 1 }).limit(MAX_MEMBERS).toArray(),
       pendingInvites(ctx.db, org._id),
       ctx.db.collection<AuditDoc>("auditLogs").find(own).sort({ timestamp: -1 }).limit(RECENT_ACTIVITY).toArray(),
+      tenantFeatures(ctx.db, org),
     ]);
     const acting = actor.type === "user" ? await assumedRole(ctx.db, actor) : null;
     return json({
@@ -70,6 +73,7 @@ export function getTenant(request: Request, orgIdParam: string): Promise<Respons
       // Member changes use the tenant routes, which hold an assumed role to its own permissions.
       assumedRole: acting?.organizationId.equals(org._id) ? acting.role : null,
       billing: { limits: billing.limits, seats, teams: teams.length, managedByStripe: planIsManaged(billing) },
+      features,
       teams: teams.map((team) => ({ id: team._id.toHexString(), name: team.name })),
       members: await describeMembers(ctx.db, org._id, memberships),
       invites,
@@ -137,11 +141,4 @@ async function setPlan(db: Db, orgId: ObjectId, plan: PlanName): Promise<void> {
 
 function planIsManaged(account: BillingDoc & { pending?: { until: Date } }): boolean {
   return Boolean(account.stripeSubscriptionId) || Boolean(account.pending && account.pending.until > new Date());
-}
-
-async function findTenant(db: Db, orgIdParam: string): Promise<OrganizationDoc> {
-  const orgId = requireObjectId(orgIdParam);
-  const org = await db.collection<OrganizationDoc>("organizations").findOne({ _id: orgId, organizationId: orgId });
-  if (!org) throw new HttpError(404, "Organization not found", "ORG_NOT_FOUND");
-  return org;
 }

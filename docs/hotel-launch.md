@@ -36,9 +36,9 @@ Only seats and teams have verified subscription limits. Do not sell exclusive fe
 1. Use a development server with an isolated database. Never point it at production data. Set the exact app origin in `BETTER_AUTH_URL`.
 2. Create fixed USD recurring prices in Stripe test mode. Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and the matching price IDs from the control plane's `.env.example`. Only configured offers appear. Leave public pricing marked as sample prices. Checkout uses the USD price on the Pricing page.
 3. Configure the test customer portal. Forward subscription creation, update and deletion events to `/api/webhooks/stripe`. The signing secret must match the forwarding endpoint.
-4. For the test organization only, set a `systemConfig` document with key `enableBillingCheckout`, scope `org`, scopeId equal to its hexadecimal organization ID, valueType `boolean` and value `true`. Leave the global flag off.
+4. For the test organization only, open it at `/app/admin/tenants` and set Online checkout to On. Leave the global flag off.
 5. Sign in as the organization administrator. Open Billing. To rehearse a discount, enter a code from `/app/admin/discounts` first and check that Stripe shows it. Confirm the amount and interval, use Stripe test details, then refresh after the webhook arrives. Check that the plan and limits match. Retry a webhook and confirm no additional subscription is created.
-6. Manage the subscription from the portal. Verify cancellation restores Starter limits. Turn the organization flag off after the rehearsal.
+6. Manage the subscription from the portal. Verify cancellation restores Starter limits. Set Online checkout back to Default after the rehearsal.
 
 A pending checkout reserves the selected price for one hour. Retry that offer to reopen the session. Production builds reject Stripe configuration and checkout. A future live rollout needs separate live credentials, explicit approval and isolated provider records. The flag alone cannot activate live charging.
 

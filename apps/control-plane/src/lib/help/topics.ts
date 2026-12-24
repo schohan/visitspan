@@ -348,6 +348,13 @@ const topics = {
         ],
       },
       {
+        title: "Features",
+        items: [
+          { term: "Default", text: "follows the plan, then the platform. On and Off apply to this tenant only, whatever its plan." },
+          { term: "Online checkout", text: "turning it off also hides the link to manage a subscription. It cancels nothing." },
+        ],
+      },
+      {
         title: "People",
         items: [
           { term: "Role", text: "takes effect at once. A tenant always keeps at least one administrator." },
@@ -439,6 +446,43 @@ const topics = {
         ],
       },
       { title: "Good to know", items: [{ text: "Each service keeps about 100 MB. After that, new lines replace the oldest." }, { text: "A long search can stop part way and says how far back it looked. Show older goes on from there. Reading logs here adds no lines for the searches themselves." }] },
+    ],
+  },
+  "admin-jobs": {
+    title: "Jobs",
+    purpose: "For platform administrators: see the video work of every tenant, and start a failed job again.",
+    sections: [
+      {
+        title: "When a job failed",
+        steps: ["Set Show to Failed, and select the job to read why.", "Select Logs of this job if the reason is not clear.", "Fix the cause, then select Try again."],
+      },
+      {
+        title: "Good to know",
+        items: [
+          { term: "Try again", text: "clears what the failed try left, so nothing is counted twice. It is recorded in Audit." },
+          { text: "A job cannot be tried again when its recording was deleted, its tenant is not active, or a newer run replaced it." },
+          { text: "A job whose worker stopped starts again by itself, three times at most." },
+          { text: "Recordings and cameras are not named here. To see them, assume a role in the tenant." },
+        ],
+      },
+    ],
+  },
+  "admin-health": {
+    title: "Health",
+    purpose: "For platform administrators: see whether each part of the platform is working.",
+    sections: [
+      {
+        title: "Read a check",
+        items: [
+          { term: "Needs attention", text: "something is broken or close to it. The text says what." },
+          { term: "Not in use", text: "this server does not use that part, or it has not run yet." },
+          { term: "Video worker", text: "counts as stopped after two minutes without a sign of life." },
+          { term: "Video jobs", text: "needs attention when jobs wait and none has started for an hour." },
+          { term: "Recording storage", text: "needs attention when the disk is 90% full." },
+          { term: "Daily clean-up", text: "deletes recordings and events that are past their retention." },
+        ],
+      },
+      { title: "Good to know", items: [{ text: "Backups are not checked here. On the server, visitspan status checks them, and also each container." }, { text: "This page needs the app itself, so also use an outside monitor to learn when the app is down." }] },
     ],
   },
   "admin-pricing": {

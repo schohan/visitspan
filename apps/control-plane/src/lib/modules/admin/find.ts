@@ -1,9 +1,16 @@
 import type { Db, ObjectId, WithId } from "mongodb";
 import { HttpError } from "@/lib/errors";
 import type { OrganizationDoc, UserDoc } from "@/lib/types";
-import { searchPattern } from "@/lib/validate";
+import { requireObjectId, searchPattern } from "@/lib/validate";
 
 const MAX_MATCHES = 100;
+
+export async function findTenant(db: Db, orgIdParam: string): Promise<OrganizationDoc> {
+  const orgId = requireObjectId(orgIdParam);
+  const org = await db.collection<OrganizationDoc>("organizations").findOne({ _id: orgId, organizationId: orgId });
+  if (!org) throw new HttpError(404, "Organization not found", "ORG_NOT_FOUND");
+  return org;
+}
 
 /** An exact organization ID means that tenant alone. Anything else matches part of a name or ID. */
 export async function findTenants(db: Db, text: string): Promise<ObjectId[]> {
