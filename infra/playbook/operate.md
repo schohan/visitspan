@@ -99,6 +99,8 @@ vst pass reset you@example.com
 
 A reset signs out that account's existing sessions. Both commands write an audit entry.
 
+A superadmin can also suspend an account, sign it out or email a reset link in the app, under Platform, Users.
+
 ## Back up the database
 
 `backup.sh` is the one command to run, by hand or from cron:

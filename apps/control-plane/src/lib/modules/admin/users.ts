@@ -1,0 +1,102 @@
+import type { Filter } from "mongodb";
+import { getAuth, signOutEverywhere } from "@/lib/auth";
+import { HttpError, json } from "@/lib/errors";
+import { emailEnabled, mailConfig } from "@/lib/mail";
+import { logAudit, requestMeta } from "@/lib/middleware/audit";
+import { isSuperadmin, requireSuperadmin, withRequest } from "@/lib/middleware/tenant";
+import { iso, type MembershipDoc, type OrganizationDoc, type UserDoc } from "@/lib/types";
+import { isRecord, pageArgs, readJson, requireObjectId, searchPattern } from "@/lib/validate";
+
+const ACTIONS = {
+  suspend: "user.suspend",
+  reactivate: "user.reactivate",
+  sign_out: "user.sign_out",
+  reset_password: "user.password_reset_request",
+} as const;
+
+export function listUsers(request: Request): Promise<Response> {
+  return withRequest(request, async (ctx) => {
+    await requireSuperadmin(ctx);
+    const url = new URL(request.url);
+    const { limit, cursor } = pageArgs(url);
+    const filter: Filter<UserDoc> = { deletedAt: null };
+    if (cursor) filter._id = { $gt: cursor };
+    const pattern = searchPattern(url.searchParams.get("q"));
+    if (pattern) filter.$or = [{ name: pattern }, { email: pattern }];
+    const status = url.searchParams.get("status");
+    if (status === "active") filter.suspendedAt = null;
+    if (status === "suspended") filter.suspendedAt = { $type: "date" };
+
+    const users = await ctx.db.collection<UserDoc>("users").find(filter).sort({ _id: 1 }).limit(limit).toArray();
+    const memberships = await ctx.db.collection<MembershipDoc>("memberships")
+      .find({ userId: { $in: users.map((user) => user._id) }, teamId: null, status: { $ne: "deleted" } }).toArray();
+    const [organizations, roles] = await Promise.all([
+      ctx.db.collection<OrganizationDoc>("organizations").find({ _id: { $in: memberships.flatMap((item) => item.organizationId ?? []) } }).toArray(),
+      ctx.db.collection("roles").find({ _id: { $in: memberships.map((item) => item.roleId) } }).toArray(),
+    ]);
+    const roleOf = (item: MembershipDoc) => String(roles.find((role) => role._id.equals(item.roleId))?.name ?? "unknown");
+
+    return json({
+      items: users.map((user) => {
+        const own = memberships.filter((item) => item.userId.equals(user._id));
+        const membership = own.find((item) => item.organizationId);
+        const organization = membership && organizations.find((org) => org._id.equals(membership.organizationId!));
+        return {
+          id: user._id.toHexString(),
+          name: user.name,
+          email: user.email,
+          createdAt: iso(user.createdAt),
+          suspendedAt: iso(user.suspendedAt),
+          superadmin: own.some((item) => !item.organizationId && item.status === "active" && roleOf(item) === "superadmin"),
+          membership: membership && organization
+            ? { organizationId: organization._id.toHexString(), organization: organization.name, role: roleOf(membership), status: membership.status }
+            : null,
+        };
+      }),
+      nextCursor: users.length === limit ? users[users.length - 1]?._id.toHexString() ?? null : null,
+      canEmail: emailEnabled(),
+    });
+  });
+}
+
+export function changeUser(request: Request, userIdParam: string): Promise<Response> {
+  return withRequest(request, async (ctx) => {
+    const actor = await requireSuperadmin(ctx);
+    const body = await readJson(request);
+    const action = isRecord(body) ? (Object.keys(ACTIONS) as (keyof typeof ACTIONS)[]).find((item) => item === body.action) : undefined;
+    if (!action) throw new HttpError(400, "Unknown user action", "VALIDATION_ERROR");
+    const users = ctx.db.collection<UserDoc>("users");
+    const user = await users.findOne({ _id: requireObjectId(userIdParam, "INVALID_USER_ID"), deletedAt: null });
+    if (!user) throw new HttpError(404, "User not found", "USER_NOT_FOUND");
+
+    let suspendedAt = user.suspendedAt ?? null;
+    if (action === "suspend") {
+      // Otherwise the platform could end up with nobody able to run it.
+      if (await isSuperadmin(ctx.db, user._id)) throw new HttpError(409, "A superadmin cannot be suspended", "SUPERADMIN_PROTECTED");
+      suspendedAt ??= new Date();
+    }
+    if (action === "reactivate") suspendedAt = null;
+    if (action === "suspend" || action === "reactivate") {
+      await users.updateOne({ _id: user._id }, { $set: { suspendedAt, updatedAt: new Date() } });
+    }
+    // Suspended first, then signed out, so no session can start in between.
+    if (action === "suspend" || action === "sign_out") await signOutEverywhere(user.authUserId);
+    if (action === "reset_password") {
+      if (!emailEnabled()) throw new HttpError(409, "Email is off. Use `visitspan pass reset` on the server.", "EMAIL_DISABLED");
+      if (user.suspendedAt) throw new HttpError(409, "Reactivate this account first", "ACCOUNT_SUSPENDED");
+      await (await getAuth()).api.requestPasswordReset({ body: { email: user.email, redirectTo: `${mailConfig().origin}/recover` } });
+    }
+
+    await logAudit(ctx.db, {
+      organizationId: null,
+      actor: { userId: actor.userId.toHexString(), type: "user" },
+      action: ACTIONS[action],
+      resourceType: "user",
+      resourceId: user._id.toHexString(),
+      before: { suspendedAt: iso(user.suspendedAt) },
+      after: { suspendedAt: iso(suspendedAt) },
+      metadata: requestMeta(ctx.request, ctx.requestId),
+    });
+    return json({ user: { id: user._id.toHexString(), suspendedAt: iso(suspendedAt) } });
+  });
+}

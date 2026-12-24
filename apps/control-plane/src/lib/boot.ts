@@ -1,11 +1,11 @@
 import type { Db } from "mongodb";
-import { ObjectId } from "mongodb";
 import { getAuth } from "@/lib/auth";
 import { logAudit } from "@/lib/middleware/audit";
 import { HttpError } from "@/lib/errors";
 import { isMigrated, runMigrations } from "@/lib/modules/rbac/migrate";
 import { seedPlatform } from "@/lib/modules/rbac/seed";
 import { settings } from "@/lib/settings";
+import type { UserDoc } from "@/lib/types";
 
 let stopDaily: (() => void) | undefined;
 let bootPromise: Promise<void> | null = null;
@@ -60,63 +60,51 @@ async function ensureSuperadmin(db: Db): Promise<void> {
     throw new Error("BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD are required when no superadmin exists");
   }
 
-  const auth = await getAuth();
-  try {
-    await auth.api.signUpEmail({
-      body: { email, password, name: "Platform Admin" },
-    });
-  } catch {
-    // The auth user may already exist from a previous partial boot.
-  }
+  const { user, created } = await ensureSuperadminAccount(db, email, password);
 
-  const authUser = await db.collection("user").findOne({ email });
-  if (!authUser) throw new Error("Superadmin auth user was not created");
-  const authUserId = authUser._id instanceof ObjectId ? authUser._id.toHexString() : String(authUser._id);
-
+  // Only reached when nobody holds the role, so this also restores a removed membership.
   const now = new Date();
-  await db.collection("users").updateOne(
-    { email },
-    {
-      $setOnInsert: {
-        email,
-        deletedAt: null,
-        createdAt: now,
-      },
-      $set: { authUserId, name: "Platform Admin", updatedAt: now },
-    },
+  await db.collection("memberships").updateOne(
+    { userId: user._id, organizationId: null, teamId: null },
+    { $set: { roleId: role._id, status: "active", deletedAt: null, updatedAt: now }, $setOnInsert: { createdAt: now } },
     { upsert: true },
   );
-
-  const user = await db.collection("users").findOne({ email });
-  if (!user) throw new Error("Superadmin profile was not created");
-
-  const membership = await db.collection("memberships").findOne({
-    userId: user._id,
+  await logAudit(db, {
     organizationId: null,
-    teamId: null,
+    actor: { userId: user._id.toHexString(), type: "system" },
+    action: "system.bootstrap",
+    resourceType: "membership",
+    resourceId: user._id.toHexString(),
+    before: null,
+    after: { role: "superadmin", accountCreated: created },
+    metadata: { ip: "", userAgent: "", correlationId: "boot" },
   });
-  if (!membership) {
-    await db.collection("memberships").insertOne({
-      userId: user._id,
-      organizationId: null,
-      teamId: null,
-      roleId: role._id,
-      status: "active",
-      deletedAt: null,
-      createdAt: now,
-      updatedAt: now,
-    });
-    await logAudit(db, {
-      organizationId: null,
-      actor: { userId: user._id.toHexString(), type: "system" },
-      action: "system.bootstrap",
-      resourceType: "membership",
-      resourceId: user._id.toHexString(),
-      before: null,
-      after: { role: "superadmin" },
-      metadata: { ip: "", userAgent: "", correlationId: "boot" },
+}
+
+/** Creates the sign-in account if it is missing. An account that already exists keeps its password. */
+async function ensureSuperadminAccount(db: Db, email: string, password: string) {
+  const context = await (await getAuth()).$context;
+  const found = await context.internalAdapter.findUserByEmail(email);
+  let authUserId = found?.user.id;
+  if (!authUserId || !(await context.internalAdapter.findCredentialAccount(authUserId))) {
+    if (password.length < context.password.config.minPasswordLength) {
+      throw new Error(`BOOTSTRAP_ADMIN_PASSWORD must be at least ${context.password.config.minPasswordLength} characters`);
+    }
+    // The operator chose this address, so it needs no verification email. Email may not work yet.
+    authUserId ??= (await context.internalAdapter.createUser({ email, name: "Platform Admin", emailVerified: true }, { method: "email-password" })).id;
+    await context.internalAdapter.createAccount({
+      userId: authUserId, providerId: "credential", accountId: authUserId, password: await context.password.hash(password),
     });
   }
+
+  const now = new Date();
+  const user = await db.collection<UserDoc>("users").findOneAndUpdate(
+    { email },
+    { $setOnInsert: { email, name: "Platform Admin", createdAt: now }, $set: { authUserId, deletedAt: null, suspendedAt: null, updatedAt: now } },
+    { upsert: true, returnDocument: "after" },
+  );
+  if (!user) throw new Error("Superadmin profile was not created");
+  return { user, created: !found };
 }
 
 export function assertRoleMutable(role: { isSystem?: boolean }): void {

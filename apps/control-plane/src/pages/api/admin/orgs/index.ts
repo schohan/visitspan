@@ -1,4 +1,4 @@
 import type { APIRoute } from "astro";
-import { listOrganizations } from "@/lib/modules/organization/service";
+import { listTenants } from "@/lib/modules/admin/tenants";
 
-export const GET: APIRoute = ({ request }) => listOrganizations(request);
+export const GET: APIRoute = ({ request }) => listTenants(request);

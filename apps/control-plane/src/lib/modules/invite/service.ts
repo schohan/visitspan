@@ -3,18 +3,16 @@ import { ObjectId } from "mongodb";
 import { HttpError, json } from "@/lib/errors";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
 import { checkUserRateLimit } from "@/lib/middleware/rate-limit";
-import { auditMutation, requireAuth, rolePermissions, runTenant, withRequest } from "@/lib/middleware/tenant";
+import { auditMutation, requireAuth, runTenant, withRequest } from "@/lib/middleware/tenant";
 import { generateInviteToken } from "@/lib/modules/apikey/keys";
 import { assertSeatAvailable, syncSeats } from "@/lib/modules/billing/seats";
-import { assertCanJoinOrganization } from "@/lib/modules/membership/service";
+import { assertCanJoinOrganization, grantableRole } from "@/lib/modules/membership/service";
 import {
-  ASSIGNABLE_ROLES,
   publicMembership,
   roleName,
   type InviteDoc,
   type MembershipDoc,
   type OrganizationDoc,
-  type RoleName,
   type UserDoc,
 } from "@/lib/types";
 import { isRecord, readJson, requireEmail, requireObjectId } from "@/lib/validate";
@@ -28,27 +26,17 @@ export function createInvite(request: Request, orgId: string): Promise<Response>
       if (!isRecord(body)) throw new HttpError(400, "Invalid body", "VALIDATION_ERROR");
       const email = requireEmail(body.email);
       const role = typeof body.role === "string" ? body.role : "org_member";
-      if (!isAssignable(role)) throw new HttpError(400, "Unknown role", "ROLE_NOT_FOUND");
       const teamId = body.teamId === undefined || body.teamId === null ? null : requireObjectId(String(body.teamId), "INVALID_TEAM_ID");
-      if ((role === "team_admin" || role === "team_member") && !teamId) {
-        throw new HttpError(400, "teamId is required for a team role", "VALIDATION_ERROR");
-      }
       if (teamId) {
         const team = await tenant.db.collection("teams").findOne({ _id: teamId, organizationId: tenant.orgId });
         if (!team) throw new HttpError(404, "Team not found", "TEAM_NOT_FOUND");
       }
-      const roleDoc = await tenant.db.collection("roles").findOne({ name: role });
-      if (!roleDoc) throw new HttpError(400, "Unknown role", "ROLE_NOT_FOUND");
-      for (const permission of await rolePermissions(tenant.db, [roleDoc._id])) {
-        if (!tenant.permissions.has(permission)) {
-          throw new HttpError(403, "You can only invite people to roles you could hold yourself", "ROLE_NOT_GRANTABLE");
-        }
-      }
+      const roleId = await grantableRole(tenant, role, teamId);
       await assertSeatAvailable(tenant.db, tenant.orgId, email);
       const created = await insertInvite(tenant.db, {
         organizationId: tenant.orgId,
         email,
-        roleId: roleDoc._id,
+        roleId,
         teamId,
         createdBy: tenant.actor.userId,
       });
@@ -57,6 +45,23 @@ export function createInvite(request: Request, orgId: string): Promise<Response>
         role,
       });
       return json({ invite: { id: created.id, email, role, expiresAt: created.expiresAt, acceptPath: created.acceptPath } }, 201);
+    }),
+  );
+}
+
+/** Cancels an invitation that nobody has accepted, which frees its seat and stops its link. */
+export function revokeInvite(request: Request, orgId: string, inviteId: string): Promise<Response> {
+  return withRequest(request, (ctx) =>
+    runTenant(ctx, orgId, "member.manage", async (tenant) => {
+      const invite = await tenant.db.collection<InviteDoc>("invites").findOneAndDelete({
+        _id: requireObjectId(inviteId, "INVALID_INVITE_ID"),
+        organizationId: tenant.orgId,
+        acceptedAt: null,
+      });
+      if (!invite) throw new HttpError(404, "Invite not found", "INVITE_NOT_FOUND");
+      const role = await roleName(tenant.db, invite.roleId);
+      await auditMutation(tenant, "invite.revoke", "invite", invite._id.toHexString(), { email: invite.email, role }, null);
+      return json({ ok: true });
     }),
   );
 }
@@ -183,8 +188,4 @@ async function insertInvite(
   await db.collection<InviteDoc>("invites").insertOne(doc);
   const acceptPath = `/app/invites/accept?token=${token}`;
   return { id: doc._id.toHexString(), acceptPath, expiresAt: doc.expiresAt.toISOString(), token };
-}
-
-function isAssignable(role: string): role is RoleName {
-  return (ASSIGNABLE_ROLES as readonly string[]).includes(role);
 }

@@ -4,9 +4,9 @@ import { getAuth } from "@/lib/auth";
 import { HttpError, jsonError, safeErrorMessage } from "@/lib/errors";
 import { logError, logInfo } from "@/lib/log";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
-import { checkRateLimit } from "@/lib/middleware/rate-limit";
+import { checkRateLimit, checkUserRateLimit } from "@/lib/middleware/rate-limit";
 import { hashApiKey } from "@/lib/modules/apikey/keys";
-import { PERMISSIONS, activeMembershipClause, type OrganizationDoc, type UserDoc } from "@/lib/types";
+import { PERMISSIONS, activeMembershipClause, activeUserClause, type OrganizationDoc, type UserDoc } from "@/lib/types";
 import { parseObjectId } from "@/lib/validate";
 
 export type Actor =
@@ -68,8 +68,9 @@ export async function requireAuth(ctx: RequestContext): Promise<Actor> {
   if (!session?.user) throw new HttpError(401, "Sign in required", "UNAUTHORIZED");
   const user = await ctx.db.collection<UserDoc>("users").findOne({
     $or: [{ authUserId: session.user.id }, { email: session.user.email.toLowerCase() }],
+    ...activeUserClause(),
   });
-  if (!user || user.deletedAt) throw new HttpError(401, "Sign in required", "UNAUTHORIZED");
+  if (!user) throw new HttpError(401, "Sign in required", "UNAUTHORIZED");
   return { type: "user", userId: user._id, email: user.email };
 }
 
@@ -80,8 +81,8 @@ async function authenticateApiKey(db: Db, raw: string): Promise<Actor> {
   if (key.expiresAt instanceof Date && key.expiresAt.getTime() <= Date.now()) {
     throw new HttpError(401, "API key is expired", "UNAUTHORIZED");
   }
-  const user = await db.collection<UserDoc>("users").findOne({ _id: key.createdBy });
-  if (!user || user.deletedAt) throw new HttpError(401, "API key is invalid", "UNAUTHORIZED");
+  const user = await db.collection<UserDoc>("users").findOne({ _id: key.createdBy, ...activeUserClause() });
+  if (!user) throw new HttpError(401, "API key is invalid", "UNAUTHORIZED");
   return {
     type: "apikey",
     userId: user._id,
@@ -164,6 +165,16 @@ export async function isSuperadmin(db: Db, userId: ObjectId): Promise<boolean> {
     ...activeMembershipClause(),
   });
   return Boolean(membership);
+}
+
+/** The guard for every platform route. An API key belongs to one organization, so it never passes. */
+export async function requireSuperadmin(ctx: RequestContext): Promise<Actor> {
+  const actor = await requireAuth(ctx);
+  if (actor.type !== "user" || !(await isSuperadmin(ctx.db, actor.userId))) {
+    throw new HttpError(403, "Superadmin required", "INSUFFICIENT_PERMISSION");
+  }
+  if (!(await checkUserRateLimit(actor.userId)).ok) throw new HttpError(429, "Rate limit exceeded", "RATE_LIMITED");
+  return actor;
 }
 
 export async function runTenant(

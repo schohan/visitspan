@@ -3,6 +3,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "@/lib/db-config";
+import type { UserDoc } from "@/lib/types";
 import { emailEnabled, mailConfig, sendMail } from "@/lib/mail";
 import { settings } from "@/lib/settings";
 
@@ -79,6 +80,17 @@ async function createAuth() {
       }),
     },
     databaseHooks: {
+      session: {
+        create: {
+          // Runs after the password is checked, so it tells a stranger nothing.
+          before: async (session) => {
+            const profile = await (await getMongoDb()).collection<UserDoc>("users").findOne({ authUserId: String(session.userId) });
+            if (profile?.suspendedAt) {
+              throw new APIError("FORBIDDEN", { code: "ACCOUNT_SUSPENDED", message: "This account is suspended. Contact Visitspan support." });
+            }
+          },
+        },
+      },
       user: {
         create: {
           after: async (user) => {
@@ -102,6 +114,11 @@ async function createAuth() {
       },
     },
   });
+}
+
+/** Ends every session of one sign-in account. */
+export async function signOutEverywhere(authUserId: string): Promise<void> {
+  await (await (await getAuth()).$context).internalAdapter.deleteUserSessions(authUserId);
 }
 
 export function authUserIdFromDocument(id: unknown): string {

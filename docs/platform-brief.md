@@ -12,7 +12,22 @@ Noun: organization.
 
 A user belongs to one organization. A soft-deleted membership no longer counts. A deactivated membership still counts until it is removed or restored.
 
-The superadmin membership has a null `organizationId`. That membership is the only cross-tenant path, and only the `/api/admin/...` routes use it to operate across organizations. Superadmin may also call tenant routes for an active organization.
+The superadmin membership has a null `organizationId`. That membership is the only cross-tenant path, and only the `/api/admin/...` routes use it to operate across organizations. Superadmin may also call tenant routes for an active organization. An API key never passes the superadmin check, whoever created it.
+
+Setting up a new database seeds one superadmin from `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`. The seed does nothing while an active superadmin exists.
+
+## Platform pages
+
+Superadmins see a Platform link in the header. The services are in `apps/control-plane/src/lib/modules/admin/`.
+
+| Page | What it does |
+| --- | --- |
+| `/app/admin/tenants` | Find an organization, or create one with a plan and an administrator invitation |
+| `/app/admin/tenants/[orgId]` | Rename, change plan, suspend, deactivate or activate. Change member roles, end access, invite and revoke invitations. Recent audit entries |
+| `/app/admin/users` | Find an account. Suspend, reactivate, sign out everywhere, email a password reset |
+| `/app/admin/plans` | Public site files and launch checks |
+
+Suspending an account sets `users.suspendedAt`, ends its sessions and stops the API keys and folder connections it created. A superadmin cannot be suspended. Not built: adding or removing superadmins, and deleting an organization or account.
 
 ## First workflow
 

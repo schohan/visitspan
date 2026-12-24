@@ -2,6 +2,7 @@
 import "../styles/theme.css";
 import HelpPanel from "../components/app/HelpPanel.svelte";
 import SignOut from "../components/app/SignOut.svelte";
+import { isSuperadminSession } from "@/lib/site/admin";
 import type { HelpTopicId } from "@/lib/help/topics";
 
 type Props = {
@@ -14,6 +15,8 @@ type Props = {
 const { title = "Visitspan", wide = false, help } = Astro.props;
 const onAccount = Astro.url.pathname === "/app/account";
 const email = Astro.locals.user?.email ?? "";
+const superadmin = await isSuperadminSession(Astro.locals.user);
+const onAdmin = Astro.url.pathname.startsWith("/app/admin/");
 ---
 
 <html lang="en">
@@ -28,6 +31,7 @@ const email = Astro.locals.user?.email ?? "";
       <div class="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-x-4 px-4 py-2 sm:px-6">
         <a class="ui-brand" href="/app">Visitspan</a>
         <div class="flex min-w-0 items-center gap-x-4 sm:gap-x-5">
+          {superadmin && <a href="/app/admin/tenants" class="ui-tab" aria-current={onAdmin ? "page" : undefined}>Platform</a>}
           <a href="/app/account" class="ui-tab min-w-0" title={email} aria-current={onAccount ? "page" : undefined}>
             <span>Account</span><span class="hidden max-w-64 truncate font-normal sm:inline">{email}</span>
           </a>
