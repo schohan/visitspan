@@ -82,7 +82,7 @@ The script prints the bootstrap admin email and password. The password is also s
 Staging and production only. Edit `~/visitspan/.env`:
 
 - `IMAGE_REGISTRY`: where CI pushes the images, for example `ghcr.io/OWNER`.
-- `VISITSPAN_EMAIL_FROM` and `RESEND_API_KEY`: accounts need a verified email address, so the app refuses to start without email.
+- `VISITSPAN_EMAIL_FROM` and `RESEND_API_KEY`: accounts need a verified email address, so the app refuses to start without email. In staging, `VISITSPAN_EMAIL_API_URL` can name a Resend-compatible test server instead, and then the key is optional. The containers must be able to reach it, so do not use `localhost`.
 
 Sign this host in to the registry with an access token that can only read packages. Docker asks for the token, so it stays out of your shell history:
 

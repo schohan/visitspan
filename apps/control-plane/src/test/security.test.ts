@@ -157,12 +157,21 @@ describe("settings", () => {
       { CAMERA_CREDENTIAL_KEY: "" }, { VISITSPAN_EMAIL_ENABLED: "false" }, { RESEND_API_KEY: "" },
       { VIDEO_DETECTOR: "scripted-crossing" }, { CAMERA_TEST_ALLOW_PRIVATE: "true" },
       { VISITSPAN_SIGNUP: "yes" }, { VISITSPAN_ENV: "prod" }, { VIDEO_STORAGE_DIR: "" },
-      { VIDEO_UPLOAD_MAX_MB: "9000" },
+      { VIDEO_UPLOAD_MAX_MB: "9000" }, { VISITSPAN_EMAIL_API_URL: "http://mail.example.com" },
+      { VISITSPAN_EMAIL_API_URL: "mail.example.com:8025" }, { VISITSPAN_EMAIL_API_URL: "https://user:pw@mail.example.com" },
     ];
     for (const change of unsafe) {
       const [name] = Object.keys(change);
       expect(settingsProblems({ ...good, ...change }).join("\n"), name).toContain(name);
     }
+  });
+
+  it("lets staging use its own mail server without a key, but not production", () => {
+    const own = { ...good, VISITSPAN_EMAIL_API_URL: "http://mail:8025", RESEND_API_KEY: "" };
+    expect(settingsProblems({ ...own, VISITSPAN_ENV: "staging", MONGODB_DB: "visitspan-staging" })).toEqual([]);
+    expect(settingsProblems({ ...good, VISITSPAN_EMAIL_API_URL: "https://mail.example.com" })).toEqual([]);
+    expect(settingsProblems({ ...own, VISITSPAN_EMAIL_API_URL: "https://mail.example.com" })).toEqual(["RESEND_API_KEY is required."]);
+    expect(settingsProblems({ ...good, VISITSPAN_ENV: "staging", MONGODB_DB: "visitspan-staging", RESEND_API_KEY: "" })).toEqual(["RESEND_API_KEY is required."]);
   });
 
   it("treats a production build with no environment name as production", () => {

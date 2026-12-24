@@ -46,6 +46,10 @@ export const settings = {
 
   get emailEnabled() { return flag("VISITSPAN_EMAIL_ENABLED", "true"); },
   get emailFrom() { return text("VISITSPAN_EMAIL_FROM"); },
+  /** Resend, or a server that accepts the same requests. */
+  get emailApiUrl() { return emailApiUrl(text("VISITSPAN_EMAIL_API_URL")); },
+  /** Resend itself always needs a key. A local server may not. */
+  get emailKeyRequired() { return keyRequired(settings.environment, text("VISITSPAN_EMAIL_API_URL")); },
   get resendKey() { return text("RESEND_API_KEY"); },
 
   get videoStorageDir() { return text("VIDEO_STORAGE_DIR") || "data/video-storage"; },
@@ -74,6 +78,20 @@ export const settings = {
   stripePrice(plan: string, interval: string) { return text(`STRIPE_${plan.toUpperCase()}_${interval.toUpperCase()}`); },
 };
 
+const RESEND_URL = "https://api.resend.com";
+const emailApiUrl = (value: string): string => (value || RESEND_URL).replace(/\/+$/, "");
+const keyRequired = (environment: Environment | null, value: string): boolean =>
+  environment === "production" || emailApiUrl(value) === RESEND_URL;
+
+/** Null when mail can go there. Emails carry sign-in links, so production needs https. */
+export function emailApiProblem(environment: Environment | null, value: string): string | null {
+  const url = URL.parse(emailApiUrl(value));
+  if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    return "VISITSPAN_EMAIL_API_URL must be an http or https address without a user, password or query.";
+  }
+  return environment === "production" && url.protocol !== "https:" ? "VISITSPAN_EMAIL_API_URL must use https in production." : null;
+}
+
 /** A production build that does not name its environment gets the strict rules. */
 function environmentOf(source: Source): Environment | null {
   const name = source.VISITSPAN_ENV?.trim();
@@ -94,6 +112,8 @@ export function settingsProblems(source: Source = process.env): string[] {
   check(["", "invite", "open"].includes(read("VISITSPAN_SIGNUP")), "VISITSPAN_SIGNUP must be invite or open.");
   const upload = read("VIDEO_UPLOAD_MAX_MB");
   check(upload === "" || (Number(upload) >= 1 && Number(upload) <= MAX_UPLOAD_LIMIT_MB), `VIDEO_UPLOAD_MAX_MB must be from 1 to ${MAX_UPLOAD_LIMIT_MB}.`);
+  const emailProblem = emailApiProblem(environment, read("VISITSPAN_EMAIL_API_URL"));
+  if (emailProblem) problems.push(emailProblem);
   if (environment === "development") return problems;
 
   const database = read("MONGODB_DB") || "visitspan";
@@ -104,9 +124,10 @@ export function settingsProblems(source: Source = process.env): string[] {
   check(read("BETTER_AUTH_URL").startsWith("https://"), "BETTER_AUTH_URL must be the public https:// address.");
   check(read("CAMERA_CREDENTIAL_KEY").length >= 32, "CAMERA_CREDENTIAL_KEY must be at least 32 characters.");
   check(read("VISITSPAN_EMAIL_ENABLED") === "true", "VISITSPAN_EMAIL_ENABLED must be true, because accounts need a verified email address.");
-  for (const name of ["VISITSPAN_EMAIL_FROM", "RESEND_API_KEY", "VIDEO_STORAGE_DIR", "VIDEO_ARTIFACT_DIR"]) {
+  for (const name of ["VISITSPAN_EMAIL_FROM", "VIDEO_STORAGE_DIR", "VIDEO_ARTIFACT_DIR"]) {
     check(read(name) !== "", `${name} is required.`);
   }
+  check(read("RESEND_API_KEY") !== "" || !keyRequired(environment, read("VISITSPAN_EMAIL_API_URL")), "RESEND_API_KEY is required.");
   check(read("VIDEO_DETECTOR") === "", "VIDEO_DETECTOR must be empty. The demo detector invents people.");
   check(read("CAMERA_TEST_ALLOW_PRIVATE") !== "true", "CAMERA_TEST_ALLOW_PRIVATE is for development only.");
   return problems;

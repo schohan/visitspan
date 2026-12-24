@@ -228,6 +228,7 @@ EOF
   if [[ $environment == staging ]]; then append_env VISITSPAN_SIGNUP invite; else append_env VISITSPAN_SIGNUP open; fi
   append_env VIDEO_UPLOAD_MAX_MB 1024
   append_env VISITSPAN_EMAIL_ENABLED "$email_enabled"
+  append_env VISITSPAN_EMAIL_API_URL ""
   append_env VISITSPAN_EMAIL_FROM ""
   append_env RESEND_API_KEY ""
   append_env RATE_LIMIT_PER_WINDOW 60

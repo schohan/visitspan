@@ -149,6 +149,16 @@ The tool reports matches, misses, and false positives. It requires at least 0.90
 
 Email defaults to off. To enable delivery, configure the control plane environment with a verified Resend sender in `VISITSPAN_EMAIL_FROM`, its server-side `RESEND_API_KEY`, and the public HTTPS origin in `BETTER_AUTH_URL`. Set `VISITSPAN_EMAIL_ENABLED=true` and restart the control plane. Do not put credentials in the public site configuration.
 
+To keep development and test email off the internet, send it to a local server that accepts Resend's `POST /emails` request:
+
+```dotenv
+VISITSPAN_EMAIL_ENABLED=true
+VISITSPAN_EMAIL_API_URL=http://localhost:8025
+VISITSPAN_EMAIL_FROM=Visitspan <dev@visitspan.test>
+```
+
+`RESEND_API_KEY` is optional with such a server in development and staging. When `VISITSPAN_EMAIL_API_URL` is empty, email goes to Resend. Production accepts only an https address and always needs a key.
+
 Use a staging inbox first. Check the bootstrap administrator address and ensure existing users can receive mail before requiring verification. An unverified user receives a fresh link after signing in with the correct password. Verification and password recovery links expire after one hour. The account page supports password changes and signing out even without mail.
 
 In Connections, the verified connection owner can choose an alert interval and enable overdue emails. Every 15 minutes the control plane checks for missing uploads, rechecks access and sends one notice per gap. A new recording starts the next interval. Delivery failures retry on the next check. Daily traffic reports remain in Activity.
