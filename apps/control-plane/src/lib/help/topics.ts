@@ -208,9 +208,12 @@ const topics = {
       {
         title: "On this page",
         items: [
-          { term: "Teams", text: "groups of people inside your organization." },
-          { term: "Invite", text: "creates a link for one email address. Share it yourself. It works for 7 days." },
+          { term: "Role", text: "decides what a person can see and change. A new role applies at once, and one administrator always stays." },
+          { term: "Create invitation", text: "makes a link for one email address. Share it yourself. It is shown once and works for 7 days." },
+          { term: "Replace link", text: "makes a new link when the first is lost or about to expire. The old one stops working." },
           { term: "Deactivate", text: "stops someone’s access. You can reactivate them later." },
+          { term: "Remove", text: "takes them off this list. They need a new invitation to come back." },
+          { term: "Teams", text: "groups of people inside your organization. Team roles apply to a team you choose." },
         ],
       },
       { title: "Good to know", items: [{ text: "Your plan limits how many people and teams you can have. Billing shows how many seats are used." }] },
@@ -348,10 +351,26 @@ const topics = {
         items: [
           { term: "Role", text: "takes effect at once. A tenant always keeps at least one administrator." },
           { term: "Deactivate or Remove", text: "ends access to this tenant only. To block the whole account, use Users." },
-          { term: "Invitations", text: "lost the link? Revoke the invitation and create another." },
+          { term: "Invitations", text: "lost the link? Select Replace link. The old link stops working." },
           { text: "While you act with a role in this tenant, exit it before you change people here." },
         ],
       },
+    ],
+  },
+  "admin-user": {
+    title: "User",
+    purpose: "For platform administrators: one person’s access, sign-ins and recent changes.",
+    sections: [
+      {
+        title: "On this page",
+        items: [
+          { term: "Access", text: "the tenants and teams they belong to. Open the tenant to change their role." },
+          { term: "Recent sign-ins", text: "when, from which browser and from which network address. Kept for 90 days." },
+          { term: "Changes to this person’s access", text: "who gave, changed or ended it." },
+          { term: "Changes they made", text: "their latest recorded changes in any tenant." },
+        ],
+      },
+      { title: "Good to know", items: [{ text: "An unfamiliar sign-in? Select Sign out, then ask them to choose a new password." }] },
     ],
   },
   "admin-users": {
@@ -361,6 +380,7 @@ const topics = {
       {
         title: "Actions",
         items: [
+          { term: "Name", text: "opens the person’s access, sign-ins and recent changes." },
           { term: "Suspend", text: "signs the person out everywhere and stops them signing in. API keys and folder connections they created stop too, so check with the hotel first." },
           { term: "Reactivate", text: "lets them sign in again with the same password and role." },
           { term: "Sign out", text: "ends their sessions on every device, for example after a lost phone. They can sign in again." },

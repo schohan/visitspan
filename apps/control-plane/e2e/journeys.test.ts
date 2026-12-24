@@ -153,6 +153,20 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     await help.getByRole("button", { name: "Close help" }).click();
   });
 
+  await test.step("they invite a reviewer, then replace the lost link", async () => {
+    hotel.once("dialog", (dialog) => void dialog.accept());
+    await hotel.getByRole("link", { name: "Members", exact: true }).click();
+    await expect(hotel.getByRole("row", { name: owner.email })).toContainText("(you)");
+    await hotel.getByRole("textbox", { name: "Email" }).fill("reviewer@visitspan.test");
+    await hotel.getByRole("combobox", { name: "Role", exact: true }).selectOption("reviewer");
+    await hotel.getByRole("button", { name: "Create invitation" }).click();
+    const link = hotel.getByRole("textbox", { name: "Invite link for reviewer@visitspan.test" });
+    const first = await link.inputValue();
+    await hotel.getByRole("button", { name: "Replace link for reviewer@visitspan.test" }).click();
+    await expect(hotel.getByText("The old one no longer works.")).toBeVisible();
+    expect(await link.inputValue()).not.toBe(first);
+  });
+
   await test.step("they delete the recording", async () => {
     await hotel.getByRole("link", { name: "Recordings", exact: true }).click();
     hotel.once("dialog", (dialog) => void dialog.accept());
@@ -241,6 +255,9 @@ test("a superadmin sets up a tenant, changes it and controls who gets in", async
     await hotel.getByLabel("Email").fill(manager.email);
     await hotel.getByLabel("Password").fill(manager.password);
     await submit(hotel, "Sign in", () => expect(hotel.getByRole("alert")).toContainText("suspended", { timeout: 2_000 }));
+    await page.getByRole("link", { name: manager.name }).click();
+    await expect(page.getByRole("region", { name: "Recent sign-ins" }).getByRole("listitem")).not.toHaveCount(0);
+    await expect(page.getByText("user.suspend")).toBeVisible();
     await page.getByRole("button", { name: "Reactivate" }).click();
     await expect(page.getByText(`${manager.email} can sign in again.`)).toBeVisible();
     await submit(hotel, "Sign in", () => hotel.waitForURL("**/app", { timeout: 3_000 }));

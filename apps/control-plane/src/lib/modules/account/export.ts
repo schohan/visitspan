@@ -3,7 +3,7 @@ import { HttpError } from "@/lib/errors";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
 import { checkUserRateLimit } from "@/lib/middleware/rate-limit";
 import { requireAuth, withRequest } from "@/lib/middleware/tenant";
-import { iso, type ApiKeyDoc, type AuditDoc, type InviteDoc, type MembershipDoc, type OrganizationDoc, type UserDoc } from "@/lib/types";
+import { iso, type ApiKeyDoc, type AuditDoc, type InviteDoc, type MembershipDoc, type OrganizationDoc, type SignInDoc, type UserDoc } from "@/lib/types";
 import { parseObjectId } from "@/lib/validate";
 
 const MAX_ACTIVITY = 10_000;
@@ -50,8 +50,9 @@ async function personalData(db: Db, user: UserDoc) {
   const own = { organizationId: { $in: joined }, userId: user._id };
   const authId = parseObjectId(user.authUserId);
 
-  const [sessions, activity, reports, whatsapp, apiKeys, folders] = await Promise.all([
+  const [sessions, signIns, activity, reports, whatsapp, apiKeys, folders] = await Promise.all([
     db.collection("session").find({ userId: { $in: authId ? [authId, user.authUserId] : [user.authUserId] } }).toArray(),
+    db.collection<SignInDoc>("signIns").find({ authUserId: user.authUserId }).sort({ at: -1 }).toArray(),
     db.collection<AuditDoc>("auditLogs").find({ organizationId: { $in: [...joined, null] }, "actor.userId": user._id.toHexString() })
       .sort({ timestamp: -1 }).limit(MAX_ACTIVITY + 1).toArray(),
     db.collection("reportingAudit").find(own).sort({ createdAt: -1 }).toArray(),
@@ -72,6 +73,7 @@ async function personalData(db: Db, user: UserDoc) {
     sessions: sessions.map((item) => ({
       startedAt: item.createdAt ?? null, expiresAt: item.expiresAt ?? null, ipAddress: item.ipAddress ?? null, browser: item.userAgent ?? null,
     })),
+    signIns: signIns.map((item) => ({ at: iso(item.at), ipAddress: item.ip, browser: item.userAgent })),
     activity: activity.slice(0, MAX_ACTIVITY).map((item) => ({
       at: iso(item.timestamp), organization: organization(item.organizationId), action: item.action,
       resourceType: item.resourceType, resourceId: item.resourceId, ipAddress: item.metadata.ip, browser: item.metadata.userAgent,

@@ -37,11 +37,15 @@ The services behind the platform pages are in `apps/control-plane/src/lib/module
 | `/app/admin/tenants` | Find an organization, or create one with a plan and an administrator invitation |
 | `/app/admin/tenants/[orgId]` | Rename, change plan, suspend, deactivate or activate. Change member roles, end access, invite and revoke invitations. Assume a role. Recent audit entries |
 | `/app/admin/users` | Find an account. Suspend, reactivate, sign out everywhere, email a password reset, add or remove a superadmin |
+| `/app/admin/users/[userId]` | One person: tenants and teams, sign-ins, and changes to or by them. The same actions |
 | `/app/admin/pricing` | Currencies, prices and plan cards. Stored in `systemConfig` under `pricing` |
 | `/app/admin/discounts` | Create discount codes, change their number of uses, turn them off |
 | `/app/admin/plans` | Public site files and launch checks |
 
-Suspending an account sets `users.suspendedAt`, ends its sessions and stops the API keys and folder connections it created. A superadmin cannot be suspended. Not built: deleting an organization or account.
+Suspending an account sets `users.suspendedAt`, ends its sessions and stops the API keys and folder connections it created. A superadmin cannot be suspended.
+
+The Members view and the tenant page share `src/components/members/People.svelte`. A pending invitation can get a new link, which stops the old one and starts its 7 days again.
+Not built: deleting an organization or account.
 
 ## First workflow
 
@@ -57,6 +61,7 @@ Global, with no `organizationId` filter:
 - `rolePermissions`
 - `systemConfig`
 - `schemaMigrations`, `migrationLock`: see [database migrations](migrations.md)
+- `signIns`: when, from where and with which browser each account signed in. MongoDB deletes each after 90 days. People get their own in the account download
 - `assumedRoles`: the role each superadmin is acting with, and where
 - `discountCodes`: created by superadmins. `redemptions` is raised in the same update that checks `maxRedemptions`
 

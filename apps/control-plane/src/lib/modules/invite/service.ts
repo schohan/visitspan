@@ -6,7 +6,7 @@ import { checkUserRateLimit } from "@/lib/middleware/rate-limit";
 import { auditMutation, requireAuth, runTenant, withRequest } from "@/lib/middleware/tenant";
 import { generateInviteToken } from "@/lib/modules/apikey/keys";
 import { assertSeatAvailable, syncSeats } from "@/lib/modules/billing/seats";
-import { assertCanJoinOrganization, grantableRole } from "@/lib/modules/membership/service";
+import { assertCanJoinOrganization, grantableRole, grantableRoles } from "@/lib/modules/membership/service";
 import {
   publicMembership,
   roleName,
@@ -45,6 +45,53 @@ export function createInvite(request: Request, orgId: string): Promise<Response>
         role,
       });
       return json({ invite: { id: created.id, email, role, expiresAt: created.expiresAt, acceptPath: created.acceptPath } }, 201);
+    }),
+  );
+}
+
+/** Pending invitations, and what this person can offer in a new one. */
+export function listInvites(request: Request, orgId: string): Promise<Response> {
+  return withRequest(request, (ctx) =>
+    runTenant(ctx, orgId, "member.invite", async (tenant) =>
+      json({ items: await pendingInvites(tenant.db, tenant.orgId), roles: await grantableRoles(tenant) })),
+  );
+}
+
+/** Never the link: it is shown once, to the person who made the invitation. */
+export async function pendingInvites(db: Db, organizationId: ObjectId) {
+  const rows = await db.collection<InviteDoc>("invites")
+    .find({ organizationId, acceptedAt: null, expiresAt: { $gt: new Date() } }).sort({ _id: 1 }).toArray();
+  const [roles, teams] = await Promise.all([
+    db.collection("roles").find({ _id: { $in: rows.map((row) => row.roleId) } }).toArray(),
+    db.collection("teams").find({ organizationId, _id: { $in: rows.flatMap((row) => row.teamId ?? []) } }).toArray(),
+  ]);
+  return rows.map((row) => ({
+    id: row._id.toHexString(),
+    email: row.email,
+    role: String(roles.find((role) => role._id.equals(row.roleId))?.name ?? "unknown"),
+    team: row.teamId ? String(teams.find((team) => team._id.equals(row.teamId!))?.name ?? "Deleted team") : null,
+    expiresAt: row.expiresAt.toISOString(),
+  }));
+}
+
+/** Makes a new link for a pending invitation and starts its 7 days again. The old link stops working. */
+export function replaceInvite(request: Request, orgId: string, inviteId: string): Promise<Response> {
+  return withRequest(request, (ctx) =>
+    runTenant(ctx, orgId, "member.manage", async (tenant) => {
+      const pending = {
+        _id: requireObjectId(inviteId, "INVALID_INVITE_ID"), organizationId: tenant.orgId, acceptedAt: null, expiresAt: { $gt: new Date() },
+      };
+      const invites = tenant.db.collection<InviteDoc>("invites");
+      const invite = await invites.findOne(pending);
+      if (!invite) throw new HttpError(404, "Invite not found", "INVITE_NOT_FOUND");
+      const role = await roleName(tenant.db, invite.roleId);
+      await grantableRole(tenant, role, invite.teamId);
+      const token = generateInviteToken();
+      const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
+      const { matchedCount } = await invites.updateOne(pending, { $set: { token, expiresAt } });
+      if (matchedCount === 0) throw new HttpError(404, "Invite not found", "INVITE_NOT_FOUND");
+      await auditMutation(tenant, "invite.replace_link", "invite", invite._id.toHexString(), null, { email: invite.email, role });
+      return json({ invite: { id: invite._id.toHexString(), email: invite.email, role, expiresAt: expiresAt.toISOString(), acceptPath: acceptPath(token) } });
     }),
   );
 }
@@ -167,6 +214,8 @@ export async function createInviteForNewAdmin(
   return { id: created.id, acceptPath: created.acceptPath };
 }
 
+const acceptPath = (token: string): string => `/app/invites/accept?token=${token}`;
+
 async function insertInvite(
   db: Db,
   input: { organizationId: ObjectId; email: string; roleId: ObjectId; teamId?: ObjectId | null; createdBy: ObjectId },
@@ -186,6 +235,5 @@ async function insertInvite(
     createdAt: now,
   };
   await db.collection<InviteDoc>("invites").insertOne(doc);
-  const acceptPath = `/app/invites/accept?token=${token}`;
-  return { id: doc._id.toHexString(), acceptPath, expiresAt: doc.expiresAt.toISOString(), token };
+  return { id: doc._id.toHexString(), acceptPath: acceptPath(token), expiresAt: doc.expiresAt.toISOString(), token };
 }

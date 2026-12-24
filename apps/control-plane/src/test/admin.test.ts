@@ -213,7 +213,7 @@ describe("users", () => {
 
     expect((await act(admin, id, "reactivate")).status).toBe(200);
     expect((await signIn()).status).toBe(200);
-    const actions = await (await getMongoDb()).collection("auditLogs").find({ resourceId: id }).map((row) => row.action).toArray();
+    const actions = await (await getMongoDb()).collection("auditLogs").find({ resourceId: id }).sort({ _id: 1 }).map((row) => row.action).toArray();
     expect(actions).toEqual(["user.suspend", "user.reactivate"]);
   });
 
@@ -259,7 +259,7 @@ describe("users", () => {
     await grantSuperadmin(db, new ObjectId(first));
     await removeSuperadmin(db, new ObjectId(id));
     expect((await listUsers(jsonRequest(`${base}/admin/users`, org.cookie, "GET"))).status).toBe(403);
-    const actions = await db.collection("auditLogs").find({ resourceId: id }).map((row) => row.action).toArray();
+    const actions = await db.collection("auditLogs").find({ resourceId: id }).sort({ _id: 1 }).map((row) => row.action).toArray();
     expect(actions[0]).toBe("user.superadmin_add");
 
     await act(admin, id, "suspend");

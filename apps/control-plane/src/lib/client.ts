@@ -19,7 +19,7 @@ export const plans = [
   { id: "enterprise", label: "Enterprise" },
 ] as const;
 
-/** The roles that apply to a whole organization. Team roles are given inside the workspace. */
+/** The roles that apply to a whole organization. Team roles also need a team. */
 export const roles = [
   { id: "org_admin", label: "Administrator" },
   { id: "location_admin", label: "Location administrator" },
@@ -29,13 +29,13 @@ export const roles = [
   { id: "viewer", label: "Viewer" },
 ] as const;
 
-/** Every role a superadmin can act with, including the ones given inside a team. */
-export const assumableRoles = [
+/** Every role, including the ones given inside a team. */
+export const allRoles = [
   ...roles,
   { id: "team_admin", label: "Team administrator" },
   { id: "team_member", label: "Team member" },
 ] as const;
 
-export const roleLabel = (id: string): string => assumableRoles.find((role) => role.id === id)?.label ?? id.replace(/_/g, " ");
+export const roleLabel = (id: string): string => allRoles.find((role) => role.id === id)?.label ?? id.replace(/_/g, " ");
 
 export const day = (value: string | null): string => (value ? new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" }) : "");

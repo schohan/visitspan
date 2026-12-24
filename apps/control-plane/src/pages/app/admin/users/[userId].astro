@@ -1,0 +1,12 @@
+---
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import User from "../../../../components/admin/User.svelte";
+import { openAdminPage } from "@/lib/modules/admin/page";
+
+const allowed = await openAdminPage(Astro);
+if (allowed instanceof Response) return allowed;
+---
+
+<AdminLayout title="User" help="admin-user" allowed={allowed}>
+  <User client:load id={Astro.params.userId ?? ""} />
+</AdminLayout>

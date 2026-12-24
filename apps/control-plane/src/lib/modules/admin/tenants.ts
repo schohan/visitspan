@@ -4,18 +4,18 @@ import { HttpError, json } from "@/lib/errors";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
 import { assumedRole, requireSuperadmin, withRequest } from "@/lib/middleware/tenant";
 import { billingFor, countActiveSeats, isPlan } from "@/lib/modules/billing/seats";
+import { describeActivity } from "@/lib/modules/admin/activity";
+import { pendingInvites } from "@/lib/modules/invite/service";
+import { describeMembers } from "@/lib/modules/membership/service";
 import { tierLimits } from "@/lib/modules/rbac/seed";
 import {
-  iso,
   publicOrganization,
   type AuditDoc,
   type BillingDoc,
-  type InviteDoc,
   type MembershipDoc,
   type OrganizationDoc,
   type PlanName,
   type TeamDoc,
-  type UserDoc,
 } from "@/lib/types";
 import { isRecord, pageArgs, readJson, requireName, requireObjectId, searchPattern } from "@/lib/validate";
 
@@ -58,51 +58,21 @@ export function getTenant(request: Request, orgIdParam: string): Promise<Respons
     const [billing, seats, teams, memberships, invites, activity] = await Promise.all([
       billingFor(ctx.db, org._id),
       countActiveSeats(ctx.db, org._id),
-      ctx.db.collection<TeamDoc>("teams").find(own).toArray(),
+      ctx.db.collection<TeamDoc>("teams").find(own).sort({ name: 1 }).toArray(),
       ctx.db.collection<MembershipDoc>("memberships").find({ ...own, status: { $ne: "deleted" } }).sort({ _id: 1 }).limit(MAX_MEMBERS).toArray(),
-      ctx.db.collection<InviteDoc>("invites").find({ ...own, acceptedAt: null, expiresAt: { $gt: new Date() } }).sort({ _id: 1 }).toArray(),
+      pendingInvites(ctx.db, org._id),
       ctx.db.collection<AuditDoc>("auditLogs").find(own).sort({ timestamp: -1 }).limit(RECENT_ACTIVITY).toArray(),
     ]);
-    const people = [...memberships.map((item) => item.userId), ...activity.flatMap((item) => ObjectId.isValid(item.actor.userId) ? new ObjectId(item.actor.userId) : [])];
-    const [users, roles] = await Promise.all([
-      ctx.db.collection<UserDoc>("users").find({ _id: { $in: people } }).toArray(),
-      ctx.db.collection("roles").find({ _id: { $in: [...memberships, ...invites].map((item) => item.roleId) } }).toArray(),
-    ]);
-    const user = new Map(users.map((item) => [item._id.toHexString(), item]));
-    const role = new Map(roles.map((item) => [item._id.toHexString(), String(item.name)]));
-    const team = new Map(teams.map((item) => [item._id.toHexString(), item.name]));
-
     const acting = actor.type === "user" ? await assumedRole(ctx.db, actor) : null;
     return json({
       organization: publicOrganization(org),
       // Member changes use the tenant routes, which hold an assumed role to its own permissions.
       assumedRole: acting?.organizationId.equals(org._id) ? acting.role : null,
       billing: { limits: billing.limits, seats, teams: teams.length, managedByStripe: planIsManaged(billing) },
-      members: memberships.map((item) => {
-        const person = user.get(item.userId.toHexString());
-        return {
-          id: item._id.toHexString(),
-          name: person?.name ?? "",
-          email: person?.email ?? "",
-          role: role.get(item.roleId.toHexString()) ?? "unknown",
-          team: item.teamId ? team.get(item.teamId.toHexString()) ?? "Deleted team" : null,
-          status: item.status,
-          suspended: Boolean(person?.suspendedAt),
-        };
-      }),
-      // Never the token: it is shown once, to the person who made the invitation.
-      invites: invites.map((item) => ({
-        id: item._id.toHexString(),
-        email: item.email,
-        role: role.get(item.roleId.toHexString()) ?? "unknown",
-        expiresAt: iso(item.expiresAt),
-      })),
-      activity: activity.map((item) => ({
-        at: iso(item.timestamp),
-        action: item.action,
-        by: item.actor.type === "system" ? "System" : user.get(item.actor.userId)?.email ?? "Unknown",
-        assumedRole: item.actor.assumedRole ?? null,
-      })),
+      teams: teams.map((team) => ({ id: team._id.toHexString(), name: team.name })),
+      members: await describeMembers(ctx.db, org._id, memberships),
+      invites,
+      activity: await describeActivity(ctx.db, activity),
     });
   });
 }

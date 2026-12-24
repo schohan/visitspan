@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import OrganizationForm from "./OrganizationForm.svelte";
+  import Members from "./Members.svelte";
   import Billing from "./Billing.svelte";
   import Premises from "./Premises.svelte";
   import AssumeRole from "./AssumeRole.svelte";
@@ -18,8 +19,6 @@
       retention?: { videoDays: number | null; faceImageDays: number | null; embeddingDays: number | null };
     };
   };
-  type Team = { id: string; name: string };
-  type Membership = { id: string; role: string; status: string; teamId: string | null };
   type Access = { organization: Organization; permissions: string[] };
 
   let { initial }: { initial: ReturnType<typeof readPlace> } = $props();
@@ -39,10 +38,6 @@
   /** A superadmin opened an organization they have no role in. */
   let roleRequired = $state(false);
   let permissions = $state<string[]>([]);
-  let teams = $state<Team[]>([]);
-  let memberships = $state<Membership[]>([]);
-  let notice = $state("");
-  let error = $state("");
   let profileUserId = "";
   let superadmin = $state(false);
   let hasHomeOrganization = $state(false);
@@ -51,8 +46,6 @@
   let nameError = $state("");
   let nameNotice = $state("");
   let savingName = $state(false);
-  let teamName = $state("");
-  let inviteEmail = $state("");
 
   const can = (key: string) => permissions.includes(key);
 
@@ -109,20 +102,6 @@
     needsLanding = false;
   }
 
-  async function loadAdmin() {
-    const id = selectedOrg;
-    const [teamResponse, memberResponse] = await Promise.all([
-      fetch(`/api/orgs/${id}/teams`),
-      can("member.manage") ? fetch(`/api/orgs/${id}/memberships`) : null,
-    ]);
-    const teamBody = teamResponse.ok ? await teamResponse.json() : null;
-    const memberBody = memberResponse?.ok ? await memberResponse.json() : null;
-    if (id === selectedOrg && view === "members") {
-      teams = teamBody?.items ?? [];
-      memberships = memberBody?.items ?? [];
-    }
-  }
-
   onMount(() => {
     const controller = new AbortController();
     void loadProfile(controller.signal);
@@ -143,11 +122,6 @@
       if (!controller.signal.aborted) loadingWorkspace = false;
     });
     return () => controller.abort();
-  });
-
-  $effect(() => {
-    if (loadingProfile || loadingWorkspace || !selectedOrg || workspaceError || roleRequired || view !== "members") return;
-    void loadAdmin().catch(() => { error = "Could not load the members."; });
   });
 
   $effect(() => {
@@ -207,12 +181,6 @@
     loadingWorkspace = true;
     selectedOrg = id;
     recordingId = "";
-    teams = [];
-    memberships = [];
-    error = "";
-    notice = "";
-    teamName = "";
-    inviteEmail = "";
     nameError = "";
     nameNotice = "";
     savingName = false;
@@ -273,68 +241,11 @@
       if (selectedOrg === id) savingName = false;
     }
   }
-
-  async function createTeam(event: SubmitEvent) {
-    event.preventDefault();
-    if (!organization) return;
-    error = "";
-    const response = await fetch(`/api/orgs/${organization.id}/teams`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: teamName }),
-    });
-    const body = await response.json();
-    if (!response.ok) {
-      error = body.error ?? "Could not create the team";
-      return;
-    }
-    teamName = "";
-    await loadAdmin();
-  }
-
-  async function invite(event: SubmitEvent) {
-    event.preventDefault();
-    if (!organization) return;
-    error = "";
-    notice = "";
-    const response = await fetch(`/api/orgs/${organization.id}/invites`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: inviteEmail, role: "org_member" }),
-    });
-    const body = await response.json();
-    if (!response.ok) {
-      error = body.error ?? "Could not create the invite";
-      return;
-    }
-    inviteEmail = "";
-    notice = `Share this path: ${body.invite.acceptPath}`;
-  }
-
-  async function setMembership(id: string, action: string) {
-    if (!organization) return;
-    error = "";
-    const response = await fetch(`/api/orgs/${organization.id}/memberships/${id}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action }),
-    });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      error = body.error ?? "Could not update the membership";
-      return;
-    }
-    await loadAdmin();
-  }
-
 </script>
 
 <svelte:window onpopstate={restorePlace} />
 
 <div class="pt-4" data-help={!loadingProfile && roleRequired ? "assume-role" : !loadingProfile && !selectedOrg ? (superadmin ? "assume-role" : "new-organization") : view}>
-{#if error}
-  <p class="mb-4 text-sm text-accent" role="alert">{error}</p>
-{/if}
 
 {#if profileError}
   <p class="text-sm text-accent" role="alert">{profileError}</p>
@@ -374,52 +285,7 @@
     {:else if organization}
       {#key organization.id}
         {#if view === "members"}
-        <h1 class="ui-page-title">Members</h1>
-        <section class="flex flex-col gap-3">
-          <h2 class="text-2xl">Teams</h2>
-          <ul class="flex flex-col gap-2">
-            {#each teams as team (team.id)}
-              <li class="ui-panel px-4 py-3">{team.name}</li>
-            {/each}
-          </ul>
-          {#if can("team.create")}
-            <form class="flex gap-2" onsubmit={createTeam}>
-              <input class="min-w-0 flex-1 ui-field" aria-label="Team name" placeholder="Team name" bind:value={teamName} required />
-              <button class="ui-button ui-button--primary" type="submit">Add team</button>
-            </form>
-          {/if}
-        </section>
-
-        {#if can("member.invite")}
-          <section class="flex flex-col gap-3">
-            <h2 class="text-2xl">Invite</h2>
-            <form class="flex gap-2" onsubmit={invite}>
-              <input class="min-w-0 flex-1 ui-field" type="email" aria-label="Email" placeholder="Email" bind:value={inviteEmail} required />
-              <button class="ui-button ui-button--primary" type="submit">Invite member</button>
-            </form>
-            {#if notice}
-              <p class="text-sm">{notice}</p>
-            {/if}
-          </section>
-        {/if}
-
-        {#if can("member.manage")}
-          <section class="flex flex-col gap-3">
-            <h2 class="text-2xl">Members</h2>
-            <ul class="flex flex-col gap-2">
-              {#each memberships as membership (membership.id)}
-                <li class="flex items-center justify-between ui-panel px-4 py-3 text-sm">
-                  <span>{membership.role} · {membership.status}{membership.teamId ? " · team" : ""}</span>
-                  {#if membership.status === "active"}
-                    <button class="ui-link" type="button" onclick={() => setMembership(membership.id, "deactivate")}>Deactivate</button>
-                  {:else if membership.status === "deactivated"}
-                    <button class="ui-link" type="button" onclick={() => setMembership(membership.id, "reactivate")}>Reactivate</button>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-          </section>
-        {/if}
+          <Members organizationId={organization.id} {permissions} self={profileUserId} />
         {:else if view === "billing"}
           <Billing organizationId={organization.id} />
         {/if}
