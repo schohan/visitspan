@@ -175,7 +175,7 @@ const topics = {
   },
   setup: {
     title: "Setup",
-    purpose: "Add your properties and cameras, and manage your organization. You see only the parts your role allows.",
+    purpose: "Add your properties and cameras, and choose how long data is kept. You see only the parts your role allows.",
     sections: [
       {
         title: "Get to your first count",
@@ -186,10 +186,8 @@ const topics = {
         ],
       },
       {
-        title: "People and access",
+        title: "People registry",
         items: [
-          { term: "Invite", text: "creates a link for one email address. Share it yourself. It works for 7 days." },
-          { term: "Members", text: "deactivate someone to stop their access. You can reactivate them later." },
           { term: "People registry", text: "names you can give to visits when you review them. It does not give anyone access." },
         ],
       },
@@ -201,6 +199,40 @@ const topics = {
         ],
       },
       { title: "Learn more", links: [{ label: "Hotel setup guide", href: "/help" }] },
+    ],
+  },
+  members: {
+    title: "Members",
+    purpose: "Choose who can use your organization’s workspace.",
+    sections: [
+      {
+        title: "On this page",
+        items: [
+          { term: "Teams", text: "groups of people inside your organization." },
+          { term: "Invite", text: "creates a link for one email address. Share it yourself. It works for 7 days." },
+          { term: "Deactivate", text: "stops someone’s access. You can reactivate them later." },
+        ],
+      },
+      { title: "Good to know", items: [{ text: "Your plan limits how many people and teams you can have. Billing shows how many seats are used." }] },
+    ],
+  },
+  billing: {
+    title: "Billing",
+    purpose: "See your plan, compare the others and enter a discount code.",
+    sections: [
+      {
+        title: "Use a discount code",
+        steps: ["Enter the code and select Apply code.", "Check the new prices under Plans.", "The discount is kept for your first subscription. You do not enter it again."],
+      },
+      {
+        title: "If a code does not work",
+        items: [
+          { text: "A code can be used a limited number of times and may have a last day. Ask the person who gave it to you for another." },
+          { text: "Your organization can use each code once, and hold one at a time." },
+          { term: "Remove code", text: "takes the code off so you can enter another. It is no longer offered once you have opened a checkout with it." },
+        ],
+      },
+      { title: "Prices", items: [{ term: "Currency", text: "changes which prices are shown." }] },
     ],
   },
   "new-organization": {
@@ -310,12 +342,53 @@ const topics = {
           { term: "Reset password", text: "emails them a link that works for one hour. Shown when email is on." },
         ],
       },
-      { title: "Good to know", items: [{ text: "A superadmin cannot be suspended." }, { text: "People join by invitation. Open a tenant to invite someone or change their role." }] },
+      { title: "Good to know", items: [{ text: "A superadmin cannot be suspended." }, { text: "Anyone can create an account unless sign-up is set to invitations only. Open a tenant to invite someone or change their role." }] },
+    ],
+  },
+  "admin-pricing": {
+    title: "Pricing",
+    purpose: "For platform administrators: set what each plan costs in each currency, and what its card says.",
+    sections: [
+      {
+        title: "Change prices",
+        steps: ["Add or remove currencies. Visitors see the first one until they choose another.", "Enter a monthly price and a yearly price for every currency.", "Select Save pricing. The public page and Billing change at once."],
+      },
+      {
+        title: "Good to know",
+        items: [
+          { term: "Per month, billed yearly", text: "the price for one month when someone pays for a year." },
+          { term: "Show text instead of a price", text: "for a plan you quote yourself, such as Custom." },
+          { text: "Seats and teams come from the plan and cannot be changed here." },
+          { text: "Saving does not change what Stripe charges. Stripe checkout is in test mode, uses US dollars, and refuses a price that differs from this page." },
+        ],
+      },
+    ],
+  },
+  "admin-discounts": {
+    title: "Discount codes",
+    purpose: "For platform administrators: create codes that lower the price, and limit how often they work.",
+    sections: [
+      {
+        title: "How a code works",
+        items: [
+          { term: "Number of uses", text: "the total for all organizations. Each organization can use a code once. After the last use the code stops working." },
+          { term: "Used", text: "goes up when an organization enters the code, and down if it removes the code before opening a checkout." },
+          { term: "Last day", text: "the last day a code can be entered. Leave it empty for no end." },
+        ],
+      },
+      {
+        title: "Change a code",
+        items: [
+          { term: "Change uses", text: "raises or lowers the total. Below the number already used, the code stops working." },
+          { term: "Turn off", text: "stops new uses. Organizations that already entered the code keep the discount." },
+          { text: "The percentage, length and plans cannot be changed. Turn the code off and create another." },
+        ],
+      },
     ],
   },
   "admin-plans": {
-    title: "Site and plans",
-    purpose: "For platform administrators: check the public site’s files, plan limits and what is left before launch.",
+    title: "Public site",
+    purpose: "For platform administrators: check the public site’s files and what is left before launch.",
     sections: [
       {
         title: "On this page",

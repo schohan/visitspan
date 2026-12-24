@@ -8,9 +8,11 @@ import Pricing from "../marketing/Pricing.astro";
 import Faq from "../marketing/Faq.astro";
 import FinalCta from "../marketing/FinalCta.astro";
 import Unavailable from "../marketing/Unavailable.astro";
+import { publicPlans } from "@/lib/site/prices";
 import { loadPublicSite } from "@/lib/site/config";
 
 const content = loadPublicSite();
+const plans = content && await publicPlans();
 if (!content) Astro.response.status = 503;
 ---
 
@@ -22,7 +24,7 @@ if (!content) Astro.response.status = 503;
         <HowItWorks {...content.site.howItWorks} />
         <Features {...content.site.features} />
         <Privacy {...content.site.privacy} />
-        <Pricing copy={content.site.pricing} plans={content.plans} />
+        <Pricing copy={content.site.pricing} plans={plans} />
         <Faq {...content.site.faq} />
         <FinalCta {...content.site.cta} />
       </>

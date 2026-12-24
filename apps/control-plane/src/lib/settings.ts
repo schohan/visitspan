@@ -31,8 +31,8 @@ export const settings = {
 
   get authSecret() { return text("BETTER_AUTH_SECRET"); },
   get origin() { return text("BETTER_AUTH_URL") || "http://localhost:3000"; },
-  /** Anyone can sign up only when this is explicitly "open". */
-  get signupOpen() { return flag("VISITSPAN_SIGNUP", "open"); },
+  /** Anyone can sign up unless this is "invite". */
+  get signupOpen() { return !flag("VISITSPAN_SIGNUP", "invite"); },
   get bootstrapEmail() { return text("BOOTSTRAP_ADMIN_EMAIL").toLowerCase(); },
   get bootstrapPassword() { return process.env.BOOTSTRAP_ADMIN_PASSWORD ?? ""; },
   get cameraKey() { return text("CAMERA_CREDENTIAL_KEY") || text("BETTER_AUTH_SECRET"); },

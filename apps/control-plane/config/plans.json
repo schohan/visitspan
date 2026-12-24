@@ -1,7 +1,7 @@
 {
-  "currency": "USD",
+  "currencies": ["USD", "EUR", "GBP", "INR"],
   "placeholder": true,
-  "notice": "Sample pricing. Plans and prices are placeholders and are not final.",
+  "notice": "Sample prices. They are placeholders and may change.",
   "yearlyNote": "Yearly billing shows the monthly equivalent.",
   "plans": [
     {
@@ -11,7 +11,16 @@
       "visible": true,
       "highlighted": false,
       "badge": null,
-      "price": { "monthly": 0, "yearly": 0, "label": null, "unit": "per month" },
+      "price": {
+        "label": null,
+        "unit": "per month",
+        "amounts": {
+          "USD": { "monthly": 0, "yearly": 0 },
+          "EUR": { "monthly": 0, "yearly": 0 },
+          "GBP": { "monthly": 0, "yearly": 0 },
+          "INR": { "monthly": 0, "yearly": 0 }
+        }
+      },
       "limits": { "seats": 5, "teams": 3 },
       "features": [
         "Up to 5 seats and 3 teams",
@@ -30,7 +39,16 @@
       "visible": true,
       "highlighted": true,
       "badge": "Most popular",
-      "price": { "monthly": 99, "yearly": 79, "label": null, "unit": "per month" },
+      "price": {
+        "label": null,
+        "unit": "per month",
+        "amounts": {
+          "USD": { "monthly": 99, "yearly": 79 },
+          "EUR": { "monthly": 95, "yearly": 75 },
+          "GBP": { "monthly": 79, "yearly": 65 },
+          "INR": { "monthly": 7999, "yearly": 6499 }
+        }
+      },
       "limits": { "seats": 25, "teams": 10 },
       "features": [
         "Everything in Starter",
@@ -50,7 +68,16 @@
       "visible": true,
       "highlighted": false,
       "badge": null,
-      "price": { "monthly": 349, "yearly": 289, "label": null, "unit": "per month" },
+      "price": {
+        "label": null,
+        "unit": "per month",
+        "amounts": {
+          "USD": { "monthly": 349, "yearly": 289 },
+          "EUR": { "monthly": 329, "yearly": 269 },
+          "GBP": { "monthly": 289, "yearly": 239 },
+          "INR": { "monthly": 27999, "yearly": 22999 }
+        }
+      },
       "limits": { "seats": 100, "teams": 25 },
       "features": [
         "Everything in Team",
@@ -68,7 +95,7 @@
       "visible": true,
       "highlighted": false,
       "badge": null,
-      "price": { "monthly": null, "yearly": null, "label": "Custom", "unit": null },
+      "price": { "label": "Custom", "unit": null, "amounts": {} },
       "limits": { "seats": 500, "teams": 100 },
       "features": [
         "Everything in Platform",

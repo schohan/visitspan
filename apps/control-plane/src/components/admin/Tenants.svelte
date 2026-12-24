@@ -3,7 +3,7 @@
   import OrganizationForm from "../app/OrganizationForm.svelte";
   import Badge from "../ui/Badge.svelte";
   import CopyLink from "../ui/CopyLink.svelte";
-  import { call, day, messageOf } from "./api";
+  import { call, day, messageOf } from "@/lib/client";
 
   type Tenant = { id: string; name: string; slug: string; plan: string; status: string; createdAt: string; seats: number; maxSeats: number };
   type Page = { items: Tenant[]; nextCursor: string | null };

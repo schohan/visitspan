@@ -1,12 +1,12 @@
 ---
-import { settings } from "@/lib/settings";
 import PricingPlans from "./PricingPlans.svelte";
 import { visiblePlans } from "@/lib/site/config";
 import type { PlansConfig, SiteConfig } from "@/lib/site/types";
 
 type Props = {
   copy: SiteConfig["pricing"];
-  plans: PlansConfig;
+  /** Null while prices cannot be read. */
+  plans: PlansConfig | null;
   level?: "h1" | "h2";
 };
 
@@ -16,22 +16,10 @@ const Heading = level;
 
 <section id="pricing" class="mx-auto max-w-6xl px-6 py-20" aria-labelledby="pricing-title">
   <Heading id="pricing-title" class="ui-page-title max-w-2xl text-4xl text-ink">{copy.title}</Heading>
-  {plans.placeholder ? (
-    <div class="ui-panel mt-6 grid gap-4 p-6">
-      <p>{settings.signupOpen ? "Start with a hotel workspace and try your first recording. " : "Accounts are by invitation for now. "}Paid plans are not yet available.</p>
-      {settings.signupOpen && <a class="ui-button ui-button--primary w-fit" href="/signup">Create account</a>}
-    </div>
-  ) : (<>
   <p class="mt-4 max-w-2xl text-lg text-stone-700">{copy.intro}</p>
   <div class="mt-12">
-    <PricingPlans
-      client:load
-      plans={visiblePlans(plans)}
-      currency={plans.currency}
-      placeholder={plans.placeholder}
-      notice={plans.notice}
-      yearlyNote={plans.yearlyNote}
-    />
+    {plans
+      ? <PricingPlans client:load config={{ ...plans, plans: visiblePlans(plans) }} />
+      : <p class="ui-panel p-6">Prices cannot be shown right now. Try again in a few minutes.</p>}
   </div>
-  </>)}
 </section>

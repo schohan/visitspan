@@ -1,65 +1,60 @@
 <svelte:options css="injected" />
 
 <script lang="ts">
-  import type { Plan } from "@/lib/site/types";
+  import { untrack } from "svelte";
+  import { money, type Discount } from "@/lib/money";
+  import type { Plan, PlansConfig } from "@/lib/site/types";
 
   let {
-    plans,
-    currency,
-    placeholder,
-    notice,
-    yearlyNote,
+    config,
+    discount = null,
+    current,
   }: {
-    plans: Plan[];
-    currency: string;
-    placeholder: boolean;
-    notice: string;
-    yearlyNote: string;
+    config: PlansConfig;
+    discount?: Discount | null;
+    /** The plan an organization has. Set inside the app, where the cards have no sign-up buttons. */
+    current?: string;
   } = $props();
 
+  const plans = $derived(config.plans);
   let interval = $state<"monthly" | "yearly">("monthly");
-
-  const money = $derived(
-    new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }),
-  );
+  let currency = $state(untrack(() => config.currencies[0] ?? "USD"));
 
   // Full class names so Tailwind can see them.
   const columns = $derived(
     plans.length >= 4 ? "xl:grid-cols-4" : plans.length === 3 ? "xl:grid-cols-3" : "xl:grid-cols-2",
   );
 
+  const amounts = (plan: Plan) => (plan.price.label ? undefined : plan.price.amounts[currency]);
+
   // Show the toggle only when some plan has a different yearly price.
-  const hasYearly = $derived(plans.some((plan) => plan.price.monthly !== plan.price.yearly));
+  const hasYearly = $derived(plans.some((plan) => amounts(plan)?.monthly !== amounts(plan)?.yearly));
 
-  function priceText(plan: Plan): string {
-    if (plan.price.label) return plan.price.label;
-    const amount = interval === "monthly" ? plan.price.monthly : plan.price.yearly;
-    if (amount === null) return "Contact us";
-    return amount === 0 ? "Free" : money.format(amount);
-  }
-
-  function showUnit(plan: Plan): boolean {
-    if (plan.price.label || !plan.price.unit) return false;
-    const amount = interval === "monthly" ? plan.price.monthly : plan.price.yearly;
-    return amount !== null && amount > 0;
+  function price(plan: Plan): { text: string; before: string | null; unit: string | null } {
+    const amount = amounts(plan)?.[interval];
+    if (amount === undefined) return { text: plan.price.label ?? "Contact us", before: null, unit: null };
+    if (amount === 0) return { text: "Free", before: null, unit: null };
+    const applies = discount && (discount.plans.length === 0 || discount.plans.includes(plan.id));
+    if (!applies) return { text: money(amount, currency), before: null, unit: plan.price.unit };
+    return { text: money((amount * (100 - discount.percentOff)) / 100, currency), before: money(amount, currency), unit: plan.price.unit };
   }
 
   function savings(plan: Plan): string | null {
-    const { monthly, yearly } = plan.price;
-    if (interval !== "yearly" || monthly === null || yearly === null || yearly >= monthly) return null;
-    return `Save ${money.format((monthly - yearly) * 12)} a year`;
+    const amount = amounts(plan);
+    if (interval !== "yearly" || !amount || amount.yearly >= amount.monthly) return null;
+    return `Save ${money((amount.monthly - amount.yearly) * 12, currency)} a year`;
   }
 </script>
 
 <div class="grid gap-8">
-  {#if placeholder && notice}
+  {#if config.placeholder && config.notice}
     <p class="rounded-lg border border-line bg-[var(--ui-accent-soft)] px-4 py-3 text-sm text-ink" role="note">
-      {notice}
+      {config.notice}
     </p>
   {/if}
 
-  {#if hasYearly}
-    <div class="flex flex-wrap items-center gap-3">
+  <div class="flex flex-wrap items-center gap-3">
+    {#if hasYearly}
       <div class="inline-flex rounded-lg border border-[var(--ui-control-border)] bg-panel p-1" role="group" aria-label="Billing interval">
         <button
           type="button"
@@ -78,14 +73,23 @@
           Yearly
         </button>
       </div>
-      {#if interval === "yearly" && yearlyNote}
-        <p class="text-sm text-muted">{yearlyNote}</p>
-      {/if}
-    </div>
-  {/if}
+    {/if}
+    {#if config.currencies.length > 1}
+      <label class="flex items-center gap-2 text-sm font-semibold text-muted">
+        Currency
+        <select class="ui-field" bind:value={currency}>
+          {#each config.currencies as code (code)}<option value={code}>{code}</option>{/each}
+        </select>
+      </label>
+    {/if}
+    {#if interval === "yearly" && config.yearlyNote}
+      <p class="text-sm text-muted">{config.yearlyNote}</p>
+    {/if}
+  </div>
 
   <ul class="grid gap-5 sm:grid-cols-2 {columns}">
     {#each plans as plan (plan.id)}
+      {@const shown = price(plan)}
       <li
         class="ui-panel relative flex flex-col gap-5 p-6 {plan.highlighted ? 'border-accent shadow-md ring-1 ring-accent' : ''}"
         data-plan={plan.id}
@@ -102,14 +106,19 @@
         </div>
 
         <div class="grid gap-1">
-          <p class="flex items-baseline gap-2">
-            <span class="font-serif text-4xl text-ink">{priceText(plan)}</span>
-            {#if showUnit(plan)}<span class="text-sm text-muted">{plan.price.unit}</span>{/if}
+          <p class="flex flex-wrap items-baseline gap-x-2">
+            {#if shown.before}<s class="text-lg text-muted"><span class="sr-only">Usual price </span>{shown.before}</s>{/if}
+            <span class="font-serif text-4xl text-ink">{shown.text}</span>
+            {#if shown.unit}<span class="text-sm text-muted">{shown.unit}</span>{/if}
           </p>
           <p class="min-h-5 text-xs font-semibold text-accent">{savings(plan) ?? ""}</p>
         </div>
 
-        <a class="ui-button {plan.highlighted ? 'ui-button--primary' : ''}" href={plan.cta.href}>{plan.cta.label}</a>
+        {#if current === undefined}
+          <a class="ui-button {plan.highlighted ? 'ui-button--primary' : ''}" href={plan.cta.href}>{plan.cta.label}</a>
+        {:else}
+          <p class="min-h-5 text-sm font-semibold">{current === plan.id ? "Your current plan" : ""}</p>
+        {/if}
 
         <ul class="grid gap-2 border-t border-line pt-5 text-sm text-stone-700">
           {#each plan.features as feature (feature)}

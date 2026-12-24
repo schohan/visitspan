@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import Badge from "../ui/Badge.svelte";
   import CopyLink from "../ui/CopyLink.svelte";
-  import { call, day, messageOf, plans, roleLabel, roles } from "./api";
+  import { call, day, messageOf, plans, roleLabel, roles } from "@/lib/client";
 
   type Member = { id: string; name: string; email: string; role: string; team: string | null; status: string; suspended: boolean };
   type Detail = {

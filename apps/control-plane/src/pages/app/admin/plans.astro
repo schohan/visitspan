@@ -20,17 +20,13 @@ const blockers = report ? [
   (!report.site || Object.values(report.site.contact).some(value => value.endsWith(".example"))) && "Configure working support and sales addresses.",
   !emailEnabled() && "Configure email verification, recovery and overdue alerts.",
   !settings.origin.startsWith("https://") && "Configure the public HTTPS origin.",
-  report.plans?.placeholder && "Approve pricing before publishing paid plans.",
+  report.plans?.placeholder && "Approve prices, then turn off the sample notice on the Pricing page.",
   "Live billing is disabled. Complete a Stripe test and production review before accepting payments.",
 ].filter(Boolean) : [];
-
-function price(value: number | null | undefined): string {
-  return value === null || value === undefined ? "n/a" : String(value);
-}
 ---
 
-<AdminLayout title="Site and plans" help="admin-plans" allowed={allowed}>
-    <h1 class="ui-page-title text-3xl text-ink">Site, plans, and legal pages</h1>
+<AdminLayout title="Public site" help="admin-plans" allowed={allowed}>
+    <h1 class="ui-page-title text-3xl text-ink">Public site</h1>
 
     {
       report && (
@@ -38,7 +34,9 @@ function price(value: number | null | undefined): string {
           <section class="ui-panel grid gap-3 p-5 sm:p-6" aria-labelledby="how-to-edit">
             <h2 id="how-to-edit" class="text-xl text-ink">How to change the public site</h2>
             <p class="text-sm text-stone-700">
-              The landing page, pricing page, and legal pages read three JSON files: site.json, plans.json, and legal.json. Edit them on the server and save. Changes appear on
+              Set prices on the <a class="ui-link" href="/app/admin/pricing">Pricing</a> page. The other text comes from JSON files:
+              site.json for the landing page and legal.json for the legal pages. plans.json holds the sample prices used until
+              pricing is saved. Edit the files on the server and save. Changes appear on
               the next page load. You do not need to rebuild or restart. If a file has a mistake, the last good version
               keeps serving and the problem is listed below.
             </p>
@@ -50,7 +48,7 @@ function price(value: number | null | undefined): string {
           <section class="ui-panel grid gap-2 p-5">
             <h2 class="text-xl">Launch readiness</h2>
             <p>Account email · {emailEnabled() ? "Enabled. Test verification and recovery before launch." : "Off. Configure a sender to enable verification, recovery and overdue alerts."}</p>
-            <p>Public pricing · {report.plans?.placeholder ? "Sample prices hidden" : report.plans ? "Published" : "Unavailable"}</p>
+            <p>Public pricing · {report.plans?.placeholder ? "Shown as sample prices" : report.plans ? "Published" : "Unavailable"}</p>
             <p>Stripe test configuration · {stripeConfig() ? "Present. Organization access still requires the checkout flag." : "Unavailable"}</p>
             <h3 class="mt-2 font-semibold">Outstanding launch checks</h3>
             <ul class="list-disc space-y-1 pl-5 text-sm">{blockers.map(item => <li>{item}</li>)}</ul>
@@ -112,45 +110,6 @@ function price(value: number | null | undefined): string {
                     </li>
                   ))}
                 </ul>
-              </section>
-            )
-          }
-
-          {
-            report.plans && (
-              <section class="grid gap-3" aria-labelledby="plans-table">
-                <h2 id="plans-table" class="text-xl text-ink">Plans as served</h2>
-                <p class="text-sm text-muted">
-                  {report.plans.placeholder ? "Marked as placeholder pricing." : "Not marked as placeholder."} Currency {report.plans.currency}.
-                </p>
-                <div class="ui-panel overflow-x-auto">
-                  <table class="w-full min-w-[40rem] text-left text-sm">
-                    <thead class="border-b border-line text-xs tracking-wide text-muted uppercase">
-                      <tr>
-                        <th class="px-4 py-3">Plan</th>
-                        <th class="px-4 py-3">Id</th>
-                        <th class="px-4 py-3">Visible</th>
-                        <th class="px-4 py-3">Monthly</th>
-                        <th class="px-4 py-3">Yearly (per month)</th>
-                        <th class="px-4 py-3">Seats</th>
-                        <th class="px-4 py-3">Teams</th>
-                      </tr>
-                    </thead>
-                    <tbody class="divide-y divide-line">
-                      {report.plans.plans.map((plan) => (
-                        <tr>
-                          <td class="px-4 py-3 font-semibold text-ink">{plan.name}</td>
-                          <td class="px-4 py-3"><code>{plan.id}</code></td>
-                          <td class="px-4 py-3">{plan.visible ? "Yes" : "Hidden"}</td>
-                          <td class="px-4 py-3">{plan.price.label ?? price(plan.price.monthly)}</td>
-                          <td class="px-4 py-3">{plan.price.label ?? price(plan.price.yearly)}</td>
-                          <td class="px-4 py-3">{plan.limits.seats}</td>
-                          <td class="px-4 py-3">{plan.limits.teams}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
               </section>
             )
           }

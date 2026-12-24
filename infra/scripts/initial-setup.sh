@@ -225,7 +225,7 @@ EOF
   append_env MONGODB_APP_PASSWORD "$app_password"
   append_env MONGODB_ROOT_PASSWORD "$root_password"
   append_env MONGODB_POOL_SIZE 10
-  append_env VISITSPAN_SIGNUP invite
+  if [[ $environment == staging ]]; then append_env VISITSPAN_SIGNUP invite; else append_env VISITSPAN_SIGNUP open; fi
   append_env VIDEO_UPLOAD_MAX_MB 1024
   append_env VISITSPAN_EMAIL_ENABLED "$email_enabled"
   append_env VISITSPAN_EMAIL_FROM ""

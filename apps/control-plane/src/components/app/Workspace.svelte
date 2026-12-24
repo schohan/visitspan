@@ -4,7 +4,8 @@
   import Billing from "./Billing.svelte";
   import Premises from "./Premises.svelte";
   import CopyLink from "../ui/CopyLink.svelte";
-  import { landingView, placeHref, readPlace, views, viewsFor, type View } from "@/lib/navigation/views";
+  import { shell } from "@/lib/navigation/shell.svelte";
+  import { landingView, readPlace, views, viewsFor, type View } from "@/lib/navigation/views";
 
   type Organization = {
     id: string;
@@ -126,7 +127,7 @@
     ]);
     const teamBody = teamResponse.ok ? await teamResponse.json() : null;
     const memberBody = memberResponse?.ok ? await memberResponse.json() : null;
-    if (id === selectedOrg && view === "setup") {
+    if (id === selectedOrg && view === "members") {
       teams = teamBody?.items ?? [];
       memberships = memberBody?.items ?? [];
     }
@@ -154,8 +155,8 @@
   });
 
   $effect(() => {
-    if (loadingProfile || loadingWorkspace || !selectedOrg || workspaceError || view !== "setup") return;
-    void loadAdmin().catch(() => { error = "Could not load organization settings."; });
+    if (loadingProfile || loadingWorkspace || !selectedOrg || workspaceError || view !== "members") return;
+    void loadAdmin().catch(() => { error = "Could not load the members."; });
   });
 
   $effect(() => {
@@ -193,12 +194,20 @@
     view = next;
   }
 
-  function openView(event: MouseEvent, id: View) {
-    // Leave a new tab or window to the browser.
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
+  function openView(id: View) {
+    creating = false;
     view = id;
   }
+
+  // Keep the navigation beside this page on the same organization and view.
+  $effect(() => {
+    if (loadingProfile || loadingWorkspace) return;
+    shell.place = { org: selectedOrg, orgName: organization?.name ?? "", permissions: workspaceError ? [] : permissions, view };
+  });
+  $effect(() => {
+    shell.open = openView;
+    return () => { shell.open = null; shell.place = null; };
+  });
 
   function selectOrganization(id: string) {
     if (id === selectedOrg) return;
@@ -352,16 +361,8 @@
     } : undefined} />
 {:else}
   <div class="flex flex-col gap-6 sm:gap-8">
-    <div class="flex min-w-0 flex-col gap-x-6 border-b border-line lg:flex-row lg:justify-between">
-      <nav class="flex min-h-11 min-w-0 flex-wrap gap-x-5 sm:gap-x-7" aria-label="Workspace">
-        {#if !loadingWorkspace && !workspaceError}
-          {#each viewsFor(permissions) as item (item.id)}
-            <a class="ui-tab" href={placeHref(selectedOrg, item.id)} aria-current={view === item.id ? "page" : undefined}
-              onclick={(event) => openView(event, item.id)}>{item.label}</a>
-          {/each}
-        {/if}
-      </nav>
-      <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line py-2 lg:border-0 lg:pt-0">
+    {#if superadmin || organizations.length > 1}
+      <div class="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 border-b border-line pb-3">
         <label class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-muted">
           Organization
           <select class="ui-field max-w-full sm:max-w-64" value={selectedOrg} onchange={(event) => selectOrganization(event.currentTarget.value)}>
@@ -373,7 +374,7 @@
           <button id="new-organization" class="ui-button" type="button" onclick={() => (creating = true)}>New organization</button>
         {/if}
       </div>
-    </div>
+    {/if}
 
     {#if loadingWorkspace}
       <p class="py-6 text-sm text-muted" role="status">Loading organization…</p>
@@ -383,6 +384,56 @@
       </div>
     {:else if organization}
       {#key organization.id}
+        {#if view === "members"}
+        <h1 class="ui-page-title">Members</h1>
+        <section class="flex flex-col gap-3">
+          <h2 class="text-2xl">Teams</h2>
+          <ul class="flex flex-col gap-2">
+            {#each teams as team (team.id)}
+              <li class="ui-panel px-4 py-3">{team.name}</li>
+            {/each}
+          </ul>
+          {#if can("team.create")}
+            <form class="flex gap-2" onsubmit={createTeam}>
+              <input class="min-w-0 flex-1 ui-field" aria-label="Team name" placeholder="Team name" bind:value={teamName} required />
+              <button class="ui-button ui-button--primary" type="submit">Add team</button>
+            </form>
+          {/if}
+        </section>
+
+        {#if can("member.invite")}
+          <section class="flex flex-col gap-3">
+            <h2 class="text-2xl">Invite</h2>
+            <form class="flex gap-2" onsubmit={invite}>
+              <input class="min-w-0 flex-1 ui-field" type="email" aria-label="Email" placeholder="Email" bind:value={inviteEmail} required />
+              <button class="ui-button ui-button--primary" type="submit">Invite member</button>
+            </form>
+            {#if notice}
+              <p class="text-sm">{notice}</p>
+            {/if}
+          </section>
+        {/if}
+
+        {#if can("member.manage")}
+          <section class="flex flex-col gap-3">
+            <h2 class="text-2xl">Members</h2>
+            <ul class="flex flex-col gap-2">
+              {#each memberships as membership (membership.id)}
+                <li class="flex items-center justify-between ui-panel px-4 py-3 text-sm">
+                  <span>{membership.role} · {membership.status}{membership.teamId ? " · team" : ""}</span>
+                  {#if membership.status === "active"}
+                    <button class="ui-link" type="button" onclick={() => setMembership(membership.id, "deactivate")}>Deactivate</button>
+                  {:else if membership.status === "deactivated"}
+                    <button class="ui-link" type="button" onclick={() => setMembership(membership.id, "reactivate")}>Reactivate</button>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
+        {:else if view === "billing"}
+          <Billing organizationId={organization.id} />
+        {/if}
         <Premises organizationId={organization.id} organizationName={organization.name} {permissions} settings={organization.settings} bind:view bind:recordingId onchanged={() => loadAccess(selectedOrg)}>
           {#snippet organizationInvite()}
             {#if adminInvitePath}
@@ -411,57 +462,6 @@
                   <p>{organization.name}</p>
                 {/if}
               </section>
-
-              <section class="flex flex-col gap-3">
-                <h2 class="text-2xl">Teams</h2>
-                <ul class="flex flex-col gap-2">
-                  {#each teams as team (team.id)}
-                    <li class="ui-panel px-4 py-3">{team.name}</li>
-                  {/each}
-                </ul>
-                {#if can("team.create")}
-                  <form class="flex gap-2" onsubmit={createTeam}>
-                    <input class="min-w-0 flex-1 ui-field" aria-label="Team name" placeholder="Team name" bind:value={teamName} required />
-                    <button class="ui-button ui-button--primary" type="submit">Add team</button>
-                  </form>
-                {/if}
-              </section>
-
-              {#if can("member.invite")}
-                <section class="flex flex-col gap-3">
-                  <h2 class="text-2xl">Invite</h2>
-                  <form class="flex gap-2" onsubmit={invite}>
-                    <input class="min-w-0 flex-1 ui-field" type="email" aria-label="Email" placeholder="Email" bind:value={inviteEmail} required />
-                    <button class="ui-button ui-button--primary" type="submit">Invite member</button>
-                  </form>
-                  {#if notice}
-                    <p class="text-sm">{notice}</p>
-                  {/if}
-                </section>
-              {/if}
-
-              {#if can("member.manage")}
-                <section class="flex flex-col gap-3">
-                  <h2 class="text-2xl">Members</h2>
-                  <ul class="flex flex-col gap-2">
-                    {#each memberships as membership (membership.id)}
-                      <li class="flex items-center justify-between ui-panel px-4 py-3 text-sm">
-                        <span>{membership.role} · {membership.status}{membership.teamId ? " · team" : ""}</span>
-                        {#if membership.status === "active"}
-                          <button class="ui-link" type="button" onclick={() => setMembership(membership.id, "deactivate")}>Deactivate</button>
-                        {:else if membership.status === "deactivated"}
-                          <button class="ui-link" type="button" onclick={() => setMembership(membership.id, "reactivate")}>Reactivate</button>
-                        {/if}
-                      </li>
-                    {/each}
-                  </ul>
-                </section>
-              {/if}
-
-              {#if can("billing.manage")}
-                <Billing organizationId={organization.id} />
-              {/if}
-
             </div>
           {/snippet}
         </Premises>

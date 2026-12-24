@@ -176,6 +176,28 @@ body {
     border-bottom-color: var(--color-accent);
   }
 
+  .ui-nav-link {
+    display: flex;
+    min-height: var(--ui-control-height);
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: var(--ui-control-radius);
+    padding: 0.5rem 0.75rem;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .ui-nav-link:hover {
+    background: var(--ui-surface-subtle);
+    color: var(--color-ink);
+  }
+
+  .ui-nav-link[aria-current="page"] {
+    background: var(--ui-accent-soft);
+    color: var(--color-accent);
+  }
+
   .ui-icon-button {
     display: inline-grid;
     width: var(--ui-control-height);

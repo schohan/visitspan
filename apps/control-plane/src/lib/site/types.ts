@@ -26,14 +26,19 @@ export type SiteConfig = {
   footer: { note: string; links: Cta[] };
 };
 
+export type PlanAmount = {
+  /** Price for one month. */
+  monthly: number;
+  /** Price for one month when billed yearly. */
+  yearly: number;
+};
+
 export type PlanPrice = {
-  /** Monthly price in whole currency units. Null when `label` is shown instead. */
-  monthly: number | null;
-  /** Monthly equivalent when billed yearly. Null when `label` is shown instead. */
-  yearly: number | null;
-  /** Replaces the number, for example "Custom". */
+  /** Replaces the prices, for example "Custom". */
   label: string | null;
   unit: string | null;
+  /** One entry for each of the configured currencies. Empty when `label` is shown instead. */
+  amounts: Record<string, PlanAmount>;
 };
 
 export type Plan = {
@@ -50,7 +55,8 @@ export type Plan = {
 };
 
 export type PlansConfig = {
-  currency: string;
+  /** ISO codes. The first is shown until a visitor chooses another. */
+  currencies: string[];
   placeholder: boolean;
   notice: string;
   yearlyNote: string;

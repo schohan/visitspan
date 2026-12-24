@@ -7,8 +7,7 @@ const user = Astro.locals.user;
 ---
 <AppLayout title="Account · Visitspan" help="account">
   <div class="mx-auto max-w-md px-6">
-    <a class="ui-link" href="/app">← Workspace</a>
-    <h1 class="ui-page-title mt-6">{user.name}</h1>
+    <h1 class="ui-page-title">{user.name}</h1>
     <p class="break-all text-muted">{user.email} · {user.emailVerified ? "Verified" : "Unverified"}</p>
   </div>
   <PasswordForm client:load mode="change" />

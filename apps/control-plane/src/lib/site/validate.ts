@@ -15,6 +15,7 @@ type Rec = Record<string, unknown>;
 
 const MAX_TEXT = 600;
 const MAX_ITEMS = 24;
+const KNOWN_CURRENCIES = new Set(Intl.supportedValuesOf("currency"));
 const ID_PATTERN = /^[a-z][a-z0-9-]{0,39}$/;
 
 function isRec(value: unknown): value is Rec {
@@ -64,11 +65,10 @@ class Reader {
     return 1;
   }
 
-  money(value: unknown, path: string): number | null {
-    if (value === null || value === undefined) return null;
+  money(value: unknown, path: string): number {
     if (typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1_000_000) return value;
-    this.fail(path, "must be a number from 0 to 1000000, or null");
-    return null;
+    this.fail(path, "must be a number from 0 to 1000000");
+    return 0;
   }
 
   list<T>(value: unknown, path: string, each: (item: unknown, itemPath: string) => T, min = 1): T[] {
@@ -199,8 +199,12 @@ export function parsePlansConfig(input: unknown): { value: PlansConfig | null; i
   const r = new Reader("plans.json");
   const root = r.obj(input, "$");
 
-  const currency = r.str(root.currency, "currency", 3);
-  if (currency && !/^[A-Z]{3}$/.test(currency)) r.fail("currency", "must be a three-letter code such as USD");
+  const currencies = r.list(root.currencies, "currencies", (item, path) => {
+    const code = r.str(item, path, 3);
+    if (code && !KNOWN_CURRENCIES.has(code)) r.fail(path, "must be a three-letter currency code such as USD");
+    return code;
+  });
+  if (new Set(currencies).size !== currencies.length) r.fail("currencies", "must not repeat a currency");
 
   const plans = r.list<Plan>(root.plans, "plans", (item, path) => {
     const row = r.obj(item, path);
@@ -208,11 +212,15 @@ export function parsePlansConfig(input: unknown): { value: PlansConfig | null; i
     if (id && !ID_PATTERN.test(id)) r.fail(`${path}.id`, "must be lowercase letters, digits, and dashes");
 
     const price = r.obj(row.price, `${path}.price`);
-    const monthly = r.money(price.monthly, `${path}.price.monthly`);
-    const yearly = r.money(price.yearly, `${path}.price.yearly`);
     const label = r.optStr(price.label, `${path}.price.label`, 40);
-    if (label === null && (monthly === null || yearly === null)) {
-      r.fail(`${path}.price`, "needs monthly and yearly numbers, or a label such as Custom");
+    const amounts: Plan["price"]["amounts"] = {};
+    if (label === null) {
+      const rows = r.obj(price.amounts, `${path}.price.amounts`);
+      for (const code of currencies) {
+        const at = `${path}.price.amounts.${code}`;
+        const amount = r.obj(rows[code], at);
+        amounts[code] = { monthly: r.money(amount.monthly, `${at}.monthly`), yearly: r.money(amount.yearly, `${at}.yearly`) };
+      }
     }
 
     const limits = r.obj(row.limits, `${path}.limits`);
@@ -223,7 +231,7 @@ export function parsePlansConfig(input: unknown): { value: PlansConfig | null; i
       visible: r.bool(row.visible, `${path}.visible`, true),
       highlighted: r.bool(row.highlighted, `${path}.highlighted`, false),
       badge: r.optStr(row.badge, `${path}.badge`, 40),
-      price: { monthly, yearly, label, unit: r.optStr(price.unit, `${path}.price.unit`, 40) },
+      price: { amounts, label, unit: r.optStr(price.unit, `${path}.price.unit`, 40) },
       limits: { seats: r.count(limits.seats, `${path}.limits.seats`), teams: r.count(limits.teams, `${path}.limits.teams`) },
       features: r.strings(row.features, `${path}.features`),
       cta: r.cta(row.cta, `${path}.cta`),
@@ -239,7 +247,7 @@ export function parsePlansConfig(input: unknown): { value: PlansConfig | null; i
   if (plans.filter((plan) => plan.highlighted).length > 1) r.fail("plans", "only one plan can be highlighted");
 
   const value: PlansConfig = {
-    currency,
+    currencies,
     placeholder: r.bool(root.placeholder, "placeholder", true),
     notice: r.optStr(root.notice, "notice") ?? "",
     yearlyNote: r.optStr(root.yearlyNote, "yearlyNote") ?? "",

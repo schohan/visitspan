@@ -60,7 +60,9 @@ describe("sign-up", () => {
     }));
   }
 
-  it("is by invitation unless it is opened", async () => {
+  it("is open to anyone, unless it is set to invitations only", async () => {
+    expect((await signUp(`open-${crypto.randomUUID()}@visitspan.test`)).status).toBe(200);
+    vi.stubEnv("VISITSPAN_SIGNUP", "invite");
     const org = await freshOrg("signup");
     const stranger = `stranger-${crypto.randomUUID()}@visitspan.test`;
     const refused = await signUp(stranger);
