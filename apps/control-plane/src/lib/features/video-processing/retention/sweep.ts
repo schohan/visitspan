@@ -13,12 +13,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 const NO_LIMITS = { videoDays: null, faceImageDays: null, embeddingDays: null, eventDays: null };
 
+/** `dueAt` is also pushed back by a try that fails. `ranAt` is only the last that finished. */
+export type RetentionSchedule = { _id: string; dueAt: Date; ranAt?: Date };
+
 /**
  * Runs the sweep at most once a day across every server. One document is both
  * the schedule and the lock. A sweep that fails is tried again an hour later.
  */
 export async function runDailyRetention(db: Db, now = new Date()): Promise<boolean> {
-  const schedule = db.collection<{ _id: string; dueAt: Date }>("maintenance");
+  const schedule = db.collection<RetentionSchedule>("maintenance");
   try {
     await schedule.updateOne(
       { _id: "retention", dueAt: { $lte: now } },
@@ -31,7 +34,7 @@ export async function runDailyRetention(db: Db, now = new Date()): Promise<boole
   }
   const swept = await sweepRetention(db, now);
   const uploads = await removeStaleUploads(now);
-  await schedule.updateOne({ _id: "retention" }, { $set: { dueAt: new Date(now.getTime() + DAY_MS) } });
+  await schedule.updateOne({ _id: "retention" }, { $set: { dueAt: new Date(now.getTime() + DAY_MS), ranAt: now } });
   logInfo({ msg: "retention finished", ...swept, uploads });
   return true;
 }

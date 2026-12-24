@@ -10,6 +10,8 @@ visitspan status
 
 This prints `docker compose ps`, the control plane `/api/ready` answer, data disk use, and the five newest lines of `releases.log`. It ends with `OK`, or lists the problems and exits `1`: a container missing, stopped, or unhealthy, a failed ready response, a data disk at `DISK_ALERT_PERCENT` (default 90%) or fuller, recordings waiting while no video job has started for an hour, or, in staging and production, no database backup in the last 26 hours. It also shows how many video jobs failed in the last day. Any uptime monitor that can run a command can use that exit status.
 
+A superadmin can see the database, workers, job queue and disk at `/app/admin/health`, and start a failed video job again at `/app/admin/jobs`. That page always uses 90% for the disk, and cannot see containers or backups.
+
 `visitspan status --check` prints nothing when healthy. It is what the five-minute cron job runs. See [Scheduled jobs](#scheduled-jobs).
 
 ## Logs

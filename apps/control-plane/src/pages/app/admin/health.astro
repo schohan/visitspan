@@ -1,0 +1,12 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import Health from "../../../components/admin/Health.svelte";
+import { openAdminPage } from "@/lib/modules/admin/page";
+
+const allowed = await openAdminPage(Astro);
+if (allowed instanceof Response) return allowed;
+---
+
+<AdminLayout title="Health" help="admin-health" allowed={allowed}>
+  <Health client:load />
+</AdminLayout>

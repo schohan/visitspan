@@ -92,6 +92,7 @@ describe("removing recordings", () => {
 
     await db.collection("organizations").updateOne({ _id: organizationId }, { $set: { "settings.retention": { videoDays: null, faceImageDays: null, embeddingDays: null, eventDays: 5 } } });
     expect(await runDailyRetention(db)).toBe(false);
+    expect(await db.collection("maintenance").findOne({})).toMatchObject({ ranAt: expect.any(Date) });
     expect(await runDailyRetention(db, new Date(Date.now() + 25 * 60 * 60 * 1000))).toBe(true);
     expect([await kept(VideoCollections.crossings), await kept(VideoCollections.events)]).toEqual([0, 0]);
   });

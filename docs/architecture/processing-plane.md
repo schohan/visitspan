@@ -55,6 +55,8 @@ A claim sets `status: running`, `startedAt`, a new `leaseId` and `leaseUntil`, a
 
 - A worker that crashes stops renewing. After two minutes another worker takes the job.
 - After three starts without finishing, the job fails and its partial results are removed. `claims` counts these. It returns to 0 when a person asks for the recording to be processed again.
+- A superadmin can queue one failed job again at `/app/admin/jobs`. That also returns `claims` to 0. It is refused when a newer run of the same recording exists, because the first run to finish becomes `active`.
+- While it has no job, a worker writes the time to `workerHeartbeats` twice a minute. The health page reads that and the lease.
 - A worker that is asked to stop removes partial results, puts the job back as `queued` and does not use up a start.
 
 Both planes use one MongoDB database and the field names already stored: camelCase, `organizationId` on every tenant-owned document. Collection names are `videoFiles`, `processingJobs`, `frameIndex`, `tracks`, `crossings`, `personEvents`, `visits`.

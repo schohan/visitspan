@@ -10,6 +10,7 @@
     assumedRole: string | null;
     organization: { id: string; name: string; slug: string; plan: string; status: string; createdAt: string };
     billing: { limits: { maxSeats: number; maxTeams: number }; seats: number; teams: number; managedByStripe: boolean };
+    features: { key: string; label: string; description: string; value: boolean | null; standard: boolean }[];
     members: Member[];
     invites: Invite[];
     canEmail: boolean;
@@ -102,6 +103,22 @@
       {detail.billing.managedByStripe ? "The plan follows this tenant’s Stripe subscription or checkout." : "Changing the plan changes these limits. It does not charge anyone."}
     </p>
   </form>
+
+  <section class="ui-panel grid gap-4 p-5 sm:p-6" aria-labelledby="tenant-features">
+    <h2 class="text-2xl" id="tenant-features">Features</h2>
+    {#each detail.features as feature (feature.key)}
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <label class="min-w-0 sm:max-w-xl" for={feature.key}><span class="font-semibold">{feature.label}</span>
+          <span class="block text-sm text-muted">{feature.description}</span></label>
+        <select class="ui-field" id={feature.key} disabled={busy} bind:value={feature.value}
+          onchange={() => run(`${feature.label} changed.`, () => call(`/api/admin/orgs/${id}/features`, { method: "PUT", body: { key: feature.key, value: feature.value } }))}>
+          <option value={null}>Default ({feature.standard ? "on" : "off"})</option>
+          <option value={true}>On</option>
+          <option value={false}>Off</option>
+        </select>
+      </div>
+    {/each}
+  </section>
 
   {#if !active}<p class="text-sm text-muted">Activate this tenant to change its people or invitations.</p>
   {:else if !canManage}<p class="text-sm text-muted">You are acting as {roleLabel(detail.assumedRole ?? "")} here. Exit that role to change people or invitations on this page.</p>{/if}

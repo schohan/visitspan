@@ -9,3 +9,4 @@ FINDINGS = "reviewFindings"
 PROPOSALS = "reviewProposals"
 
 DIAGNOSTICS = "videoDiagnosticFrames"
+HEARTBEATS = "workerHeartbeats"

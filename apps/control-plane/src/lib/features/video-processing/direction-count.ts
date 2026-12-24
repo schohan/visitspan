@@ -1,7 +1,7 @@
 import type { Db } from "mongodb";
 import { HttpError } from "@/lib/errors";
 import { VideoCollections } from "@/lib/features/video-processing/collections";
-import { createProcessingJob, type ProcessingJobDoc } from "@/lib/features/video-processing/processing-job/jobs";
+import { createProcessingJob, requeueFailedJob, type ProcessingJobDoc } from "@/lib/features/video-processing/processing-job/jobs";
 import type { VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
 
 export const DOOR_COUNT_VERSION = "door-camera-v4";
@@ -31,12 +31,6 @@ export async function queueDirectionCount(db: Db, file: VideoFileDoc, refresh = 
     requestId,
   })).job : current;
   if (job.status !== "failed") return job;
-  await jobs.updateOne(
-    { _id: job._id, organizationId: file.organizationId, status: "failed" },
-    {
-      $set: { status: "queued", error: null, startedAt: null, completedAt: null, result: null, claims: 0, ...(requestId ? { requestId } : {}) },
-      $unset: { diagnosticsStage: "" },
-    },
-  );
-  return (await jobs.findOne({ _id: job._id, organizationId: file.organizationId })) ?? job;
+  return (await requeueFailedJob(db, job, requestId))
+    ?? (await jobs.findOne({ _id: job._id, organizationId: file.organizationId })) ?? job;
 }

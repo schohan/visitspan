@@ -10,6 +10,7 @@ from pymongo.database import Database
 from visitspan_processing import shutdown
 from visitspan_processing.config import get_settings
 from visitspan_processing.db import close_mongo, get_db
+from visitspan_processing.heartbeat import Heartbeat
 from visitspan_processing.jobs import LeaseLost, claim_next_job, fail_abandoned_jobs
 from visitspan_processing.logs import install as install_logs
 from visitspan_processing.logs import job_fields
@@ -54,7 +55,11 @@ def main() -> None:
     try:
         finished = 0
         scoped = bool(settings.worker_video_file_id.strip())
+        # A run for one task is not the worker that other recordings wait for.
+        heartbeat = None if scoped or settings.worker_once else Heartbeat(db)
         while not shutdown.requested.is_set():
+            if heartbeat:
+                heartbeat.beat()
             for abandoned in fail_abandoned_jobs(db):
                 clear_derived(db, abandoned, keep_diagnostics=True)
                 logger.error("video job abandoned", extra=job_fields(abandoned))

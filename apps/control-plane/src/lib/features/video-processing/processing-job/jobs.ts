@@ -273,6 +273,23 @@ export async function resumePipeline(db: Db, organizationId: ObjectId, videoFile
   }
 }
 
+/** Null when the job is no longer failed, so two people cannot queue it twice. */
+export async function requeueFailedJob(db: Db, job: Pick<ProcessingJobDoc, "_id" | "organizationId">, requestId?: string): Promise<ProcessingJobDoc | null> {
+  return db.collection<ProcessingJobDoc>(jobs()).findOneAndUpdate(
+    { _id: job._id, organizationId: job.organizationId, status: "failed" },
+    {
+      $set: { status: "queued", error: null, startedAt: null, completedAt: null, result: null, claims: 0, ...(requestId ? { requestId } : {}) },
+      $unset: { diagnosticsStage: "" },
+    },
+    { returnDocument: "after" },
+  );
+}
+
+/** Its worker stopped renewing it. The next free worker takes it. Matches `_abandoned` in jobs.py. */
+export function jobIsStalled(job: ProcessingJobDoc, now: Date): boolean {
+  return job.status === "running" && (!job.leaseUntil || job.leaseUntil < now);
+}
+
 export async function requeueFailedSegments(db: Db, organizationId: ObjectId, videoFileId: ObjectId, pipelineVersion: string): Promise<number> {
   const result = await db.collection<ProcessingJobDoc>(jobs()).updateMany(
     { organizationId, videoFileId, pipelineVersion, status: "failed" },
