@@ -16,8 +16,12 @@ export async function emailInvite(invite: { organizationId: ObjectId; email: str
   if (!(await consume(`invite-email:${invite.organizationId.toHexString()}`, PER_DAY, DAY_MS)).ok) return "limited";
   const name = organization.replace(/\s+/g, " ");
   try {
-    await sendMail(invite.email, `Join ${name} on Visitspan`,
-      `${name} invited you to its Visitspan workspace. Accept within 7 days.\n\n${mailConfig().origin}${acceptPath}\n\nSign in or create an account with this email address, ${invite.email}. If you did not expect this, ignore this message.`);
+    await sendMail(invite.email, `Join ${name} on Visitspan`, {
+      heading: `Join ${name} on Visitspan`,
+      body: `${name} invited you to its Visitspan workspace. Accept within 7 days.`,
+      action: { label: "Accept invitation", url: mailConfig().origin + acceptPath },
+      note: `Sign in or create an account with this email address, ${invite.email}. If you did not expect this, ignore this email.`,
+    });
     return "sent";
   } catch (error) {
     logError({ msg: "invitation email not sent", error: safeErrorMessage(error) });

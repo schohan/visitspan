@@ -159,6 +159,8 @@ VISITSPAN_EMAIL_FROM=Visitspan <dev@visitspan.test>
 
 `RESEND_API_KEY` is optional with such a server in development and staging. When `VISITSPAN_EMAIL_API_URL` is empty, email goes to Resend. Production accepts only an https address and always needs a key.
 
+Every email uses the layout in `apps/control-plane/src/lib/mail-template.ts` and carries a plain text copy.
+
 Use a staging inbox first. Check the bootstrap administrator address and ensure existing users can receive mail before requiring verification. An unverified user receives a fresh link after signing in with the correct password. Verification and password recovery links expire after one hour. The account page supports password changes and signing out even without mail.
 
 Invitations are emailed too. On the Members page an administrator can send a pending one again. When email is off or fails, they copy the link and send it themselves.

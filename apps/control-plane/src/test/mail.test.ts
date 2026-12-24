@@ -18,7 +18,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const send = () => sendMail("guest@visitspan.test", "Hello", "Text");
+const content = { heading: "Hello", body: "Text", action: { label: "Open", url: "http://localhost/open?a=1&b=2" }, note: "Note" };
+const send = () => sendMail("guest@visitspan.test", "Hello", content);
+const sent = () => JSON.parse(String(calls.at(-1)!.init.body));
 
 it("sends to the configured server, which needs no key", async () => {
   for (const address of ["http://mail.test:8025", "http://mail.test:8025/"]) {
@@ -30,7 +32,21 @@ it("sends to the configured server, which needs no key", async () => {
   vi.stubEnv("RESEND_API_KEY", "local-key");
   await send();
   expect(calls.at(-1)!.init.headers).toHaveProperty("authorization", "Bearer local-key");
-  expect(JSON.parse(String(calls.at(-1)!.init.body))).toEqual({ from: "test@visitspan.test", to: ["guest@visitspan.test"], subject: "Hello", text: "Text" });
+  expect(sent()).toEqual({
+    from: "test@visitspan.test", to: ["guest@visitspan.test"], subject: "Hello",
+    text: "Text\n\nhttp://localhost/open?a=1&b=2\n\nNote", html: expect.stringContaining("<h1"),
+  });
+});
+
+it("shows names people typed as text, never as HTML", async () => {
+  vi.stubEnv("VISITSPAN_EMAIL_API_URL", "http://mail.test:8025");
+  const typed = `<img src=x onerror="alert('1')"> & Co`;
+  await sendMail("guest@visitspan.test", "Hello", { ...content, heading: typed, body: typed, note: typed });
+  const { html, text } = sent();
+  expect(html).not.toContain("<img");
+  expect(html).toContain("&lt;img src=x onerror=&quot;alert(&#39;1&#39;)&quot;&gt; &amp; Co");
+  expect(html).toContain('href="http://localhost/open?a=1&amp;b=2"');
+  expect(text).toContain(typed);
 });
 
 it("sends to Resend when no server is set, and only with a key", async () => {
