@@ -28,7 +28,7 @@ To open an organization's workspace, a superadmin assumes a role in it and gives
 
 ## Platform pages
 
-The navigation on the left has up to three sections. Everyone in an organization sees Workspace. People who can manage something see Organization: Setup, Connections, Members and Billing, by permission. Superadmins also see Platform. The views and their permissions are in `apps/control-plane/src/lib/navigation/views.ts`.
+The navigation on the left has up to three sections. Everyone in an organization sees Workspace. People who can manage something see Organization: Setup, Connections, Members and Billing, by permission. Superadmins also see Platform. The views and their permissions are in `apps/control-plane/src/lib/navigation/views.ts`. On wide screens it shows only icons. Hover or keyboard focus opens the labels over the page, and Keep sidebar open pins them in that browser.
 
 The services behind the platform pages are in `apps/control-plane/src/lib/modules/admin/`.
 

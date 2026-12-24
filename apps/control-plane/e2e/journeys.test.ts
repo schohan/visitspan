@@ -62,6 +62,29 @@ test("anyone can sign up, and a discount code works only as often as a superadmi
     await expect(page.getByRole("cell", { name: "1 of 1" })).toBeVisible();
   });
 
+  await test.step("the sidebar shows icons, opens on hover or focus, and stays open once pinned", async () => {
+    const panel = page.locator(".app-nav-panel");
+    const width = (pixels: number) => expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBe(pixels);
+    const heading = page.getByRole("heading", { level: 1 });
+    await heading.hover();
+    await width(68);
+    const left = (await heading.boundingBox())!.x;
+    await page.getByRole("link", { name: "Tenants", exact: true }).hover();
+    await width(240);
+    expect((await heading.boundingBox())!.x).toBe(left);
+    await page.keyboard.press("Escape");
+    await width(68);
+    await page.getByRole("link", { name: "Tenants", exact: true }).focus();
+    await width(240);
+    await page.getByRole("button", { name: "Keep sidebar open" }).click();
+    await page.reload();
+    await heading.hover();
+    await width(240);
+    await page.getByRole("button", { name: "Collapse to icons" }).click();
+    await heading.hover();
+    await width(68);
+  });
+
   await test.step("visitors see the saved price, and the navigation opens on a phone", async () => {
     const visitor = await context();
     await visitor.goto("/pricing");

@@ -198,6 +198,81 @@ body {
     color: var(--color-accent);
   }
 
+  /* The main navigation. On wide screens it shows only icons until hover, keyboard focus or a pin. */
+  .app-nav {
+    width: 16rem;
+  }
+
+  .app-nav-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 64rem) {
+    .app-nav {
+      width: 15rem;
+    }
+
+    [data-nav-pinned] #nav-pin svg {
+      transform: rotate(180deg);
+    }
+
+    :root:not([data-nav-pinned]) .app-nav {
+      --rail-width: 4.25rem;
+      width: var(--rail-width);
+
+      /* It opens over the page, so the page does not move. The delays ignore a pointer passing by. */
+      .app-nav-panel {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 15rem;
+        box-shadow: 8px 0 24px rgb(41 30 18 / 10%);
+        transition: width 0.15s ease 0.1s, box-shadow 0.15s ease 0.1s;
+      }
+
+      .app-nav-label {
+        transition: opacity 0.15s ease 0.1s;
+      }
+
+      .app-nav-heading {
+        position: relative;
+      }
+
+      &:is([data-dismissed], :not(:hover, :has(:focus-visible))) {
+        .app-nav-panel {
+          width: var(--rail-width);
+          box-shadow: none;
+          transition-delay: 0.25s;
+        }
+
+        .app-nav-scroll {
+          scrollbar-width: none;
+        }
+
+        /* Hidden by opacity, so each icon keeps its accessible name and its place. */
+        .app-nav-label {
+          opacity: 0;
+          transition-delay: 0.25s;
+        }
+
+        .app-nav-heading::after {
+          position: absolute;
+          inset: 50% 0.75rem auto;
+          border-top: 1px solid var(--color-line);
+          content: "";
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .app-nav-panel,
+        .app-nav-label {
+          transition-duration: 0s;
+        }
+      }
+    }
+  }
+
   .ui-icon-button {
     display: inline-grid;
     width: var(--ui-control-height);
