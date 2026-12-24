@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     video_detector: str = ""
     video_count_model: Path = _LOCAL_ROOT / "data" / "models" / "yolox.onnx"
     video_storage_dir: str = ""
+    log_dir: str = ""
     worker_once: bool = False
     worker_poll_seconds: float = 2
     worker_video_file_id: str = ""
@@ -82,6 +83,9 @@ class Settings(BaseSettings):
 
     def artifact_root(self) -> Path:
         return resolve_local_path(self.video_artifact_dir.strip() or "data/video-artifacts")
+
+    def log_root(self) -> Path:
+        return resolve_local_path(self.log_dir.strip() or "data/logs")
 
 
 @lru_cache

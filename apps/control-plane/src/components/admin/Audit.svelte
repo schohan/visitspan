@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { call, messageOf, roleLabel } from "@/lib/client";
+  import { call, messageOf, roleLabel, startOfDay } from "@/lib/client";
 
   type Entry = {
     id: string; at: string; action: string; by: string; assumedRole: string | null; viaApiKey: boolean;
@@ -22,12 +22,6 @@
   let error = $state("");
   let latest = 0;
 
-  /** The start of a day where the reader is, `add` days later. */
-  function startOf(date: string, add = 0): string {
-    const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
-    return new Date(year, month - 1, day + add).toISOString();
-  }
-
   async function load(cursor: string | null = null) {
     const request = ++latest;
     loading = true;
@@ -41,8 +35,8 @@
     try {
       const { tenant, person, action, from, to } = searched;
       const params = new URLSearchParams({ limit: "50", tenant, person, action });
-      if (from) params.set("from", startOf(from));
-      if (to) params.set("before", startOf(to, 1));
+      if (from) params.set("from", startOfDay(from));
+      if (to) params.set("before", startOfDay(to, 1));
       if (cursor) params.set("cursor", cursor);
       const page = await call<Page>(`/api/admin/audit?${params}`);
       if (request !== latest) return;
@@ -134,8 +128,11 @@
                 </table>
               </div>
             {/if}
-            <p class="break-all text-muted">{item.resourceType} {item.resourceId}{item.ip ? ` · ${item.ip}` : ""}{item.userAgent ? ` · ${item.userAgent}` : ""}{item.requestId ? ` · Request ${item.requestId}` : ""}</p>
-            {#if item.organizationId && item.organization}<a class="ui-link justify-self-start" href={`/app/admin/tenants/${item.organizationId}`}>Open {item.organization}</a>{/if}
+            <p class="break-all text-muted">{item.resourceType} {item.resourceId}{item.ip ? ` · ${item.ip}` : ""}{item.userAgent ? ` · ${item.userAgent}` : ""}</p>
+            <div class="flex flex-wrap gap-x-4 gap-y-2">
+              {#if item.organizationId && item.organization}<a class="ui-link" href={`/app/admin/tenants/${item.organizationId}`}>Open {item.organization}</a>{/if}
+              {#if item.requestId}<a class="ui-link" href={`/app/admin/logs#${new URLSearchParams({ request: item.requestId })}`}>Logs of this request</a>{/if}
+            </div>
           </div>
         </details>
       </li>

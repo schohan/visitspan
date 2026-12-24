@@ -128,11 +128,20 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     await hotel.getByLabel("Video files").setInputFiles(doorwayVideo(info.outputPath("doorway.mp4")));
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     await hotel.getByLabel("Recording start").fill(`${yesterday}T12:00`);
-    await hotel.getByRole("button", { name: "Upload and count" }).click();
+    const [uploaded] = await Promise.all([
+      hotel.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/videos")),
+      hotel.getByRole("button", { name: "Upload and count" }).click(),
+    ]);
     const counts = hotel.getByLabel("Estimated people counts");
     await expect(counts).toBeVisible({ timeout: 45_000 });
     await expect(counts).toContainText(/1\s*Entered|Entered\s*1/);
     await expect(counts).toContainText(/0\s*Exited|Exited\s*0/);
+
+    // The administrator can follow that upload from the web app to the worker.
+    await page.goto(`/app/admin/logs#request=${uploaded.headers()["x-request-id"]}`);
+    const lines = page.getByRole("list", { name: "Log lines" }).getByRole("listitem");
+    await expect(lines.filter({ hasText: "Video worker" }).filter({ hasText: "direction count completed" })).toHaveCount(1);
+    await expect(lines.filter({ hasText: "Web app" }).filter({ hasText: "POST /api/orgs/" })).toHaveCount(1);
   });
 
   await test.step("the report shows the count", async () => {
@@ -287,5 +296,8 @@ test("a superadmin sets up a tenant, changes it and controls who gets in", async
     await page.getByRole("button", { name: "Search" }).click();
     await expect(changes.getByText("role.assume")).toBeVisible();
     await expect(changes.getByText("user.suspend")).toHaveCount(0);
+    await changes.getByText("role.assume").click();
+    await changes.getByRole("link", { name: "Logs of this request" }).click();
+    await expect(page.getByRole("list", { name: "Log lines" }).getByText("POST /api/admin/role")).toBeVisible();
   });
 });

@@ -36,15 +36,19 @@ x-runtime: &runtime
 x-media: &media
   - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/video-storage:/var/lib/visitspan/video-storage
   - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/video-artifacts:/var/lib/visitspan/video-artifacts
+  - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/logs/app:/var/lib/visitspan/logs
 
 x-execution-media: &execution-media
   - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/video-storage:/var/lib/visitspan/video-storage
   - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/video-artifacts:/var/lib/visitspan/video-artifacts
   - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/models:/var/lib/visitspan/models:ro
+  - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/logs/app:/var/lib/visitspan/logs
 
 x-paths: &paths
   VIDEO_STORAGE_DIR: /var/lib/visitspan/video-storage
   VIDEO_ARTIFACT_DIR: /var/lib/visitspan/video-artifacts
+  # Recent logs, for the Logs page. The services that keep them mount the folder.
+  LOG_DIR: /var/lib/visitspan/logs
   FFMPEG_PATH: ffmpeg
   FFPROBE_PATH: ffprobe
   HOME: /tmp
@@ -103,6 +107,7 @@ services:
     volumes:
       - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/video-storage:/var/lib/visitspan/video-storage
       - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/video-artifacts:/var/lib/visitspan/video-artifacts
+      - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/logs/app:/var/lib/visitspan/logs
       - ${VISITSPAN_DATA_DIR:?Set VISITSPAN_DATA_DIR in the env file}/site-config:/var/lib/visitspan/site-config:ro
     ports:
       - ${CP_BIND:-127.0.0.1}:${CP_PORT:-3000}:${CP_PORT:-3000}

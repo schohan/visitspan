@@ -64,9 +64,17 @@ export async function runProcessingJob(
     const message = error instanceof Error ? error.message : "Video processing failed";
     await clearDerived(db, jobId);
     await failJob(db, jobId, message);
-    logError({ msg: "video job failed", jobId: jobId.toHexString(), error: message });
+    logError({ msg: "video job failed", ...jobFields(current), error: message });
     throw error;
   }
+}
+
+/** Finds the web request that queued the job, and its tenant. The worker's job_fields matches it. */
+function jobFields(job: ProcessingJobDoc) {
+  return {
+    jobId: job._id.toHexString(), kind: job.kind, organizationId: job.organizationId.toHexString(),
+    videoFileId: job.videoFileId.toHexString(), requestId: job.requestId,
+  };
 }
 
 async function runNormalize(db: Db, job: ProcessingJobDoc): Promise<void> {
@@ -97,7 +105,7 @@ async function runNormalize(db: Db, job: ProcessingJobDoc): Promise<void> {
     result: emptyResult(),
   });
   await releaseNextStage(db, job);
-  logInfo({ msg: "normalize job completed", jobId: job._id.toHexString() });
+  logInfo({ msg: "normalize job completed", ...jobFields(job) });
 }
 
 async function runExtract(db: Db, job: ProcessingJobDoc, artifactRoot?: string): Promise<void> {
@@ -129,7 +137,7 @@ async function runExtract(db: Db, job: ProcessingJobDoc, artifactRoot?: string):
     result: { ...emptyResult(), frameCount: frames.length },
   });
   await releaseNextStage(db, job);
-  logInfo({ msg: "extract job completed", jobId: job._id.toHexString(), frames: frames.length });
+  logInfo({ msg: "extract job completed", ...jobFields(job), frames: frames.length });
 }
 
 async function runInference(
@@ -154,7 +162,7 @@ async function runInference(
     result: { ...emptyResult(), frameCount: frames.length, trackCount: tracksOnly.length },
   });
   await releaseNextStage(db, current);
-  logInfo({ msg: "inference job completed", jobId: current._id.toHexString(), tracks: tracksOnly.length });
+  logInfo({ msg: "inference job completed", ...jobFields(current), tracks: tracksOnly.length });
 }
 
 async function framesForSegment(db: Db, job: ProcessingJobDoc): Promise<FrameIndexDoc[]> {
@@ -221,7 +229,7 @@ async function writeEvents(
     result: { ...emptyResult(), trackCount: tracks.length, crossingCount: crossings.length, eventCount: events.length },
   });
   await releaseNextStage(db, current);
-  logInfo({ msg: "consolidate job completed", jobId: current._id.toHexString(), events: events.length });
+  logInfo({ msg: "consolidate job completed", ...jobFields(current), events: events.length });
 }
 
 async function writeVisits(db: Db, current: ProcessingJobDoc): Promise<void> {
@@ -260,7 +268,7 @@ async function writeVisits(db: Db, current: ProcessingJobDoc): Promise<void> {
     result: { ...emptyResult(), eventCount: stored.length, visitCount: visits.length },
   });
   await releaseNextStage(db, current);
-  logInfo({ msg: "correlate job completed", jobId: current._id.toHexString(), visits: visits.length });
+  logInfo({ msg: "correlate job completed", ...jobFields(current), visits: visits.length });
 }
 
 async function writeFindings(db: Db, current: ProcessingJobDoc): Promise<void> {
@@ -291,7 +299,7 @@ async function writeFindings(db: Db, current: ProcessingJobDoc): Promise<void> {
     detectorVersion: "1",
     result: emptyResult(),
   });
-  logInfo({ msg: "review job completed", jobId: current._id.toHexString(), findings: findings.length });
+  logInfo({ msg: "review job completed", ...jobFields(current), findings: findings.length });
 }
 
 async function siblingJob(db: Db, job: ProcessingJobDoc, kind: JobKind): Promise<ProcessingJobDoc | null> {

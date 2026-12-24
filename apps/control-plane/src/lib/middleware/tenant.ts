@@ -2,7 +2,7 @@ import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
 import { getAuth } from "@/lib/auth";
 import { HttpError, jsonError, safeErrorMessage } from "@/lib/errors";
-import { logError, logInfo } from "@/lib/log";
+import { logContext, logError, logInfo, tagLog, withLogContext } from "@/lib/log";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
 import { checkRateLimit, checkUserRateLimit } from "@/lib/middleware/rate-limit";
 import { hashApiKey } from "@/lib/modules/apikey/keys";
@@ -47,9 +47,20 @@ export async function withRequest(
   request: Request,
   run: (ctx: RequestContext) => Promise<Response>,
 ): Promise<Response> {
+  // In the running app the middleware has chosen the ID, and writes the line for the request.
+  const known = logContext();
+  if (known) return answer(request, known.requestId, run);
   const headerId = request.headers.get("x-request-id")?.trim();
   const requestId = headerId && headerId.length <= 200 ? headerId : crypto.randomUUID();
-  const started = Date.now();
+  return withLogContext({ requestId }, async () => {
+    const started = Date.now();
+    const response = await answer(request, requestId, run);
+    logInfo({ method: request.method, path: new URL(request.url).pathname, status: response.status, ms: Date.now() - started });
+    return response;
+  });
+}
+
+async function answer(request: Request, requestId: string, run: (ctx: RequestContext) => Promise<Response>): Promise<Response> {
   let response: Response;
   try {
     const { getMongoDb } = await import("@/lib/db-config");
@@ -59,23 +70,22 @@ export async function withRequest(
     if (error instanceof HttpError) {
       response = jsonError(error.status, error.message, error.code);
     } else {
-      logError({ requestId, msg: safeErrorMessage(error) });
+      logError({ msg: safeErrorMessage(error) });
       response = jsonError(500, "Unexpected error", "INTERNAL");
     }
   }
   const headers = new Headers(response.headers);
   headers.set("x-request-id", requestId);
-  logInfo({
-    requestId,
-    method: request.method,
-    path: new URL(request.url).pathname,
-    status: response.status,
-    ms: Date.now() - started,
-  });
   return new Response(response.body, { status: response.status, headers });
 }
 
 export async function requireAuth(ctx: RequestContext): Promise<Actor> {
+  const actor = await identify(ctx);
+  tagLog({ userId: actor.userId.toHexString(), accountId: undefined });
+  return actor;
+}
+
+async function identify(ctx: RequestContext): Promise<Actor> {
   const header = ctx.request.headers.get("authorization");
   if (header?.toLowerCase().startsWith("bearer ")) {
     return authenticateApiKey(ctx.db, header.slice(7).trim());
@@ -121,6 +131,7 @@ export async function resolveTenantContext(
     organizationId: orgId,
   });
   if (!org) throw new HttpError(404, "Organization not found", "ORG_NOT_FOUND");
+  tagLog({ organizationId: orgId.toHexString() });
   if (org.status === "suspended" || org.status === "deactivated") {
     throw new HttpError(403, "Organization is not active", "ORG_UNAVAILABLE");
   }

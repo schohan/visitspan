@@ -75,9 +75,10 @@ def mongo_uri() -> str:
 
 
 @pytest.fixture
-def db(mongo_uri: str):
+def db(mongo_uri: str, tmp_path: Path):
     os.environ["MONGODB_URI"] = mongo_uri
     os.environ["MONGODB_DB"] = "visitspan_processing_test"
+    os.environ["LOG_DIR"] = str(tmp_path / "logs")
     os.environ["PROCESSING_SERVICE_TOKEN"] = "test-token"
     os.environ.pop("VIDEO_DETECTOR", None)
     get_settings.cache_clear()

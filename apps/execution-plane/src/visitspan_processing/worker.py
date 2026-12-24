@@ -48,6 +48,7 @@ def main() -> None:
     install_logs()
     settings = get_settings()
     settings.require_safe()
+    install_logs(settings.log_root())
     detector = detector_from_env(settings.video_detector)
     db = get_db()
     try:
@@ -106,6 +107,5 @@ if __name__ == "__main__":
     try:
         main()
     except Exception:
-        install_logs()
         logger.exception("worker failed")
         sys.exit(1)

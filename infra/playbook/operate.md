@@ -24,7 +24,9 @@ visitspan logs
 
 The last 200 lines print by default. `-f` follows and holds the SSH session open until you interrupt it. Container logs rotate at 20 MB, five files per service. Anything not covered here: `visitspan compose ...` is `docker compose` for this stack.
 
-Each line from the web app and the worker is JSON. To follow one upload from the browser to the worker, take the `x-request-id` header of the response, or the `requestId` in the web app's log, and look for it in both:
+A superadmin can search the same lines at `/app/admin/logs`, by tenant, person, request, level and date. The page reads `~/visitspan/data/logs/app`, where the web app, the video worker and the reporting worker each keep about 100 MB. Anything else, such as a crash at startup, the processing API, MongoDB and Caddy, is only in `visitspan logs`.
+
+Each line from the web app and the worker is JSON. Addresses, passwords and keys are replaced before a line is written. To follow one upload on the server, take the `x-request-id` header of the response, or the `requestId` in the web app's log, and look for it in both:
 
 ```bash
 visitspan logs cp --tail all | grep REQUEST_ID

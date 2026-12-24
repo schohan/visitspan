@@ -35,6 +35,7 @@ const env: NodeJS.ProcessEnv = {
   VISITSPAN_EMAIL_ENABLED: "false",
   VIDEO_STORAGE_DIR: join(files, "storage"),
   VIDEO_ARTIFACT_DIR: join(files, "artifacts"),
+  LOG_DIR: join(files, "logs"),
 };
 
 const children: ChildProcess[] = [];

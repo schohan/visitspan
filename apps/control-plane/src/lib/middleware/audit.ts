@@ -1,8 +1,11 @@
 import type { Db } from "mongodb";
+import { tagLog } from "@/lib/log";
 import type { AuditDoc } from "@/lib/types";
 
 export async function logAudit(db: Db, entry: Omit<AuditDoc, "timestamp">): Promise<void> {
   const doc: AuditDoc = { ...entry, timestamp: new Date() };
+  // A superadmin's change to a tenant is found under that tenant too.
+  if (entry.organizationId) tagLog({ organizationId: entry.organizationId.toHexString() });
   let last: unknown;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {

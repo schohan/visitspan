@@ -39,3 +39,9 @@ export const allRoles = [
 export const roleLabel = (id: string): string => allRoles.find((role) => role.id === id)?.label ?? id.replace(/_/g, " ");
 
 export const day = (value: string | null): string => (value ? new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" }) : "");
+
+/** The start of a day where the reader is, `add` days later. */
+export function startOfDay(date: string, add = 0): string {
+  const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
+  return new Date(year, month - 1, day + add).toISOString();
+}

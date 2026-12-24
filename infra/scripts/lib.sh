@@ -223,7 +223,7 @@ ensure_dirs() {
     "$VISITSPAN_DATA_DIR/site-config" \
     "$VISITSPAN_DATA_DIR/backups" \
     "$VISITSPAN_DATA_DIR/mongo" \
-    "$VISITSPAN_DATA_DIR/logs"
+    "$VISITSPAN_DATA_DIR/logs/app"
   # MongoDB files and archives are private to the operator.
   chmod 700 "$VISITSPAN_DATA_DIR/backups" "$VISITSPAN_DATA_DIR/mongo" || true
   if [[ "$PROXY" == "caddy" ]]; then
