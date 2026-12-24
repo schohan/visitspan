@@ -3,6 +3,7 @@
   import type { View } from "@/lib/navigation/views";
   import Billing from "./Billing.svelte";
   import Connections from "./Connections.svelte";
+  import DailyReports from "./DailyReports.svelte";
   import Dashboard from "./Dashboard.svelte";
   import LocationsPage from "./LocationsPage.svelte";
   import Members from "./Members.svelte";
@@ -62,7 +63,8 @@
   {/if}
 
   {#if view === "dashboard"}
-    <Dashboard {organizationId} {equipment} {can} onupload={() => openRecordings(true)} onsetup={() => open("locations")} onopen={openRecording} />
+    <Dashboard {organizationId} {equipment} {can} onupload={() => openRecordings(true)} onsetup={() => open("locations")}
+      onopen={(id) => openRecording(id)} onrecordings={() => openRecordings(false)} />
   {:else if view === "recordings" && (recordingId || !can("camera.view"))}
     <RecordingPage {organizationId} cameras={equipment.cameras} {can} bind:showResults
       bind:recordingId={() => recordingId, (id) => open("recordings", id)} onback={() => openRecordings(false)} />
@@ -74,6 +76,7 @@
       onreview={(id) => openRecording(id)} onopen={(id) => openRecording(id, true)} />
   {:else if view === "reports"}
     <ReportingChat {organizationId} />
+    <DailyReports {organizationId} />
   {:else if view === "locations"}
     <LocationsPage {organization} {equipment} {can} onconnect={canConnect ? () => open("sync") : undefined} onrecordings={openRecordings} />
   {:else if view === "members"}

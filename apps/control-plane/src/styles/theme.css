@@ -20,6 +20,9 @@
   --ui-accent-hover: #742914;
   --ui-accent-soft: #f6eae2;
   --ui-surface-subtle: #f5f1eb;
+  /* Entries and exits. Told apart with every common kind of color blindness, and never by color alone. */
+  --ui-entry: #1f6f9f;
+  --ui-exit: #c2612f;
 }
 
 html {

@@ -1,6 +1,6 @@
 # UI overhaul plan
 
-Status: approved on 2026-12-24 with the default decisions. Phases 1 and 2 are built. The findings below describe the app before it.
+Status: approved on 2026-12-24 with the default decisions. Phases 1 to 3 are built. The findings below describe the app before it.
 
 Goal: a building or bus manager opens Visitspan and sees how many people came in, went out, are inside and how long they stay, next to the footage that proves it. Processing internals move to a superadmin page.
 
@@ -146,7 +146,9 @@ Before launch a person must also supply final prices and reviewed legal text.
 ## Corrections
 
 - The review reported clipped text in the collapsed sidebar. That was wrong: the text appears only in full-page test screenshots. The labels are hidden for people using the app.
-- The chart and date range are built with the Dashboard in phase 3, where they are first used.
+- People inside has no comparison with the period before. It is a moment, not a total, and the two moments differ. It says as of when.
+- The identity review list left the Dashboard. "Review visits" in Recordings still opens it.
+- Yesterday's traffic for every property moved to Reports.
 - Until phase 5, the people registry, pipelines and face settings are on the Organization page.
 
 ## Not checked

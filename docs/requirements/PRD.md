@@ -280,6 +280,7 @@ This milestone adds:
 - `DELETE /api/orgs/:orgId/videos/:videoId`
 - `GET /api/orgs/:orgId/analytics/coverage`
 - `GET /api/orgs/:orgId/analytics/traffic`
+- `GET /api/orgs/:orgId/preview`, `/preview/:videoId` and `/preview/:videoId/media`
 
 Existing organization, location, camera, people, event, visit, pipeline, and occupancy routes remain. Camera credentials and embeddings are not returned.
 

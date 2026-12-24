@@ -43,6 +43,9 @@ export function readPlace(search: URLSearchParams): { org: string; video: string
   return { org: (search.get("org") ?? "").toLowerCase(), video: view === "recordings" ? video : "", view };
 }
 
+/** What the dashboard keeps in the address. No other page uses them. */
+export const dashboardChoices = ["location", "camera", "period"] as const;
+
 export function placeHref(org: string, view: View): string {
   return `/app?${new URLSearchParams(org ? { org, view } : { view })}`;
 }

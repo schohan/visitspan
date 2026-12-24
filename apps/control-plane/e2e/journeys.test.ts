@@ -158,8 +158,9 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
   });
 
   await test.step("they upload yesterday's recording and it is counted", async () => {
-    await hotel.getByRole("link", { name: "Recordings", exact: true }).click();
-    await hotel.getByRole("button", { name: "Upload recordings" }).first().click();
+    await hotel.getByRole("link", { name: "Dashboard", exact: true }).click();
+    await expect(hotel.getByRole("heading", { name: "Get your first count" })).toBeVisible();
+    await hotel.getByRole("button", { name: "Upload a recording" }).click();
     await hotel.getByLabel("Video files").setInputFiles(doorwayVideo(info.outputPath("doorway.mp4")));
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     await hotel.getByLabel("Recording start").fill(`${yesterday}T12:00`);
@@ -183,30 +184,79 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     await expect(page.getByRole("list", { name: "Checks" }).getByRole("listitem").filter({ hasText: "Video worker" })).toContainText("Working");
   });
 
-  await test.step("the report shows the count", async () => {
-    await hotel.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await test.step("the daily report shows the count", async () => {
+    await hotel.getByRole("link", { name: "Reports", exact: true }).click();
     await expect(hotel.getByText("1 entries · 0 exits")).toBeVisible();
-    await expect(hotel.getByRole("listitem").filter({ hasText: "doorway.mp4" }).getByRole("button", { name: "Review recording" })).toBeVisible();
   });
 
-  await test.step("today's figures wait for footage, then count it", async () => {
-    const today = hotel.getByRole("article", { name: "Harbour Hotel Lobby today" });
-    await expect(today).toContainText("No processed footage yet");
-    await expect(today.getByRole("definition").first()).toHaveText("—");
+  const number = (label: string) => hotel.getByRole("definition").nth(["Entered", "Exited", "People inside"].indexOf(label));
+
+  await test.step("the dashboard finds the footage, and an hour in the chart plays it", async () => {
+    await hotel.getByRole("link", { name: "Dashboard", exact: true }).click();
+    await expect(number("Entered")).toContainText("—");
+    await hotel.getByRole("button", { name: /^Show \w+ \d+, \d{4}$/ }).click();
+    await expect(number("Entered")).toContainText("1");
+    await expect(number("Exited")).toContainText("0");
+    await expect(hotel).toHaveURL(/period=\d{4}-\d{2}-\d{2}/);
+
+    const player = hotel.getByLabel("Recorded footage from Front door");
+    const seconds = () => player.evaluate((video: HTMLVideoElement) => video.currentTime);
+    await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThan(0);
+    // One Tab stop for the chart, then the arrow keys.
+    const chart = hotel.getByRole("figure", { name: "Entries and exits by hour" });
+    await chart.getByRole("button", { name: /^12:00 AM: 0 entered/ }).focus();
+    for (let hour = 0; hour < 12; hour += 1) await hotel.keyboard.press("ArrowRight");
+    await expect(chart.getByRole("button", { name: /^12:00 PM: 1 entered, 0 exited/ })).toBeFocused();
+    await hotel.keyboard.press("Enter");
+    await expect.poll(seconds).toBeGreaterThan(0.3);
+
+    await player.evaluate((video: HTMLVideoElement) => video.pause());
+    await hotel.getByRole("button", { name: /^Entry at 12:00:0\d PM$/ }).click();
+    await expect.poll(seconds).toBeLessThan(3);
+    await expect(hotel.getByText("▲ Entry", { exact: true })).toBeVisible();
+    await expect(hotel.getByText(/confidence|track t\d|door-camera/i)).toHaveCount(0);
+
+    // New data for the same recording leaves the player where it is.
+    const day = new URL(hotel.url()).searchParams.get("period")!;
+    await expect(hotel.getByText(/^Recorded 12:00:01/)).toBeVisible();
+    await hotel.getByLabel("Dates").selectOption("custom");
+    await hotel.getByLabel("First day").fill(new Date(Date.parse(day) - 6 * 86_400_000).toISOString().slice(0, 10));
+    await hotel.getByRole("button", { name: "Show", exact: true }).click();
+    await expect(hotel.getByRole("figure", { name: "Entries and exits by day" })).toBeVisible();
+    await expect(hotel.getByText(/^Recorded 12:00:01/)).toBeVisible();
+    await hotel.getByRole("figure").getByRole("button", { name: /: 1 entered, 0 exited/ }).first().click();
+    await expect(chart).toBeVisible();
+
+    // A phone shows the whole page without scrolling sideways, also after turning from a wide screen.
+    const desktop = hotel.viewportSize()!;
+    await hotel.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => hotel.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await hotel.setViewportSize(desktop);
+
+    // An hour without footage says so, and a reload keeps the dates.
+    await chart.getByRole("button", { name: /^3:00 AM/ }).click();
+    await expect(hotel.getByText("There is no footage to play from 3:00 AM.")).toBeVisible();
+    await hotel.reload();
+    await expect(number("Entered")).toContainText("1");
+    await hotel.getByLabel("Dates").selectOption("today");
+    await expect(number("Entered")).toContainText("—");
+  });
+
+  await test.step("today's figures count new footage", async () => {
     await hotel.getByRole("button", { name: "Upload recordings" }).click();
     await hotel.getByLabel("Video files").setInputFiles(doorwayVideo(info.outputPath("today.mp4"), "today"));
     await hotel.getByLabel("Recording start").fill(`${new Date().toISOString().slice(0, 10)}T00:00`);
     await hotel.getByRole("button", { name: "Upload and count" }).click();
     await expect(hotel.getByLabel("Estimated people counts")).toHaveCount(2, { timeout: 45_000 });
     await hotel.getByRole("link", { name: "Dashboard", exact: true }).click();
-    await expect(today.getByRole("definition").first()).toHaveText("1");
-    await expect(today.getByRole("definition").last()).toHaveText("at least 1");
-    await expect(today).toContainText("Estimate at 12:00 AM");
+    await expect(number("Entered")).toContainText("1");
+    await expect(number("People inside")).toContainText("at least 1");
+    await expect(number("People inside")).toContainText("Estimate at 12:00 AM");
   });
 
   await test.step("a recording has its own page, which older links still open", async () => {
     const review = hotel.getByRole("heading", { name: "Review recording", level: 1 });
-    await hotel.getByRole("listitem").filter({ hasText: "doorway.mp4" }).getByRole("button", { name: "Review recording" }).click();
+    await hotel.getByRole("button", { name: "Open recording" }).click();
     await expect(review).toBeVisible();
     await expect(hotel.getByRole("link", { name: "Recordings", exact: true })).toHaveAttribute("aria-current", "page");
     const { searchParams } = new URL(hotel.url());
@@ -244,11 +294,11 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
   await test.step("Back returns to the last view, and a reload stays on it", async () => {
     await hotel.getByRole("link", { name: "Recordings", exact: true }).click();
     await hotel.getByRole("link", { name: "Dashboard", exact: true }).click();
-    await expect(hotel.getByText("1 entries · 0 exits")).toBeVisible();
+    await expect(hotel.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
     await hotel.goBack();
     await expect(hotel.getByRole("heading", { name: "Recordings", exact: true })).toBeVisible();
     await hotel.goForward();
-    await expect(hotel.getByText("1 entries · 0 exits")).toBeVisible();
+    await expect(hotel.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
     await hotel.reload();
     await expect(hotel.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("aria-current", "page");
   });

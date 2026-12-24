@@ -64,6 +64,8 @@ Video processing. Astro creates the `videoFiles` and `processingJobs` documents.
 
 `src/lib/modules/premises/traffic.ts` is the only place that counts entries and exits. The Dashboard, the daily report, reporting chat and `GET /api/orgs/:orgId/analytics/traffic` all read it, so they agree. The route takes `locationId` and `period`, such as `today` or `from 2026-10-01 to 2026-10-07`, in the location's time zone.
 
+- `cameraId` counts one camera. People inside and average stay then need that camera to be the only door.
+- `previous` holds the totals of the same length of time before.
 - Unknown is `null` with a reason, never 0.
 - Coverage compares processed footage with the location's opening hours, or the whole day if none are set.
 - Counts outlive their footage. They go when the event limit removes them, or when a person deletes the recording.
@@ -71,6 +73,10 @@ Video processing. Astro creates the `videoFiles` and `processingJobs` documents.
 - Average stay is the average exit time minus the average entry time. It needs opening hours, a finished day, footage from every door, and entries within 10% of exits. A place that never closes gets no figure. It is never one person's stay.
 
 The older `analytics/occupancy`, `entries`, `exits` and `visit-duration` routes read only events and visits, which the default door count does not write. The app no longer uses them.
+
+## Footage preview
+
+`src/lib/features/video-processing/preview.ts` serves the Dashboard: `GET /api/orgs/:orgId/preview` lists the recordings of a period and what needs attention, `/preview/:videoId` gives entries, exits and outlines of people, and `/preview/:videoId/media` the footage. All need `camera.view`. They never return track numbers, confidence, models or processing stages. Those stay in the `processing` routes.
 
 ## Collections
 
