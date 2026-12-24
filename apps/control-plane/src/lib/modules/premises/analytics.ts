@@ -31,7 +31,11 @@ export function traffic(request: Request, orgId: string): Promise<Response> {
       if (!location) throw new HttpError(404, "Location not found", "LOCATION_NOT_FOUND");
       const window = reportingWindow(url.searchParams.get("period") ?? "today", location.timezone, new Date());
       if (!window) throw new HttpError(400, "Use a day or a range of up to one year", "INVALID_PERIOD");
-      const response = json({ locationId: locationId.toHexString(), ...await measureTraffic(tenant.db, tenant.orgId, location, window) });
+      const cameraId = optionalQueryId(url, "cameraId");
+      if (cameraId && !await tenant.db.collection(PremisesCollections.cameras).findOne({ _id: cameraId, organizationId: tenant.orgId, locationId })) {
+        throw new HttpError(404, "Camera not found", "CAMERA_NOT_FOUND");
+      }
+      const response = json({ locationId: locationId.toHexString(), ...await measureTraffic(tenant.db, tenant.orgId, location, window, cameraId) });
       response.headers.set("cache-control", "private, no-store");
       return response;
     }),

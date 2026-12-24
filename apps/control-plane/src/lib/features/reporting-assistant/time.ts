@@ -83,6 +83,15 @@ export function openRanges(from: Date, until: Date, timezone: string, hours: Ope
   }
 }
 
+/** The same length of time just before: today until 15:00 gives yesterday until 15:00, on the local clock. */
+export function previousWindow({ from, until }: { from: Date; until: Date }, timezone: string): { from: Date; until: Date } {
+  const formatter = calendarFormatter(timezone);
+  const start = wallClock(formatter, from.getTime());
+  const end = wallClock(formatter, until.getTime());
+  const back = Math.max(1, Math.ceil((end - start) / dayMs)) * dayMs;
+  return { from: scheduledAt(formatter, start - back), until: scheduledAt(formatter, end - back) };
+}
+
 function calendarDay(year: number, monthIndex: number, day: number): number | null {
   if (year < 1900 || year > 9998) return null;
   const value = new Date(Date.UTC(year, monthIndex, day));

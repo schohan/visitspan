@@ -1,70 +1,12 @@
-import { ObjectId } from "mongodb";
 import { describe, expect, it } from "vitest";
-import { getMongoDb } from "@/lib/db-config";
 import { VideoCollections } from "@/lib/features/video-processing/collections";
 import { sweepRetention } from "@/lib/features/video-processing/retention/sweep";
-import { queryReport } from "@/lib/features/reporting-assistant/web";
-import { openRanges } from "@/lib/features/reporting-assistant/time";
+import { openRanges, previousWindow } from "@/lib/features/reporting-assistant/time";
 import { traffic } from "@/lib/modules/premises/analytics";
 import { refreshDaily } from "@/lib/modules/premises/daily";
-import { PremisesCollections } from "@/lib/modules/premises/documents";
 import { listVideos } from "@/lib/modules/premises/videos";
-import { freshOrg, jsonRequest } from "@/test/helpers";
-
-const DAY = "2026-10-10";
-const at = (clock: string, day = DAY) => new Date(`${day}T${clock}:00Z`);
-
-type Passage = [clock: string, direction: "entry" | "exit"];
-
-async function property(hours: { start: string; end: string } | null = { start: "08:00", end: "18:00" }) {
-  const org = await freshOrg("Traffic");
-  const db = await getMongoDb();
-  const scope = { organizationId: new ObjectId(org.orgId), locationId: new ObjectId() };
-  await db.collection(PremisesCollections.locations).insertOne({
-    _id: scope.locationId, organizationId: scope.organizationId, name: "Warehouse", status: "active", timezone: "UTC",
-    configuration: { operatingHours: hours },
-  });
-
-  async function door(role = "combined") {
-    const _id = new ObjectId();
-    await db.collection(PremisesCollections.cameras).insertOne({ ...scope, _id, name: `Door ${_id}`, role, status: "active", retentionDays: null });
-    return _id;
-  }
-
-  /** One recording that finished the default door count. */
-  async function counted(cameraId: ObjectId, from: Date, until: Date, passages: Passage[], day = DAY) {
-    const videoFileId = new ObjectId();
-    const processingJobId = new ObjectId();
-    const entries = passages.filter(([, direction]) => direction === "entry").length;
-    await db.collection(VideoCollections.files).insertOne({
-      ...scope, _id: videoFileId, cameraId, checksumSha256: videoFileId.toHexString(), sourceStart: from, sourceEnd: until,
-      byteSize: 1, storageKey: "/nonexistent/clip.mp4", status: "ready", createdAt: from,
-    });
-    await db.collection(VideoCollections.jobs).insertOne({
-      ...scope, _id: processingJobId, videoFileId, cameraId, kind: "direction-count", status: "completed", createdAt: from,
-      pipelineVersion: "door-camera-v4", segmentIndex: -1,
-      result: { crossingCount: passages.length, enteredCount: entries, leftCount: passages.length - entries },
-    });
-    if (passages.length) await db.collection(VideoCollections.crossings).insertMany(passages.map(([clock, direction], index) => ({
-      ...scope, cameraId, videoFileId, processingJobId, trackKey: `t${index}`, direction, sourceTimestamp: at(clock, day),
-    })));
-    return videoFileId;
-  }
-
-  const base = `http://localhost/api/orgs/${org.orgId}`;
-  const read = async (period = DAY, location = scope.locationId) => {
-    const query = new URLSearchParams({ locationId: location.toHexString(), period });
-    const response = await traffic(jsonRequest(`${base}/analytics/traffic?${query}`, org.cookie, "GET"), org.orgId);
-    return { status: response.status, body: await response.json() };
-  };
-  const report = async (day = DAY) => (await queryReport(jsonRequest(`${base}/reporting/query`, org.cookie, "POST", {
-    metric: "movement", locationId: scope.locationId.toHexString(), from: `${day}T00:00:00Z`,
-    until: new Date(at("00:00", day).getTime() + 86_400_000).toISOString(),
-  }), org.orgId)).json();
-  return { ...org, ...scope, db, base, door, counted, read, report };
-}
-
-const workday: Passage[] = [["09:00", "entry"], ["09:30", "entry"], ["10:00", "exit"], ["12:00", "entry"], ["13:30", "exit"], ["14:00", "exit"]];
+import { jsonRequest } from "@/test/helpers";
+import { at, DAY, property, workday } from "@/test/property";
 
 describe("traffic", () => {
   it("gives the dashboard, the daily report and the chat the same numbers", async () => {
@@ -205,5 +147,37 @@ describe("traffic", () => {
     const first = await page("");
     expect(first.items.map((item: { id: string }) => item.id)).toEqual([ids[2], ids[1]]);
     expect((await page(`&cursor=${first.nextCursor}`)).items.map((item: { id: string }) => item.id)).toEqual([ids[0]]);
+  });
+
+  it("compares with the same length of time before, up to the same clock time", async () => {
+    const p = await property();
+    const door = await p.door();
+    await p.counted(door, at("08:00"), at("18:00"), workday);
+    await p.counted(door, at("08:00", "2026-10-11"), at("18:00", "2026-10-11"), [["09:00", "entry"]], "2026-10-11");
+    expect((await p.read("2026-10-11")).body.previous).toMatchObject({
+      from: at("00:00").toISOString(), entries: 3, exits: 3, coverage: "complete", averageStay: { seconds: 8400 },
+    });
+    expect((await p.read()).body.previous).toMatchObject({ entries: null, coverage: "unavailable" });
+
+    const before = (from: string, until: string) => {
+      const window = previousWindow({ from: new Date(from), until: new Date(until) }, "America/New_York");
+      return [window.from.toISOString(), window.until.toISOString()];
+    };
+    // Midnight to 15:00 on the day after clocks went forward, against midnight to 15:00 the day before.
+    expect(before("2026-03-08T05:00:00Z", "2026-03-08T19:00:00Z")).toEqual(["2026-03-07T05:00:00.000Z", "2026-03-07T20:00:00.000Z"]);
+    expect(before("2026-10-08T04:00:00Z", "2026-10-15T04:00:00Z")).toEqual(["2026-10-01T04:00:00.000Z", "2026-10-08T04:00:00.000Z"]);
+  });
+
+  it("counts one camera, and says nothing about people inside from one door of several", async () => {
+    const p = await property();
+    const [front, back] = [await p.door(), await p.door()];
+    await p.counted(front, at("08:00"), at("18:00"), workday);
+    await p.counted(back, at("08:00"), at("18:00"), [["11:00", "entry"]]);
+    expect((await p.read()).body).toMatchObject({ entries: 4, exits: 3 });
+    expect((await p.read(DAY, p.locationId, back)).body).toMatchObject({
+      entries: 1, exits: 0, coverage: "complete", inside: { count: null, reason: "one_door" }, averageStay: { reason: "one_door" },
+    });
+    const other = await property();
+    expect((await p.read(DAY, p.locationId, await other.door())).status).toBe(404);
   });
 });

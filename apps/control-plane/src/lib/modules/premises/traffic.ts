@@ -2,7 +2,7 @@ import type { Db, Document, ObjectId } from "mongodb";
 import { VideoCollections } from "@/lib/features/video-processing/collections";
 import type { JobKind, ProcessingJobDoc } from "@/lib/features/video-processing/processing-job/jobs";
 import type { VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
-import { alwaysOpen, openRanges, type Range } from "@/lib/features/reporting-assistant/time";
+import { alwaysOpen, openRanges, previousWindow, type Range } from "@/lib/features/reporting-assistant/time";
 import { openGaps } from "./coverage";
 import { PremisesCollections, type CameraDoc, type CameraRole, type LocationDoc } from "./documents";
 
@@ -11,12 +11,12 @@ import { PremisesCollections, type CameraDoc, type CameraRole, type LocationDoc 
 type File = Pick<VideoFileDoc, "_id" | "cameraId" | "sourceStart"> & { sourceEnd: Date };
 type Job = Pick<ProcessingJobDoc, "_id" | "videoFileId" | "kind" | "result">;
 type Door = Pick<CameraDoc, "_id" | "locationId">;
-type Scope = { organizationId: ObjectId; locationId?: ObjectId };
+type Scope = { organizationId: ObjectId; locationId?: ObjectId; cameraId?: ObjectId };
 type Totals = { entries: number; exits: number };
 
 export type Coverage = "complete" | "partial" | "unavailable";
 export type Footage = { scope: Scope; from: Date; until: Date; files: File[]; doors: Door[]; locations: LocationDoc[]; jobs: Job[]; superseded: ObjectId[] };
-export type Unknown = "no_footage" | "gaps" | "no_times" | "always_open" | "not_finished" | "unbalanced" | "no_visits" | "started_earlier";
+export type Unknown = "no_footage" | "gaps" | "no_times" | "always_open" | "not_finished" | "unbalanced" | "no_visits" | "started_earlier" | "one_door";
 
 export const DOOR_ROLES: CameraRole[] = ["entrance", "exit", "combined"];
 const LIMIT = { maxTimeMS: 5000 };
@@ -27,10 +27,11 @@ const BALANCE = 0.1;
 /** The recordings of a window with the newest finished run of each kind. */
 export async function findFootage(
   db: Db, organizationId: ObjectId,
-  { locationId, from, until }: { locationId: ObjectId | null; from: Date; until: Date },
+  { locationId, cameraId, from, until }: { locationId: ObjectId | null; cameraId?: ObjectId | null; from: Date; until: Date },
   roles: CameraRole[], kinds: JobKind[],
 ): Promise<Footage> {
-  const scope: Scope = { organizationId, ...(locationId ? { locationId } : {}) };
+  const place = { organizationId, ...(locationId ? { locationId } : {}) };
+  const scope: Scope = { ...place, ...(cameraId ? { cameraId } : {}) };
   const [files, doors, locations] = await Promise.all([
     // Retention marks footage as deleted and keeps its counts. A person's own delete removes the runs too.
     db.collection<File>(VideoCollections.files).find({
@@ -38,7 +39,7 @@ export async function findFootage(
       sourceStart: { $lt: until }, sourceEnd: { $gt: from },
     }, { projection: { cameraId: 1, sourceStart: 1, sourceEnd: 1 }, ...LIMIT }).toArray(),
     db.collection<Door>(PremisesCollections.cameras)
-      .find({ ...scope, status: "active", role: { $in: roles } }, { projection: { locationId: 1 }, ...LIMIT }).toArray(),
+      .find({ ...place, ...(cameraId ? { _id: cameraId } : {}), status: "active", role: { $in: roles } }, { projection: { locationId: 1 }, ...LIMIT }).toArray(),
     db.collection<LocationDoc>(PremisesCollections.locations)
       .find({ organizationId, ...(locationId ? { _id: locationId } : {}) }, LIMIT).toArray(),
   ]);
@@ -177,11 +178,33 @@ const clip = (range: Range, from: Date, until: Date): Range => ({
 });
 const overlaps = (left: Range, right: Range) => left.start < right.end && right.start < left.end;
 
-export async function measureTraffic(db: Db, organizationId: ObjectId, location: LocationDoc, { from, until }: { from: Date; until: Date }) {
-  const footage = await findFootage(db, organizationId, { locationId: location._id, from, until }, DOOR_ROLES, ["direction-count", "consolidate"]);
+type Window = { from: Date; until: Date };
+
+async function countWindow(db: Db, organizationId: ObjectId, location: LocationDoc, { from, until }: Window, cameraId: ObjectId | null) {
+  const footage = await findFootage(db, organizationId, { locationId: location._id, cameraId, from, until }, DOOR_ROLES, ["direction-count", "consolidate"]);
   const counted = await countPassages(db, footage);
-  const coverage = coverageOf(footage, counted.processed, counted.entries + counted.exits > 0);
+  return { counted, coverage: coverageOf(footage, counted.processed, counted.entries + counted.exits > 0) };
+}
+
+/** Totals to compare with. */
+async function measurePrevious(db: Db, organizationId: ObjectId, location: LocationDoc, window: Window, cameraId: ObjectId | null, oneDoor: boolean) {
+  const { counted, coverage } = await countWindow(db, organizationId, location, window, cameraId);
   const known = coverage.state !== "unavailable";
+  return {
+    ...window, coverage: coverage.state, entries: known ? counted.entries : null, exits: known ? counted.exits : null,
+    averageStay: oneDoor ? { seconds: null, reason: "one_door" as const } : await estimateStay(db, location, counted, coverage, window.from, window.until),
+  };
+}
+
+/** With a camera, only its own entries and exits count. People leave by other doors, so that says nothing about who is inside. */
+export async function measureTraffic(db: Db, organizationId: ObjectId, location: LocationDoc, { from, until }: Window, cameraId: ObjectId | null = null) {
+  const [{ counted, coverage }, doors] = await Promise.all([
+    countWindow(db, organizationId, location, { from, until }, cameraId),
+    cameraId ? db.collection<Door>(PremisesCollections.cameras)
+      .countDocuments({ organizationId, locationId: location._id, status: "active", role: { $in: DOOR_ROLES } }, LIMIT) : 0,
+  ]);
+  const known = coverage.state !== "unavailable";
+  const oneDoor = known && doors > 1;
 
   const days = openRanges(from, until, location.timezone, null).map((day) => clip(day, from, until));
   const unit = days.length <= 2 ? "hour" : "day";
@@ -192,17 +215,18 @@ export async function measureTraffic(db: Db, organizationId: ObjectId, location:
     }
     return hours;
   });
-  const [totals, inside, averageStay] = await Promise.all([
+  const [totals, inside, averageStay, previous] = await Promise.all([
     groupPassages(db, counted, from, until, rangeIndex(steps)),
-    estimateInside(db, location, counted, coverage, from),
-    estimateStay(db, location, counted, coverage, from, until),
+    oneDoor ? { count: null, reason: "one_door" as const } : estimateInside(db, location, counted, coverage, from),
+    oneDoor ? { seconds: null, reason: "one_door" as const } : estimateStay(db, location, counted, coverage, from, until),
+    measurePrevious(db, organizationId, location, previousWindow({ from, until }, location.timezone), cameraId, oneDoor),
   ]);
   return {
     from, until, timezone: location.timezone, unit: unit as "hour" | "day",
     entries: known ? counted.entries : null,
     exits: known ? counted.exits : null,
     coverage: coverage.state,
-    inside, averageStay,
+    inside, averageStay, previous,
     series: steps.map((step, index) => ({
       start: step.start.toISOString(), entries: totals.get(index)?.entries ?? 0, exits: totals.get(index)?.exits ?? 0,
       missing: coverage.gaps.some((gap) => overlaps(gap, step)),

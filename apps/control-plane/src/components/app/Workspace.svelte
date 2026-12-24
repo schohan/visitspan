@@ -5,7 +5,7 @@
   import type { Organization } from "./OrganizationPage.svelte";
   import AssumeRole from "./AssumeRole.svelte";
   import { shell } from "@/lib/navigation/shell.svelte";
-  import { landingView, readPlace, views, viewsFor, type View } from "@/lib/navigation/views";
+  import { dashboardChoices, landingView, readPlace, views, viewsFor, type View } from "@/lib/navigation/views";
 
   type Access = { organization: Organization; permissions: string[] };
 
@@ -116,6 +116,10 @@
     document.title = `${recording ? "Review recording" : views.find((item) => item.id === currentView)?.label} · Visitspan`;
     const url = new URL(location.href);
     url.hash = "";
+    const here = readPlace(url.searchParams);
+    const arriving = here.org !== id || here.view !== currentView;
+    // A first visit has no view in its address yet, and may still name what to show.
+    if (currentView !== "dashboard" || (arriving && shownPlace !== "")) for (const name of dashboardChoices) url.searchParams.delete(name);
     url.searchParams.set("org", id);
     if (video) url.searchParams.set("video", video);
     else url.searchParams.delete("video");

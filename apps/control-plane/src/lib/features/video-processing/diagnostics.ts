@@ -1,5 +1,3 @@
-import { open } from "node:fs/promises";
-import { Readable } from "node:stream";
 import type { Db, ObjectId } from "mongodb";
 import { HttpError, json } from "@/lib/errors";
 import { VideoCollections } from "@/lib/features/video-processing/collections";
@@ -7,7 +5,7 @@ import { sourceTimestamp } from "@/lib/features/video-processing/frame-index/sam
 import type { ProcessingJobDoc } from "@/lib/features/video-processing/processing-job/jobs";
 import type { TrackDoc } from "@/lib/features/video-processing/tracks/associate";
 import type { VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
-import { resolveLocalPath } from "@/lib/load-env";
+import { streamRecording } from "@/lib/features/video-processing/video-file/stream";
 import { accessIn, requireAuth, requirePermission, resolveTenantContext, withRequest, type RequestContext } from "@/lib/middleware/tenant";
 import type { OrganizationDoc } from "@/lib/types";
 import { pageArgs, requireObjectId } from "@/lib/validate";
@@ -166,50 +164,11 @@ export function diagnosticSamples(request: Request, orgId: string, videoId: stri
 export function diagnosticMedia(request: Request, orgId: string, videoId: string): Promise<Response> {
   return workspaceResponse(request, orgId, "camera.view", async (ctx) => {
     const file = await findRecording(ctx, orgId, videoId);
-    const key = file.normalizedKey || file.storageKey;
-    if (!key || file.status === "unsupported" || file.status === "incoming") {
-      throw new HttpError(404, "Recording media is unavailable", "MEDIA_NOT_FOUND");
-    }
-    const handle = await open(resolveLocalPath(key), "r").catch(() => null);
-    if (!handle) throw new HttpError(404, "Recording media is unavailable", "MEDIA_NOT_FOUND");
-    let streaming = false;
-    try {
-      const info = await handle.stat();
-      if (!info.isFile() || !info.size) throw new HttpError(404, "Recording media is unavailable", "MEDIA_NOT_FOUND");
-      const headers = new Headers({
-        "accept-ranges": "bytes",
-        "content-type": key.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4",
-        "x-content-type-options": "nosniff",
-      });
-      const range = request.headers.get("range");
-      const bounds = range === null ? { start: 0, end: info.size - 1 } : byteRange(range, info.size);
-      if (!bounds) {
-        headers.set("content-range", `bytes */${info.size}`);
-        return new Response(null, { headers, status: 416 });
-      }
-      const { start, end } = bounds;
-      headers.set("content-length", String(end - start + 1));
-      if (range !== null) headers.set("content-range", `bytes ${start}-${end}/${info.size}`);
-      const status = range === null ? 200 : 206;
-      if (request.method === "HEAD") return new Response(null, { headers, status });
-      const stream = Readable.toWeb(handle.createReadStream({ start, end })) as ReadableStream<Uint8Array>;
-      streaming = true;
-      return new Response(stream, { headers, status });
-    } finally {
-      if (!streaming) await handle.close();
-    }
+    return streamRecording(request, file);
   });
 }
 
-function byteRange(range: string, size: number): { start: number; end: number } | null {
-  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
-  if (!match || (!match[1] && !match[2])) return null;
-  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
-  const end = match[1] && match[2] ? Math.min(size - 1, Number(match[2])) : size - 1;
-  return start < size && start <= end ? { start, end } : null;
-}
-
-async function workspaceResponse(
+export async function workspaceResponse(
   request: Request,
   orgId: string,
   permission: string | null,
@@ -227,7 +186,7 @@ async function workspaceResponse(
   return response;
 }
 
-async function findRecording(ctx: RequestContext, orgId: string, videoId: string): Promise<VideoFileDoc> {
+export async function findRecording(ctx: Pick<RequestContext, "db">, orgId: string, videoId: string): Promise<VideoFileDoc> {
   const file = await ctx.db.collection<VideoFileDoc>(VideoCollections.files).findOne({
     _id: requireObjectId(videoId, "INVALID_VIDEO_ID"),
     organizationId: requireObjectId(orgId, "INVALID_ORG_ID"),

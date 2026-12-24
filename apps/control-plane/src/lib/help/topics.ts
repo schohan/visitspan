@@ -18,30 +18,37 @@ export type HelpSection = {
 const topics = {
   dashboard: {
     title: "Dashboard",
-    purpose: "See how many people came and went, and what still needs a person to check it.",
+    purpose: "See how many people came and went, next to the footage that shows it.",
     sections: [
       {
-        title: "Yesterday’s traffic",
+        title: "Choose what to see",
         items: [
-          { text: "Estimated entries and exits for each property, from midnight to midnight in its own time zone. It refreshes every hour, so late recordings are added. Totals stay after the footage itself expires." },
-          { term: "Full coverage", text: "footage from every door was processed for all the opening hours, or for the whole day if none are set." },
-          { term: "Partial coverage", text: "some footage is missing, so the real numbers may be higher." },
-          { term: "No processed footage", text: "the totals are unknown. It does not mean nobody came." },
+          { term: "Dates", text: "days start and end at midnight in the location’s time zone. Last 7 days and Last 30 days end yesterday." },
+          { text: "With more than one location or camera, you can choose one. The address keeps your choice, so you can bookmark it." },
         ],
       },
       {
-        title: "Today so far",
+        title: "The footage",
         items: [
-          { term: "Entered, Exited", text: "people counted since midnight in the property’s time zone. A dash means no footage has been processed, not that nobody came." },
-          { term: "People inside", text: "an estimate: entries minus exits since opening, up to the last time every door has footage." },
-          { term: "At least", text: "some people were already inside before counting began, so the real number may be higher." },
+          { term: "▲ and ▼", text: "an entry and an exit. Select one to jump to that moment." },
+          { term: "Outline people", text: "shows who was seen in the picture. It does not say who they are." },
+          { text: "This is recorded footage, not a live picture. The recordings of the dates you choose play one after another." },
         ],
       },
       {
-        title: "What to do next",
+        title: "The numbers",
         items: [
-          { term: "Review results", text: "opens the recording behind a visit so you can check it." },
-          { term: "Recording coverage", text: "shows which cameras have gaps, failed files or files still waiting." },
+          { text: "A dash means the number is unknown, and the line below says why. It never means nobody came." },
+          { term: "People inside", text: "an estimate: entries minus exits since opening, up to the last time every door has footage. “At least” means some people were already inside." },
+          { term: "Estimated average stay", text: "the average for everyone, never one person’s stay. It needs opening hours, footage from every door for the whole day, and about as many exits as entries." },
+          { text: "The line below a number compares it with the same length of time before. A percentage appears only when no footage is missing from either." },
+        ],
+      },
+      {
+        title: "The chart",
+        items: [
+          { text: "Select an hour to see its footage, or a day to see its hours. With a keyboard, use the arrow keys." },
+          { term: "Missing footage", text: "a door has no processed footage for some of that time, so the real numbers may be higher." },
         ],
       },
       { title: "Good to know", items: [{ text: "Counts are estimates of people crossing a doorway. They are not occupied rooms or unique guests." }] },
@@ -135,6 +142,15 @@ const topics = {
           { term: "Reporting timezone", text: "decides when a day starts and ends." },
           { text: "Visit lengths use completed visits that ended in the period you ask about." },
           { text: "The reply says when footage is missing or still being processed." },
+        ],
+      },
+      {
+        title: "Yesterday’s traffic",
+        items: [
+          { text: "Estimated entries and exits for each property. It refreshes every hour, so late recordings are added. Totals stay after the footage itself expires." },
+          { term: "Full coverage", text: "footage from every door was processed for all the opening hours, or for the whole day if none are set." },
+          { term: "Partial coverage", text: "some footage is missing, so the real numbers may be higher." },
+          { term: "No processed footage", text: "the totals are unknown. It does not mean nobody came." },
         ],
       },
       { title: "WhatsApp", items: [{ text: "If WhatsApp is shown here, you can link your number and ask the same questions there. A link code works once and lasts 10 minutes." }] },
