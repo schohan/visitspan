@@ -1,0 +1,268 @@
+/** Help for one page, shown in the panel that the header's help icon opens. */
+export type HelpTopic = {
+  title: string;
+  /** What the page is for, in a sentence or two. */
+  purpose: string;
+  sections: HelpSection[];
+};
+
+export type HelpSection = {
+  title: string;
+  /** Things to do in order, shown numbered. */
+  steps?: string[];
+  /** `term` is the label as the page shows it. */
+  items?: { term?: string; text: string }[];
+  links?: { label: string; href: string }[];
+};
+
+const topics = {
+  activity: {
+    title: "Activity",
+    purpose: "See how many people came and went, and what still needs a person to check it.",
+    sections: [
+      {
+        title: "Yesterday’s traffic",
+        items: [
+          { text: "Estimated entries and exits for each property, from midnight to midnight in its own time zone. It refreshes every hour, so late recordings are added." },
+          { term: "Full coverage", text: "all the expected footage was processed." },
+          { term: "Partial coverage", text: "some footage is missing, so the real numbers may be higher." },
+          { term: "No processed footage", text: "the totals are unknown. It does not mean nobody came." },
+        ],
+      },
+      {
+        title: "Today’s activity",
+        items: [
+          { term: "On site", text: "visits with an entry and no exit yet." },
+          { term: "Peak", text: "the most people on site at one time." },
+          { term: "Needs review", text: "visits the system could not complete or match with confidence." },
+        ],
+      },
+      {
+        title: "What to do next",
+        items: [
+          { term: "Review results", text: "opens the recording behind a visit so you can check it." },
+          { term: "Recording coverage", text: "shows which cameras have gaps, failed files or files still waiting." },
+        ],
+      },
+      { title: "Good to know", items: [{ text: "Counts are estimates of people crossing a doorway. They are not occupied rooms or unique guests." }] },
+    ],
+  },
+  recordings: {
+    title: "Recordings",
+    purpose: "Upload camera footage and follow it until its entries and exits are counted.",
+    sections: [
+      {
+        title: "Upload footage",
+        steps: [
+          "Select Upload recordings and choose the camera the footage came from.",
+          "Choose up to eight MP4 or MOV files from that camera.",
+          "Leave Recording start blank to use the time stored in each file. If exporting changed that time, upload one clip at a time and enter its start.",
+          "Select Upload and count.",
+        ],
+      },
+      {
+        title: "What the status means",
+        items: [
+          { term: "Processing", text: "the video is being prepared." },
+          { term: "Count queued, Counting", text: "the count is waiting or running. You can leave the page." },
+          { term: "Ready", text: "the video can be played. Its count is shown if one has finished." },
+          { term: "Count failed", text: "select Retry count. The reason is shown under the recording." },
+          { term: "Unsupported", text: "export the clip again as an MP4 with H.264 video." },
+        ],
+      },
+      {
+        title: "Good to know",
+        items: [
+          { term: "Delete", text: "removes the footage, its counts and its visits for good." },
+          { text: "No upload button? You need an active camera in Setup and permission to manage cameras." },
+        ],
+      },
+      { title: "Learn more", links: [{ label: "Export from a DVR or NVR", href: "/help#export" }, { label: "Troubleshooting", href: "/help#troubleshooting" }] },
+    ],
+  },
+  review: {
+    title: "Review recording",
+    purpose: "Play a recording and compare what you see with what was counted.",
+    sections: [
+      {
+        title: "Check a count",
+        steps: [
+          "Choose a recording.",
+          "In Passage timeline, select a clip time to jump to that entry or exit.",
+          "Compare the video with the Entries and Exits totals.",
+        ],
+      },
+      {
+        title: "On the video",
+        items: [
+          { term: "Boxes", text: "people found in the frame, with how sure the system is." },
+          { term: "Tracks", text: "the path of each person. Track numbers are anonymous." },
+          { term: "Entry line", text: "crossing it one way is an entry, the other way an exit." },
+        ],
+      },
+      {
+        title: "The numbers",
+        items: [
+          { term: "Peak visible", text: "the most people found in one frame." },
+          { term: "People who crossed", text: "an estimate from tracks with an entry or an exit." },
+          { term: "Pipeline run", text: "each time a recording is processed. Choose an older one to compare." },
+        ],
+      },
+      {
+        title: "If something looks wrong",
+        items: [
+          { text: "Entries and exits swapped? Check the camera’s view and direction before you upload more." },
+          { term: "Visits & identity review", text: "if your role allows it, open this section to confirm or correct who a visit belongs to." },
+        ],
+      },
+    ],
+  },
+  reporting: {
+    title: "Reporting chat",
+    purpose: "Ask about entries, exits and how long visits lasted, in your own words.",
+    sections: [
+      {
+        title: "Questions to try",
+        items: [
+          { text: "How many people entered or exited yesterday?" },
+          { text: "How many visits lasted more than 2 hours since yesterday?" },
+        ],
+      },
+      {
+        title: "Get a useful answer",
+        items: [
+          { text: "Name the dates you mean. The chat asks if something is missing." },
+          { term: "Reporting timezone", text: "decides when a day starts and ends." },
+          { text: "Visit lengths use completed visits that ended in the period you ask about." },
+          { text: "The reply says when footage is missing or still being processed." },
+        ],
+      },
+      { title: "WhatsApp", items: [{ text: "If WhatsApp is shown here, you can link your number and ask the same questions there. A link code works once and lasts 10 minutes." }] },
+    ],
+  },
+  connections: {
+    title: "Connections",
+    purpose: "Send finished recordings from a hotel computer automatically, and get an alert when they stop.",
+    sections: [
+      {
+        title: "Connect a folder",
+        steps: [
+          "Set your recorder to export clips from one camera into an empty folder. Use one folder per camera.",
+          "Choose that camera here and select Create connection.",
+          "Save the private token now. It is shown only once, and anyone who has it can upload to this camera.",
+          "Download the sync client and start it on the computer that can read the folder. It needs Node.js 22 or newer.",
+          "Export a short test clip and check that Last upload changes.",
+        ],
+      },
+      {
+        title: "What the status means",
+        items: [
+          { term: "Connected", text: "the computer checked in during the last five minutes. Compare Last upload with your export schedule too." },
+          { term: "Offline", text: "no check-in for five minutes. Check the computer, its network and the sync client." },
+          { term: "Folder unavailable", text: "the client cannot read the folder. Check that it exists and its permissions." },
+          { term: "Needs attention", text: "some files failed. The client’s log names them." },
+        ],
+      },
+      {
+        title: "Alerts",
+        items: [
+          { text: "Alerts are off until you choose a delay. Make it longer than the time between exports." },
+          { text: "On-screen and desktop alerts need the workspace open. Email alerts, where offered, do not." },
+        ],
+      },
+      { title: "Learn more", links: [{ label: "Folder sync guide", href: "/help#sync" }] },
+    ],
+  },
+  setup: {
+    title: "Setup",
+    purpose: "Add your properties and cameras, and manage your organization. You see only the parts your role allows.",
+    sections: [
+      {
+        title: "Get to your first count",
+        steps: [
+          "Add a location for each property and check its time zone. Daily reports use it.",
+          "Add a camera with a fixed, clear view of a doorway, with people visible on both sides.",
+          "Upload a short recording and compare its count with the clip.",
+        ],
+      },
+      {
+        title: "People and access",
+        items: [
+          { term: "Invite", text: "creates a link for one email address. Share it yourself. It works for 7 days." },
+          { term: "Members", text: "deactivate someone to stop their access. You can reactivate them later." },
+          { term: "People registry", text: "names you can give to visits when you review them. It does not give anyone access." },
+        ],
+      },
+      {
+        title: "Retention and biometrics",
+        items: [
+          { text: "Enter how many days to keep each kind of data. Older footage and images are deleted automatically and cannot be recovered. Their counts stay. Leave a box empty for no limit." },
+          { text: "Biometric processing is off unless you turn it on. Check the law where your cameras are first." },
+        ],
+      },
+      { title: "Learn more", links: [{ label: "Hotel setup guide", href: "/help" }] },
+    ],
+  },
+  "new-organization": {
+    title: "Create an organization",
+    purpose: "An organization holds your properties, cameras, recordings and the people who can see them.",
+    sections: [
+      {
+        title: "Fill in the form",
+        items: [
+          { term: "Organization name", text: "your hotel or group name. Add each property as a location afterwards." },
+          { term: "Organization ID", text: "a short, unique name made of lowercase letters, numbers and hyphens." },
+          { term: "Administrator email", text: "shown to platform administrators only. That person gets an invite link, which you share with them." },
+        ],
+      },
+      { title: "Joining a hotel that already uses Visitspan?", items: [{ text: "Don’t create another organization. Ask its administrator for an invite link. You can belong to one organization." }] },
+    ],
+  },
+  account: {
+    title: "Your account",
+    purpose: "Change your password or download the data held about you.",
+    sections: [
+      {
+        title: "On this page",
+        items: [
+          { term: "Change password", text: "use at least 8 characters. You are signed out on your other devices." },
+          { term: "Download my data", text: "your account details, memberships, sign-ins and activity. Recordings and counts belong to the organization and are not included." },
+        ],
+      },
+      { title: "Shared computer?", items: [{ text: "Select Sign out at the top of any page when you finish." }] },
+    ],
+  },
+  "accept-invite": {
+    title: "Accept an invite",
+    purpose: "Join the organization that invited you.",
+    sections: [
+      {
+        title: "If it does not work",
+        items: [
+          { text: "Sign in with the same email address the invite was sent to." },
+          { text: "An invite works once and lasts 7 days. Ask the person who invited you for a new one." },
+          { text: "You can belong to one organization." },
+        ],
+      },
+    ],
+  },
+  "admin-plans": {
+    title: "Site and plans",
+    purpose: "For platform administrators: check the public site’s files, plan limits and what is left before launch.",
+    sections: [
+      {
+        title: "On this page",
+        items: [
+          { term: "Launch readiness", text: "settings and content still to finish." },
+          { term: "Files", text: "whether each file is valid. While a file has a mistake, the last good version stays online." },
+          { term: "Limits differ", text: "shown when the pricing page promises something other than what the app enforces. Customers are held to the enforced numbers." },
+        ],
+      },
+      { title: "Make a change", steps: ["Edit the JSON file on the server and save it.", "Reload this page and check that the file is valid.", "Open the public page to see the change. No restart is needed."] },
+    ],
+  },
+} satisfies Record<string, HelpTopic>;
+
+export type HelpTopicId = keyof typeof topics;
+/** Loaded only when someone opens the panel. */
+export const helpTopics: Record<HelpTopicId, HelpTopic> = topics;

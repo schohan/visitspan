@@ -19,7 +19,7 @@ test("a recording is uploaded, counted and deleted", async ({ page }, info) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/app");
 
-  await page.getByRole("button", { name: "Recordings", exact: true }).click();
+  await page.getByRole("link", { name: "Recordings", exact: true }).click();
   await page.getByRole("button", { name: "Upload recordings" }).first().click();
   await page.getByLabel("Video files").setInputFiles(doorwayVideo(info.outputPath(name), name));
   await page.getByLabel("Recording start").fill(new Date(Date.now() - 86_400_000).toISOString().slice(0, 16));
@@ -28,10 +28,10 @@ test("a recording is uploaded, counted and deleted", async ({ page }, info) => {
   const recording = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: `Review recording ${name}` }) });
   await expect(recording.getByLabel("Estimated people counts")).toBeVisible({ timeout: 120_000 });
 
-  await page.getByRole("button", { name: "Activity", exact: true }).click();
+  await page.getByRole("link", { name: "Activity", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Yesterday’s traffic" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Recordings", exact: true }).click();
+  await page.getByRole("link", { name: "Recordings", exact: true }).click();
   page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: `Delete recording ${name}` }).click();
   await expect(page.getByText(`Deleted ${name}.`)).toBeVisible();

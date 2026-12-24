@@ -10,6 +10,6 @@ if (!Astro.locals.user) {
 const token = Astro.url.searchParams.get("token") ?? "";
 ---
 
-<AppLayout title="Accept invite">
+<AppLayout title="Accept invite" help="accept-invite">
   <AcceptInvite client:load {token} />
 </AppLayout>

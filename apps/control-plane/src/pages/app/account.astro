@@ -5,7 +5,7 @@ if (!Astro.locals.user) return Astro.redirect("/login?next=/app/account");
 Astro.response.headers.set("cache-control", "private, no-store");
 const user = Astro.locals.user;
 ---
-<AppLayout title="Account · Visitspan">
+<AppLayout title="Account · Visitspan" help="account">
   <div class="mx-auto max-w-md px-6">
     <a class="ui-link" href="/app">← Workspace</a>
     <h1 class="ui-page-title mt-6">{user.name}</h1>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { Snippet } from "svelte";
+  import type { View } from "@/lib/navigation/views";
   import Onboarding from "./Onboarding.svelte";
   import ProcessingDiagnostics from "./ProcessingDiagnostics.svelte";
   import DailyReports from "./DailyReports.svelte";
@@ -73,7 +74,6 @@
     view = $bindable(),
     recordingId = $bindable(),
     onchanged,
-    organizationPicker,
     organizationInvite,
     organizationSetup,
   }: {
@@ -81,10 +81,9 @@
     organizationName: string;
     permissions: string[];
     settings: Settings | undefined;
-    view: "review" | "activity" | "recordings" | "connections" | "reporting" | "setup";
+    view: View;
     recordingId: string;
     onchanged: () => Promise<void> | void;
-    organizationPicker: Snippet;
     organizationInvite: Snippet;
     organizationSetup: Snippet;
   } = $props();
@@ -222,12 +221,6 @@
     void organizationId;
     void permissions.join("|");
     void reload().catch(() => { error = "Could not load all workspace data."; });
-  });
-
-  $effect(() => {
-    if (view === "connections" && !canConnect) view = "review";
-    if (view === "recordings" && !can("camera.view")) view = "review";
-    if (view === "reporting" && !can("analytics.view")) view = "review";
   });
 
   async function readEquipment<T>(resource: string) {
@@ -398,27 +391,18 @@
   }
 </script>
 
-<section class="flex flex-col gap-6 sm:gap-8">
-  <div class="flex min-w-0 flex-col gap-x-6 border-b border-line lg:flex-row lg:justify-between">
-    <nav class="flex min-w-0 flex-wrap gap-x-4 sm:gap-x-7" aria-label="Workspace">
-      <button class="ui-tab" type="button" aria-current={view === "review" ? "page" : undefined} onclick={() => (view = "review")}>Review</button>
-      <button class="ui-tab" type="button" aria-current={view === "activity" ? "page" : undefined} onclick={() => (view = "activity")}>Activity</button>
-      {#if can("camera.view")}
-        <button class="ui-tab" type="button" aria-current={view === "recordings" ? "page" : undefined} onclick={() => (view = "recordings")}>Recordings</button>
-      {/if}
-      {#if canConnect}
-        <button class="ui-tab" type="button" aria-current={view === "connections" ? "page" : undefined} onclick={() => (view = "connections")}>Connections</button>
-      {/if}
-      {#if can("analytics.view")}
-        <button class="ui-tab" type="button" aria-current={view === "reporting" ? "page" : undefined} onclick={() => (view = "reporting")}>Reporting chat</button>
-      {/if}
-      <button class="ui-tab" type="button" aria-current={view === "setup" ? "page" : undefined} onclick={() => (view = "setup")}>Setup</button>
-    </nav>
-    <div class="border-t border-line py-2 lg:border-0">
-      {@render organizationPicker()}
-    </div>
-  </div>
+{#snippet pageHeader(title: string)}
+  <header class="flex flex-wrap items-center justify-between gap-4">
+    <h1 class="ui-page-title">{title}</h1>
+    {#if can("camera.view") && can("camera.manage") && cameras.some((camera) => camera.status === "active")}
+      <button class="ui-button" type="button" onclick={() => { uploadRequested = true; view = "recordings"; }}>Upload recordings</button>
+    {:else if !loadingEquipment && !equipmentError && (can("location.manage") || can("camera.manage")) && !cameras.some((camera) => camera.status === "active")}
+      <button class="ui-button ui-button--primary" type="button" onclick={() => (view = "setup")}>Set up recording</button>
+    {/if}
+  </header>
+{/snippet}
 
+<section class="flex flex-col gap-6 sm:gap-8">
   {#if error}
     <p class="text-sm text-accent" role="alert">{error}</p>
   {/if}
@@ -434,14 +418,7 @@
   {/if}
 
   {#if view === "review"}
-    <header class="flex flex-wrap items-center justify-between gap-4">
-      <h1 class="ui-page-title">Review recording</h1>
-      {#if can("camera.view") && can("camera.manage") && cameras.some((camera) => camera.status === "active")}
-        <button class="ui-button" type="button" onclick={() => { uploadRequested = true; view = "recordings"; }}>Upload recordings</button>
-      {:else if !loadingEquipment && !equipmentError && (can("location.manage") || can("camera.manage")) && !cameras.some((camera) => camera.status === "active")}
-        <button class="ui-button ui-button--primary" type="button" onclick={() => (view = "setup")}>Set up recording</button>
-      {/if}
-    </header>
+    {@render pageHeader("Review recording")}
     <ProcessingDiagnostics {organizationId} bind:recordingId canProcess={can("pipeline.manage")} />
     {#if recordingId && can("event.view")}
       <details id="visit-review" class="ui-panel" bind:open={showResults}>
@@ -458,7 +435,7 @@
   {/if}
 
   {#if view === "activity"}
-  <h1 class="ui-page-title">Activity</h1>
+  {@render pageHeader("Activity")}
   {#if can("analytics.view")}
     {#key organizationId}<DailyReports {organizationId} />{/key}
   {/if}

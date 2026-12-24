@@ -1,7 +1,18 @@
 ---
 import "../styles/theme.css";
+import HelpPanel from "../components/app/HelpPanel.svelte";
+import SignOut from "../components/app/SignOut.svelte";
+import type { HelpTopicId } from "@/lib/help/topics";
 
-const { title = "Visitspan", wide = false } = Astro.props;
+type Props = {
+  title?: string;
+  wide?: boolean;
+  /** What the help icon explains. Content inside the page can name a closer topic with data-help. */
+  help: HelpTopicId;
+};
+
+const { title = "Visitspan", wide = false, help } = Astro.props;
+const onAccount = Astro.url.pathname === "/app/account";
 const email = Astro.locals.user?.email ?? "";
 ---
 
@@ -14,12 +25,18 @@ const email = Astro.locals.user?.email ?? "";
   <body>
     <a class="ui-button sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50" href="#main-content">Skip to content</a>
     <header class="border-b border-line bg-panel">
-      <div class="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 sm:px-6">
+      <div class="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-x-4 px-4 py-2 sm:px-6">
         <a class="ui-brand" href="/app">Visitspan</a>
-        <a href="/app/account" class="ui-link min-w-0 break-all text-sm">Account · {email}</a>
+        <div class="flex min-w-0 items-center gap-x-4 sm:gap-x-5">
+          <a href="/app/account" class="ui-tab min-w-0" title={email} aria-current={onAccount ? "page" : undefined}>
+            <span>Account</span><span class="hidden max-w-64 truncate font-normal sm:inline">{email}</span>
+          </a>
+          <SignOut client:load />
+          <HelpPanel client:load />
+        </div>
       </div>
     </header>
-    <main id="main-content" tabindex="-1" class:list={["mx-auto", wide ? "max-w-7xl px-4 pb-10 sm:px-6" : "max-w-5xl px-6 py-10"]}>
+    <main id="main-content" tabindex="-1" data-help={help} class:list={["mx-auto", wide ? "max-w-7xl px-4 pb-10 sm:px-6" : "max-w-5xl px-6 py-10"]}>
       <slot />
     </main>
   </body>

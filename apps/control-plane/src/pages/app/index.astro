@@ -1,17 +1,16 @@
 ---
 import AppLayout from "../../layouts/AppLayout.astro";
 import Workspace from "../../components/app/Workspace.svelte";
+import { readPlace } from "@/lib/navigation/views";
 
 if (!Astro.locals.user) {
   const query = new URLSearchParams({ next: Astro.url.pathname + Astro.url.search });
   return Astro.redirect(`/login?${query}`);
 }
 Astro.response.headers.set("cache-control", "private, no-store");
-const initialOrg = Astro.url.searchParams.get("org") ?? "";
-const initialRecording = Astro.url.searchParams.get("video") ?? "";
-const initialView = Astro.url.searchParams.get("view") ?? "";
+const initial = readPlace(Astro.url.searchParams);
 ---
 
-<AppLayout title="People flow · Visitspan" wide>
-  <Workspace client:load {initialOrg} {initialRecording} {initialView} />
+<AppLayout title="People flow · Visitspan" help="activity" wide>
+  <Workspace client:load {initial} />
 </AppLayout>
