@@ -263,4 +263,19 @@ test("a superadmin sets up a tenant, changes it and controls who gets in", async
     await submit(hotel, "Sign in", () => hotel.waitForURL("**/app", { timeout: 3_000 }));
     await expect(hotel.getByRole("link", { name: "Setup", exact: true })).toBeVisible();
   });
+
+  await test.step("they find those changes on the audit page", async () => {
+    await page.getByRole("link", { name: "All changes to or by this person" }).click();
+    await expect(page.getByRole("searchbox", { name: "Person" })).toHaveValue(manager.email);
+    const changes = page.getByRole("list", { name: "Changes" });
+    await page.getByRole("combobox", { name: "Action" }).selectOption("user.suspend");
+    await expect(changes.getByRole("listitem")).toHaveCount(1);
+    await changes.getByText("user.suspend").click();
+    await expect(changes.getByRole("row", { name: "suspendedAt" })).toBeVisible();
+    await page.getByRole("button", { name: "Clear" }).click();
+    await page.getByRole("searchbox", { name: "Tenant" }).fill("Lakeside");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(changes.getByText("role.assume")).toBeVisible();
+    await expect(changes.getByText("user.suspend")).toHaveCount(0);
+  });
 });

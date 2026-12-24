@@ -38,6 +38,7 @@ The services behind the platform pages are in `apps/control-plane/src/lib/module
 | `/app/admin/tenants/[orgId]` | Rename, change plan, suspend, deactivate or activate. Change member roles, end access, invite and revoke invitations. Assume a role. Recent audit entries |
 | `/app/admin/users` | Find an account. Suspend, reactivate, sign out everywhere, email a password reset, add or remove a superadmin |
 | `/app/admin/users/[userId]` | One person: tenants and teams, sign-ins, and changes to or by them. The same actions |
+| `/app/admin/audit` | Search the audit entries of every tenant and the platform by tenant, person, action and date |
 | `/app/admin/pricing` | Currencies, prices and plan cards. Stored in `systemConfig` under `pricing` |
 | `/app/admin/discounts` | Create discount codes, change their number of uses, turn them off |
 | `/app/admin/plans` | Public site files and launch checks |
@@ -45,6 +46,9 @@ The services behind the platform pages are in `apps/control-plane/src/lib/module
 Suspending an account sets `users.suspendedAt`, ends its sessions and stops the API keys and folder connections it created. A superadmin cannot be suspended.
 
 The Members view and the tenant page share `src/components/members/People.svelte`. A pending invitation can get a new link, which stops the old one and starts its 7 days again.
+
+The audit page shows before and after values only for what the platform manages, listed in `SHOWN_VALUES` in `src/lib/modules/admin/audit.ts`. For cameras, recordings, visits, people and anything new, it shows only the names of the fields, because workspace data needs an assumed role. Audit entries are never deleted automatically.
+
 Not built: deleting an organization or account.
 
 ## First workflow

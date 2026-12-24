@@ -110,6 +110,7 @@
   <section class="grid gap-3" aria-labelledby="tenant-activity">
     <h2 class="text-2xl" id="tenant-activity">Recent changes</h2>
     <ActivityList items={detail.activity} />
+    <a class="ui-link justify-self-start text-sm" href={`/app/admin/audit#${new URLSearchParams({ tenant: org.slug })}`}>All changes in this tenant</a>
   </section>
 {:else if !error}
   <p class="text-sm text-muted" role="status">Loading tenant…</p>
