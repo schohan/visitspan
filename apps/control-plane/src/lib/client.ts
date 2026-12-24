@@ -40,6 +40,13 @@ export const roleLabel = (id: string): string => allRoles.find((role) => role.id
 
 export const day = (value: string | null): string => (value ? new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" }) : "");
 
+/** What happened to the email for a new invitation, and what to do with its link. */
+export function inviteHint(emailed: string, person: string): string {
+  const link = "The link is shown once and works for 7 days.";
+  if (emailed === "sent") return `Emailed to ${person}. You can also copy this link and send it yourself. ${link}`;
+  return `${emailed === "off" ? "" : "The email could not be sent. "}Copy this link now and send it to ${person}. ${link}`;
+}
+
 /** The start of a day where the reader is, `add` days later. */
 export function startOfDay(date: string, add = 0): string {
   const [year = 0, month = 1, day = 1] = date.split("-").map(Number);

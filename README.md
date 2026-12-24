@@ -161,6 +161,8 @@ VISITSPAN_EMAIL_FROM=Visitspan <dev@visitspan.test>
 
 Use a staging inbox first. Check the bootstrap administrator address and ensure existing users can receive mail before requiring verification. An unverified user receives a fresh link after signing in with the correct password. Verification and password recovery links expire after one hour. The account page supports password changes and signing out even without mail.
 
+Invitations are emailed too. On the Members page an administrator can send a pending one again. When email is off or fails, they copy the link and send it themselves.
+
 In Connections, the verified connection owner can choose an alert interval and enable overdue emails. Every 15 minutes the control plane checks for missing uploads, rechecks access and sends one notice per gap. A new recording starts the next interval. Delivery failures retry on the next check. Daily traffic reports remain in Activity.
 
 Live checkout is unavailable. See the [hotel release review and Stripe sandbox guide](docs/hotel-launch.md) for test billing and release gates. Leave the placeholder flag on to hide sample prices. The admin page at `/app/admin/plans` shows readiness and checks configured plan limits.

@@ -46,7 +46,7 @@ The services behind the platform pages are in `apps/control-plane/src/lib/module
 
 Suspending an account sets `users.suspendedAt`, ends its sessions and stops the API keys and folder connections it created. A superadmin cannot be suspended.
 
-The Members view and the tenant page share `src/components/members/People.svelte`. A pending invitation can get a new link, which stops the old one and starts its 7 days again.
+The Members view and the tenant page share `src/components/members/People.svelte`. A pending invitation can be emailed again with the same link, or get a new link, which stops the old one. Both start its 7 days again.
 
 The audit page shows before and after values only for what the platform manages, listed in `SHOWN_VALUES` in `src/lib/modules/admin/audit.ts`. For cameras, recordings, visits, people and anything new, it shows only the names of the fields, because workspace data needs an assumed role. Audit entries are never deleted automatically.
 
@@ -107,4 +107,4 @@ The organization starts with one seat and one default team named General.
 - A second queue waits. `processingJobs` is the queue. The Python worker claims it. No Redis or BullMQ until that claim is the measured bottleneck. The Node worker entry connects, finds no job, and exits.
 - Payments ship as a stub. Creating an organization creates a billing account. `enableBillingCheckout` stays off. `POST /api/orgs/[orgId]/billing/checkout` returns 403 `BILLING_CHECKOUT_DISABLED`. No Stripe SDK.
 
-Until an email provider exists, invite creation returns the accept path to the inviter. Development logs may include that link. Production logs must not include the token.
+Creating an invitation emails its link and also returns it to the inviter once, because email can be off or fail. An organization can send 50 invitation emails a day, counted in memory. Logs and audit entries never include the link.

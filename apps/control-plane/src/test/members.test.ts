@@ -1,11 +1,11 @@
 import { ObjectId } from "mongodb";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getAuth } from "@/lib/auth";
 import { getMongoDb } from "@/lib/db-config";
 import { resetRateLimiter } from "@/lib/middleware/rate-limit";
 import { exportAccount } from "@/lib/modules/account/export";
 import { getUser } from "@/lib/modules/admin/users";
-import { acceptInvite, createInvite, listInvites, replaceInvite } from "@/lib/modules/invite/service";
+import { acceptInvite, createInvite, listInvites, replaceInvite, resendInvite } from "@/lib/modules/invite/service";
 import { changeMembership, listMemberships } from "@/lib/modules/membership/service";
 import { adminCookie, cookieFor, freshOrg, jsonRequest } from "@/test/helpers";
 
@@ -34,7 +34,26 @@ async function join(org: Org, role: string, teamId?: string) {
   return { email, cookie, id: membership.id as string };
 }
 
-afterEach(() => resetRateLimiter());
+const resend = (cookie: string, org: string, id: string) => resendInvite(jsonRequest(`${base}/orgs/${org}/invites/${id}/email`, cookie, "POST"), org, id);
+
+/** Catches what would be sent. `answer` is the mail server's. */
+function catchMail(answer = 200) {
+  const mail: { to: string[]; subject: string; text: string }[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    mail.push(JSON.parse(String(init.body)));
+    return Response.json({}, { status: answer });
+  });
+  vi.stubEnv("VISITSPAN_EMAIL_ENABLED", "true");
+  vi.stubEnv("VISITSPAN_EMAIL_API_URL", "http://mail.test");
+  vi.stubEnv("VISITSPAN_EMAIL_FROM", "test@visitspan.test");
+  return mail;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  resetRateLimiter();
+});
 
 describe("members", () => {
   it("are listed with their names, roles and teams, in pages, without removed ones", async () => {
@@ -101,6 +120,84 @@ describe("invitations", () => {
     const audit = await (await getMongoDb()).collection("auditLogs").findOne({ action: "invite.replace_link", resourceId: waiting.id });
     expect(audit).toMatchObject({ after: { email: waiting.email, role: "viewer" } });
     expect(JSON.stringify(audit)).not.toContain(token);
+  });
+});
+
+describe("invitation emails", () => {
+  const linkIn = (text: string) => new URL(/http\S+/.exec(text)![0]).searchParams.get("token");
+
+  it("go out with a new invitation, and again on request with the same link", async () => {
+    const org = await freshOrg("postal");
+    const mail = catchMail();
+    const waiting = await invite(org, "viewer");
+    expect(mail).toMatchObject([{ to: [waiting.email], subject: "Join postal on Visitspan" }]);
+    expect(linkIn(mail[0]!.text)).toBe(waiting.token);
+
+    const rows = (await getMongoDb()).collection("invites");
+    await rows.updateOne({ _id: new ObjectId(waiting.id) }, { $set: { expiresAt: new Date(Date.now() + 60_000) } });
+    const again = await resend(org.cookie, org.orgId, waiting.id);
+    expect(again.status).toBe(200);
+    expect(await again.text()).not.toContain(waiting.token);
+    expect(linkIn(mail[1]!.text)).toBe(waiting.token);
+    expect((await rows.findOne({ _id: new ObjectId(waiting.id) }))!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+    const audit = await (await getMongoDb()).collection("auditLogs").findOne({ action: "invite.resend", resourceId: waiting.id });
+    expect(audit).toMatchObject({ after: { email: waiting.email, role: "viewer" } });
+    expect(JSON.stringify(audit)).not.toContain(waiting.token);
+
+    // A second click does not send a third email.
+    expect((await resend(org.cookie, org.orgId, waiting.id)).status).toBe(429);
+    expect(mail).toHaveLength(2);
+  });
+
+  it("are sent again only by someone who manages this organization's members, while the invitation is pending", async () => {
+    const org = await freshOrg("careful");
+    const other = await freshOrg("outsider");
+    const lead = await join(org, "team_admin", org.teamId);
+    const waiting = await invite(org, "viewer");
+    const mail = catchMail();
+    expect((await resend(lead.cookie, org.orgId, waiting.id)).status).toBe(403);
+    expect((await resend(other.cookie, org.orgId, waiting.id)).status).toBe(403);
+    expect((await resend(other.cookie, other.orgId, waiting.id)).status).toBe(404);
+    await (await getMongoDb()).collection("invites").updateOne({ _id: new ObjectId(waiting.id) }, { $set: { acceptedAt: new Date() } });
+    expect((await resend(org.cookie, org.orgId, waiting.id)).status).toBe(404);
+    expect(mail).toEqual([]);
+  });
+
+  it("can fail or be off without losing the invitation", async () => {
+    const org = await freshOrg("offline");
+    const create = async (email: string) => {
+      const response = await createInvite(jsonRequest(`${base}/orgs/${org.orgId}/invites`, org.cookie, "POST", { email, role: "viewer" }), org.orgId);
+      expect(response.status).toBe(201);
+      return (await response.json()).invite;
+    };
+    const off = await create("off@visitspan.test");
+    expect(off).toMatchObject({ emailed: "off", acceptPath: expect.any(String) });
+    expect((await resend(org.cookie, org.orgId, off.id)).status).toBe(409);
+    expect((await (await invites(org.cookie, org.orgId)).json()).canEmail).toBe(false);
+
+    catchMail(500);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failed = await create("failed@visitspan.test");
+    expect(failed).toMatchObject({ emailed: "failed", acceptPath: expect.any(String) });
+    expect((await resend(org.cookie, org.orgId, failed.id)).status).toBe(502);
+    expect(JSON.stringify(errors.mock.calls)).not.toContain(tokenOf(failed.acceptPath));
+    errors.mockRestore();
+    expect((await (await invites(org.cookie, org.orgId)).json()).canEmail).toBe(true);
+  });
+
+  it("stop at the organization's daily limit", async () => {
+    vi.stubEnv("RATE_LIMIT_PER_WINDOW", "600");
+    const org = await freshOrg("eager");
+    const mail = catchMail();
+    let last = "";
+    for (let index = 0; index < 51; index += 1) {
+      const response = await createInvite(jsonRequest(`${base}/orgs/${org.orgId}/invites`, org.cookie, "POST", { email: `guest${index}@visitspan.test` }), org.orgId);
+      const { invite: made } = await response.json();
+      last = made.emailed;
+      await (await getMongoDb()).collection("invites").deleteOne({ _id: new ObjectId(made.id as string) });
+    }
+    expect(last).toBe("limited");
+    expect(mail).toHaveLength(50);
   });
 });
 

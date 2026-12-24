@@ -1,6 +1,7 @@
 import type { Db, Filter } from "mongodb";
 import { ObjectId } from "mongodb";
 import { HttpError, json } from "@/lib/errors";
+import { emailEnabled } from "@/lib/mail";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
 import { assumedRole, requireSuperadmin, withRequest } from "@/lib/middleware/tenant";
 import { billingFor, countActiveSeats, isPlan } from "@/lib/modules/billing/seats";
@@ -72,6 +73,7 @@ export function getTenant(request: Request, orgIdParam: string): Promise<Respons
       teams: teams.map((team) => ({ id: team._id.toHexString(), name: team.name })),
       members: await describeMembers(ctx.db, org._id, memberships),
       invites,
+      canEmail: emailEnabled(),
       activity: await describeActivity(ctx.db, activity),
     });
   });

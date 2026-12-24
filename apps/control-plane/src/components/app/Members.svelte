@@ -14,6 +14,7 @@
   let nextCursor = $state<string | null>(null);
   let invites = $state<Invite[]>([]);
   let offered = $state<string[]>([]);
+  let canEmail = $state(false);
   let teams = $state<Team[]>([]);
   let teamName = $state("");
   let loading = $state(true);
@@ -37,7 +38,7 @@
   async function load(atLeast = members.length) {
     await Promise.all([
       can("member.manage") ? loadMembers(atLeast) : null,
-      can("member.invite") ? call<{ items: Invite[]; roles: string[] }>(`${base}/invites`).then((body) => { invites = body.items; offered = body.roles; }) : null,
+      can("member.invite") ? call<{ items: Invite[]; roles: string[]; canEmail: boolean }>(`${base}/invites`).then((body) => { invites = body.items; offered = body.roles; canEmail = body.canEmail; }) : null,
       can("team.view") ? call<{ items: Team[] }>(`${base}/teams?limit=50`).then((body) => { teams = body.items; }) : null,
     ]);
   }
@@ -72,7 +73,7 @@
 {#if loading}
   <p class="text-sm text-muted" role="status">Loading members…</p>
 {:else}
-  <People {organizationId} {members} {invites} {teams} {offered} {self} canManage={can("member.manage")} canInvite={can("member.invite")} changed={() => load()} />
+  <People {organizationId} {members} {invites} {teams} {offered} {self} canManage={can("member.manage")} canInvite={can("member.invite")} {canEmail} changed={() => load()} />
   {#if nextCursor}<button class="ui-button justify-self-start self-start" type="button" disabled={busy} onclick={more}>Show more people</button>{/if}
 
   <section class="grid gap-3" aria-labelledby="teams-heading">
