@@ -16,6 +16,7 @@ export default defineConfig({
     maxWorkers: 4,
     hookTimeout: 120000,
     testTimeout: 30000,
+    globalSetup: ["./src/test/mongodb.ts"],
     setupFiles: ["./src/test/setup.ts"],
   },
 });
