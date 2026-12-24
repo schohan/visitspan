@@ -5,8 +5,8 @@
     "description": "Visitspan turns the CCTV recordings you already have into entry and exit counts, visit durations, and occupancy reports."
   },
   "contact": {
-    "email": "hello@visitspan.example",
-    "salesEmail": "sales@visitspan.example"
+    "email": "hello@visitspan.com",
+    "salesEmail": "sales@visitspan.com"
   },
   "hero": {
     "eyebrow": "Hotel entrance analytics",

@@ -43,8 +43,12 @@ async function createAuth() {
       requireEmailVerification: mail,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: mail ? async ({ user, url }) => {
-        await sendMail(user.email, "Reset your Visitspan password",
-          `Choose a new password within one hour.\n\n${url}\n\nIf you did not request this change, ignore this message.`);
+        await sendMail(user.email, "Reset your Visitspan password", {
+          heading: "Reset your password",
+          body: "Choose a new password for your Visitspan account. This link works for one hour.",
+          action: { label: "Choose a new password", url },
+          note: "If you did not ask for this, ignore this email. Your password stays the same.",
+        });
       } : undefined,
       resetPasswordTokenExpiresIn: 3600,
     },
@@ -54,8 +58,12 @@ async function createAuth() {
       autoSignInAfterVerification: true,
       expiresIn: 3600,
       async sendVerificationEmail({ user, url }) {
-        await sendMail(user.email, "Verify your Visitspan email",
-          `Confirm your email address within one hour to open your workspace.\n\n${url}\n\nIf you didn’t create a Visitspan account, ignore this message.`);
+        await sendMail(user.email, "Verify your Visitspan email", {
+          heading: "Confirm your email address",
+          body: "Confirm this address to open your Visitspan workspace. This link works for one hour.",
+          action: { label: "Confirm email address", url },
+          note: "If you did not create a Visitspan account, ignore this email.",
+        });
       },
     } : undefined,
     user: {

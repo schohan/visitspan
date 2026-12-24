@@ -162,6 +162,8 @@ async function verifiedOwner(db: Db, id: ObjectId) {
   return account ? user : null;
 }
 
+const mailTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" });
+
 export async function deliverUploadAlerts(db: Db, organizationId: ObjectId, now: Date) {
   if (!emailEnabled()) return;
   const store = connections(db);
@@ -179,9 +181,12 @@ export async function deliverUploadAlerts(db: Db, organizationId: ObjectId, now:
         lastUpload: link.lastUpload ?? { $exists: false }, mailedFor: { $ne: since } };
       if (!await store.findOne(key)) continue;
       const url = mailConfig().origin + "/app?org=" + organizationId + "&view=connections";
-      await sendMail(owner.email, "Visitspan recording overdue",
-        `Connection ${link._id.toHexString().slice(-6)} has received no new recording since ${since.toISOString()}. Check the recorder schedule and sync client.\n\n${url}\n\nTurn off email alerts in Connections.`,
-        "overdue-" + link._id + "-" + since.getTime());
+      await sendMail(owner.email, "Visitspan recording overdue", {
+        heading: "A recording is overdue",
+        body: `Connection ${link._id.toHexString().slice(-6)} has received no new recording since ${mailTime.format(since)} UTC. Check the recorder schedule and sync client.`,
+        action: { label: "View connections", url },
+        note: "You can turn off these email alerts in Connections.",
+      }, "overdue-" + link._id + "-" + since.getTime());
       await store.updateOne(key, { $set: { mailedFor: since } });
     } catch (error) {
       if (!(error instanceof HttpError && error.status === 403)) {

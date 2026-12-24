@@ -1,3 +1,4 @@
+import { mailHtml, mailText, type MailContent } from "@/lib/mail-template";
 import { emailApiProblem, settings } from "@/lib/settings";
 
 export function emailEnabled() {
@@ -14,7 +15,7 @@ export function mailConfig() {
   return { api, key, from, origin: new URL(origin).origin };
 }
 
-export async function sendMail(to: string, subject: string, text: string, idempotencyKey?: string) {
+export async function sendMail(to: string, subject: string, content: MailContent, idempotencyKey?: string) {
   const { api, key, from } = mailConfig();
   const response = await fetch(api + "/emails", {
     method: "POST",
@@ -25,7 +26,7 @@ export async function sendMail(to: string, subject: string, text: string, idempo
       "content-type": "application/json",
       ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
     },
-    body: JSON.stringify({ from, to: [to], subject, text }),
+    body: JSON.stringify({ from, to: [to], subject, text: mailText(content), html: mailHtml(to, content) }),
   });
   if (!response.ok) throw new Error("Mail provider rejected delivery");
 }
