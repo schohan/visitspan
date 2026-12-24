@@ -96,7 +96,10 @@ const inWorkspace = Astro.url.pathname === "/app";
       toggle?.addEventListener("click", () => show(!nav?.hasAttribute("data-open")));
       backdrop?.addEventListener("click", () => show(false));
       nav?.addEventListener("click", (event) => {
-        if (event.target instanceof Element && event.target.closest("a")) show(false);
+        if (!(event.target instanceof Element && event.target.closest("a"))) return;
+        show(false);
+        // The pointer still rests on the link, so hover alone would keep the panel over the chosen page.
+        nav.setAttribute("data-dismissed", "");
       });
       document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape" || !nav?.hasAttribute("data-open")) return;
@@ -119,7 +122,7 @@ const inWorkspace = Astro.url.pathname === "/app";
       });
       labelPin();
 
-      // Escape closes the labels that hover or focus opened, until the pointer or focus comes back.
+      // Escape also closes the labels that hover or focus opened, until the pointer or focus comes back.
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") nav?.setAttribute("data-dismissed", "");
       });

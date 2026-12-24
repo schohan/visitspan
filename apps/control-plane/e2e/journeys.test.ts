@@ -137,6 +137,18 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     await hotel.unrouteAll({ behavior: "wait" });
   });
 
+  await test.step("the sidebar uncovers the page once a view is chosen", async () => {
+    const width = (pixels: number) =>
+      expect.poll(async () => Math.round((await hotel.locator(".app-nav-panel").boundingBox())!.width), { timeout: 5_000 }).toBe(pixels);
+    const setup = hotel.getByRole("link", { name: "Setup", exact: true });
+    await hotel.getByRole("heading", { level: 1 }).hover();
+    await setup.hover();
+    await width(240);
+    await setup.click();
+    // The pointer still rests on the link.
+    await width(68);
+  });
+
   await test.step("they add a property and a camera", async () => {
     await hotel.getByLabel("Location name").fill("Harbour Hotel Lobby");
     await hotel.getByRole("button", { name: "Save location" }).click();
