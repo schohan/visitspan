@@ -97,7 +97,7 @@ export function createOrganization(request: Request): Promise<Response> {
     }
 
     let membership: MembershipDoc | null = null;
-    let invite: { id: string; acceptPath: string } | null = null;
+    let invite: Awaited<ReturnType<typeof createInviteForNewAdmin>> | null = null;
     const orgAdmin = await ctx.db.collection("roles").findOne({ name: "org_admin" });
     if (!orgAdmin) throw new HttpError(500, "org_admin role is missing", "ROLE_NOT_FOUND");
     if (adminUser) {
@@ -117,6 +117,7 @@ export function createOrganization(request: Request): Promise<Response> {
     } else {
       invite = await createInviteForNewAdmin(ctx.db, {
         organizationId: orgId,
+        organization: name,
         email: adminEmail,
         roleId: orgAdmin._id,
         createdBy: actor.userId,

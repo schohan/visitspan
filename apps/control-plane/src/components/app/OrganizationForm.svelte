@@ -4,7 +4,7 @@
   type Created = {
     organization: { id: string; name: string; slug: string };
     membership: { userId: string } | null;
-    invite: { acceptPath: string } | null;
+    invite: { acceptPath: string; emailed: string } | null;
   };
 
   let { superadmin, requiresAnotherAdmin, oncreated, oncancel }: {

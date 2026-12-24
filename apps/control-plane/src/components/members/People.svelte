@@ -10,10 +10,10 @@
   import { untrack } from "svelte";
   import Badge from "../ui/Badge.svelte";
   import CopyLink from "../ui/CopyLink.svelte";
-  import { allRoles, call, day, messageOf, roleLabel, roles } from "@/lib/client";
+  import { allRoles, call, day, inviteHint, messageOf, roleLabel, roles } from "@/lib/client";
 
   let {
-    organizationId, members, invites, teams, offered, startRole = "org_member", canManage, canInvite, locked = false, self = "", userLinks = false, changed,
+    organizationId, members, invites, teams, offered, startRole = "org_member", canManage, canInvite, canEmail, locked = false, self = "", userLinks = false, changed,
   }: {
     organizationId: string;
     members: Member[];
@@ -24,6 +24,8 @@
     startRole?: string;
     canManage: boolean;
     canInvite: boolean;
+    /** Whether this server sends email. */
+    canEmail: boolean;
     /** Shows everything, but allows no changes. */
     locked?: boolean;
     /** The signed-in person, when they are one of the members. */
@@ -39,7 +41,7 @@
   let email = $state("");
   let chosenRole = $state(untrack(() => startRole));
   let team = $state("");
-  let link = $state<{ email: string; path: string } | null>(null);
+  let link = $state<{ email: string; path: string; hint: string } | null>(null);
   let busy = $state(false);
   let notice = $state("");
   let error = $state("");
@@ -74,8 +76,8 @@
     event.preventDefault();
     void run(`Invitation created for ${email}.`, async () => {
       const body = { email, role, ...(teamRoles.includes(role) ? { teamId } : {}) };
-      const result = await call<{ invite: { email: string; acceptPath: string } }>(`${base}/invites`, { method: "POST", body });
-      link = { email: result.invite.email, path: result.invite.acceptPath };
+      const result = await call<{ invite: { email: string; acceptPath: string; emailed: string } }>(`${base}/invites`, { method: "POST", body });
+      link = { email: result.invite.email, path: result.invite.acceptPath, hint: inviteHint(result.invite.emailed, "that person") };
       email = "";
     });
   }
@@ -84,7 +86,7 @@
     if (!confirm(`Make a new link for ${item.email}? The old link stops working.`)) return;
     void run(`New link made for ${item.email}. The old one no longer works.`, async () => {
       const result = await call<{ invite: { acceptPath: string } }>(`${base}/invites/${item.id}`, { method: "POST" });
-      link = { email: item.email, path: result.invite.acceptPath };
+      link = { email: item.email, path: result.invite.acceptPath, hint: inviteHint("off", "that person") };
     });
   }
 
@@ -109,7 +111,7 @@
 
 {#if notice}<p class="text-sm" role="status">{notice}</p>{/if}
 {#if error}<p class="text-sm text-accent" role="alert">{error}</p>{/if}
-{#if link}<CopyLink label={`Invite link for ${link.email}`} hint="Copy this link now and send it to that person. It is shown once and works for 7 days." path={link.path} />{/if}
+{#if link}<CopyLink label={`Invite link for ${link.email}`} hint={link.hint} path={link.path} />{/if}
 
 {#if canManage}
   <section class="grid gap-3" aria-labelledby="people-heading">
@@ -183,7 +185,11 @@
         <li class="ui-panel flex flex-wrap items-center justify-between gap-x-4 px-4 py-2 text-sm">
           <span class="min-w-0 break-words">{item.email} · {roleLabel(item.role)}{item.team === null ? "" : `, ${item.team}`} · Expires {day(item.expiresAt)}</span>
           {#if canManage}
-            <span class="flex gap-x-4">
+            <span class="flex flex-wrap gap-x-4">
+              {#if canEmail}
+                <button class="ui-link" type="button" aria-label={`Resend email to ${item.email}`} disabled={off}
+                  onclick={() => run(`Invitation emailed to ${item.email}. It works for 7 more days.`, () => call(`${base}/invites/${item.id}/email`, { method: "POST" }))}>Resend email</button>
+              {/if}
               <button class="ui-link" type="button" aria-label={`Replace link for ${item.email}`} disabled={off} onclick={() => replaceLink(item)}>Replace link</button>
               <button class="ui-link" type="button" aria-label={`Revoke invitation for ${item.email}`} disabled={off}
                 onclick={() => run("Invitation revoked. Its link no longer works.", () => call(`${base}/invites/${item.id}`, { method: "DELETE" }))}>Revoke</button>

@@ -209,7 +209,8 @@ const topics = {
         title: "On this page",
         items: [
           { term: "Role", text: "decides what a person can see and change. A new role applies at once, and one administrator always stays." },
-          { term: "Create invitation", text: "makes a link for one email address. Share it yourself. It is shown once and works for 7 days." },
+          { term: "Create invitation", text: "emails a link to one address. The link also appears here once, so you can send it yourself. It works for 7 days." },
+          { term: "Resend email", text: "sends the same link again and starts its 7 days again. It is missing when this server does not send email." },
           { term: "Replace link", text: "makes a new link when the first is lost or about to expire. The old one stops working." },
           { term: "Deactivate", text: "stops someone’s access. You can reactivate them later." },
           { term: "Remove", text: "takes them off this list. They need a new invitation to come back." },
@@ -247,7 +248,7 @@ const topics = {
         items: [
           { term: "Organization name", text: "your hotel or group name. Add each property as a location afterwards." },
           { term: "Organization ID", text: "a short, unique name made of lowercase letters, numbers and hyphens." },
-          { term: "Administrator email", text: "shown to platform administrators only. That person gets an invite link, which you share with them." },
+          { term: "Administrator email", text: "shown to platform administrators only. That person is emailed an invite link, which you can also copy." },
           { term: "Plan", text: "shown to platform administrators only. It sets how many people and teams the organization can have." },
         ],
       },
@@ -314,7 +315,7 @@ const topics = {
         steps: [
           "Select New tenant and enter the hotel or group name.",
           "Enter the email of the person who will run it, and choose a plan.",
-          "Copy the invite link and send it to them yourself. It is shown once and works for 7 days.",
+          "They get an email with an invite link. You can also copy the link. It is shown once and works for 7 days.",
         ],
       },
       {
@@ -351,7 +352,7 @@ const topics = {
         items: [
           { term: "Role", text: "takes effect at once. A tenant always keeps at least one administrator." },
           { term: "Deactivate or Remove", text: "ends access to this tenant only. To block the whole account, use Users." },
-          { term: "Invitations", text: "lost the link? Select Replace link. The old link stops working." },
+          { term: "Invitations", text: "Resend email sends the same link again. Replace link makes a new one, and the old link stops working." },
           { text: "While you act with a role in this tenant, exit it before you change people here." },
         ],
       },

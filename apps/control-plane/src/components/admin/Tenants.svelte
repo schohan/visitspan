@@ -3,11 +3,11 @@
   import OrganizationForm from "../app/OrganizationForm.svelte";
   import Badge from "../ui/Badge.svelte";
   import CopyLink from "../ui/CopyLink.svelte";
-  import { call, day, messageOf } from "@/lib/client";
+  import { call, day, inviteHint, messageOf } from "@/lib/client";
 
   type Tenant = { id: string; name: string; slug: string; plan: string; status: string; createdAt: string; seats: number; maxSeats: number };
   type Page = { items: Tenant[]; nextCursor: string | null };
-  type Created = { organization: { id: string; name: string }; invite: { acceptPath: string } | null };
+  type Created = { organization: { id: string; name: string }; invite: { acceptPath: string; emailed: string } | null };
 
   let items = $state<Tenant[]>([]);
   let nextCursor = $state<string | null>(null);
@@ -66,7 +66,7 @@
     <div class="grid gap-3" role="status">
       <p>{created.organization.name} is ready. <a class="ui-link" href={`/app/admin/tenants/${created.organization.id}`}>Open tenant</a></p>
       {#if created.invite}
-        <CopyLink label="Administrator invite link" hint="Copy this link now and send it to the administrator. It is shown once and works for 7 days." path={created.invite.acceptPath} />
+        <CopyLink label="Administrator invite link" hint={inviteHint(created.invite.emailed, "the administrator")} path={created.invite.acceptPath} />
       {:else}
         <p class="text-sm text-muted">The administrator already had an account, so they can open it now.</p>
       {/if}

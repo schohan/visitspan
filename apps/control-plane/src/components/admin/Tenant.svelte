@@ -12,6 +12,7 @@
     billing: { limits: { maxSeats: number; maxTeams: number }; seats: number; teams: number; managedByStripe: boolean };
     members: Member[];
     invites: Invite[];
+    canEmail: boolean;
     teams: Team[];
     activity: Activity[];
   };
@@ -105,7 +106,7 @@
   {#if !active}<p class="text-sm text-muted">Activate this tenant to change its people or invitations.</p>
   {:else if !canManage}<p class="text-sm text-muted">You are acting as {roleLabel(detail.assumedRole ?? "")} here. Exit that role to change people or invitations on this page.</p>{/if}
   <People organizationId={org.id} members={detail.members} invites={detail.invites} teams={detail.teams} offered={allRoles.map((item) => item.id)}
-    startRole="org_admin" canManage canInvite locked={!canManage} userLinks changed={load} />
+    startRole="org_admin" canManage canInvite canEmail={detail.canEmail} locked={!canManage} userLinks changed={load} />
 
   <section class="grid gap-3" aria-labelledby="tenant-activity">
     <h2 class="text-2xl" id="tenant-activity">Recent changes</h2>
