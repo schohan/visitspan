@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import PageHeader from "../ui/PageHeader.svelte";
 
   let { organizationId }: { organizationId: string } = $props();
   type Message = { id: number; from: "You" | "VisitSpan"; text: string };
@@ -102,11 +103,7 @@
   }
 </script>
 
-<header class="flex flex-wrap items-start justify-between gap-4">
-  <div>
-    <h1 class="ui-page-title">Reporting chat</h1>
-    <p class="mt-2 text-sm text-muted">Ask about entries, exits, and how long completed visits lasted.</p>
-  </div>
+<PageHeader title="Reports" note="Ask about entries, exits, and how long completed visits lasted.">
   <label class="grid gap-1 text-sm font-medium text-muted">
     Reporting timezone
     <select class="ui-field max-w-full" value={timezone} onchange={(event) => setTimezone(event.currentTarget.value)} disabled={pending}>
@@ -115,7 +112,7 @@
       {/each}
     </select>
   </label>
-</header>
+</PageHeader>
 
 <div class={link?.enabled || linkError ? "grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]" : "grid min-w-0 max-w-3xl gap-5"}>
   <section class="ui-panel min-w-0 overflow-hidden" aria-label="Reporting conversation">

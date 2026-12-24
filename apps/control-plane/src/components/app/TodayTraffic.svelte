@@ -1,4 +1,6 @@
 <script lang="ts">
+  import NumberCard from "../ui/NumberCard.svelte";
+  import Skeleton from "../ui/Skeleton.svelte";
   import type { measureTraffic } from "@/lib/modules/premises/traffic";
 
   type Location = { id: string; name: string };
@@ -41,27 +43,16 @@
 <section class="grid gap-3" aria-labelledby="today-heading">
   <h2 id="today-heading" class="text-2xl">Today so far</h2>
   {#if loading}
-    <p class="text-sm text-muted" role="status">Loading today’s traffic…</p>
+    <Skeleton label="Loading today’s traffic" rows={2} />
   {/if}
   {#each rows as { location, traffic } (location.id)}
     <article class="ui-panel grid gap-3 p-4 sm:p-5" aria-label={`${location.name} today`}>
       <h3 class="font-semibold">{location.name}</h3>
       {#if traffic}
         <dl class="grid grid-cols-3 gap-3">
-          <div>
-            <dt class="text-sm text-muted">Entered</dt>
-            <dd class="text-3xl tabular-nums">{traffic.entries ?? "—"}</dd>
-          </div>
-          <div>
-            <dt class="text-sm text-muted">Exited</dt>
-            <dd class="text-3xl tabular-nums">{traffic.exits ?? "—"}</dd>
-          </div>
-          <div>
-            <dt class="text-sm text-muted">People inside</dt>
-            <dd class="text-3xl tabular-nums">
-              {#if traffic.inside.count === null}—{:else}{#if traffic.inside.atLeast}<span class="text-base">at least</span>{" "}{/if}{traffic.inside.count}{/if}
-            </dd>
-          </div>
+          <NumberCard label="Entered" value={traffic.entries} />
+          <NumberCard label="Exited" value={traffic.exits} />
+          <NumberCard label="People inside" value={traffic.inside.count} prefix={traffic.inside.count !== null && traffic.inside.atLeast ? "at least" : ""} />
         </dl>
         <p class="text-sm text-muted">
           People inside: {insideNote(traffic)}.

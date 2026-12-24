@@ -9,12 +9,12 @@
   // 24 by 24 outlines.
   const icons: Record<string, string> = {
     start: "M12 5v14M5 12h14",
-    activity: "M5 20v-7M12 20V5M19 20V10M3 20h18",
+    dashboard: "M5 20v-7M12 20V5M19 20V10M3 20h18",
     recordings: "M3 7h12v10H3zM15 11l6-3v8l-6-3",
-    review: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 100 6 3 3 0 000-6z",
-    reporting: "M4 5h16v11H9l-5 4z",
-    setup: "M5 21V4h14v17M3 21h18M9 8h1M14 8h1M9 12h1M14 12h1M10 21v-4h4v4",
-    connections: "M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2zM12 16v-5M9.5 13l2.5-2.5 2.5 2.5",
+    reports: "M4 5h16v11H9l-5 4z",
+    locations: "M12 21s7-6 7-11.5a7 7 0 10-14 0C5 15 12 21 12 21zM12 12a2.5 2.5 0 100-5 2.5 2.5 0 000 5z",
+    organization: "M5 21V4h14v17M3 21h18M9 8h1M14 8h1M9 12h1M14 12h1M10 21v-4h4v4",
+    sync: "M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2zM12 16v-5M9.5 13l2.5-2.5 2.5 2.5",
     members: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20a6.5 6.5 0 0113 0M16 4.3a3.5 3.5 0 010 6.4M18 14.2a6.5 6.5 0 013.5 5.8",
     billing: "M3 6h18v12H3zM3 10h18M7 15h3",
     tenants: "M3 21h18M5 21V8l7-4v17M12 9h7v12M8 10h1M8 14h1M15 13h1M15 17h1",
@@ -44,7 +44,7 @@
   const known = $derived(place.org !== "");
   const allowed = $derived(viewsFor(place.permissions));
 
-  function section(name: "workspace" | "organization"): Item[] {
+  function section(name: "workspace" | "settings"): Item[] {
     return allowed.filter((item) => item.section === name).map((item) => ({
       id: item.id, label: item.label, href: placeHref(place.org, item.id), current: place.view === item.id, view: item.id,
     }));
@@ -54,7 +54,7 @@
     { id: "workspace", label: "Workspace", items: known ? section("workspace")
       // A superadmin works from the platform pages until they assume a role.
       : initial.superadmin ? [] : [{ id: "start", label: "Get started", href: "/app", current: path === "/app" }] },
-    { id: "organization", label: "Organization", items: known ? section("organization") : [] },
+    { id: "settings", label: "Settings", items: known ? section("settings") : [] },
     { id: "platform", label: "Platform", items: initial.superadmin ? platform.map((page): Item => {
       const href = `/app/admin/${page.id}`;
       return { id: page.id, label: page.label, href, current: path === href || path.startsWith(`${href}/`) };

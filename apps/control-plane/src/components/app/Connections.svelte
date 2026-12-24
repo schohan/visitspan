@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Alert from "../ui/Alert.svelte";
+  import PageHeader from "../ui/PageHeader.svelte";
   import { launcherUrl } from "./launcher";
   import { onMount } from "svelte";
 
@@ -59,7 +61,7 @@
     if ([...current].some(id => !previous.has(id))) {
       try {
         new Notification("Visitspan · Check recording uploads", {
-          body: "Open Connections for details.", tag: "visitspan-" + organizationId
+          body: "Open Folder sync for details.", tag: "visitspan-" + organizationId
         });
       } catch {
         notificationError = "Desktop notifications unavailable. Workspace alerts remain active.";
@@ -115,21 +117,17 @@
 
 {#if !visible}
   {#if error}
-    <p role="status">Upload monitoring unavailable. <button class="ui-link" onclick={onopen}>Check connections</button></p>
+    <p role="status">Upload monitoring unavailable. <button class="ui-link" onclick={onopen}>Check folder sync</button></p>
   {:else if alerts.length}
     <aside role="status" class="ui-panel flex flex-wrap items-center justify-between gap-3 p-4">
       <p><strong>Recording delivery needs attention</strong> · {alerts.map(row => label(row.cameraId)).join(", ")}</p>
-      <button class="ui-link" onclick={onopen}>Check connections →</button>
+      <button class="ui-link" onclick={onopen}>Check folder sync →</button>
     </aside>
   {/if}
 {:else}
-<header class="flex flex-wrap items-center justify-between gap-3">
-  <div>
-    <h1 class="ui-page-title">Connections</h1>
-    <p class="mt-1 text-muted">Automatically send completed recordings from a hotel computer.</p>
-  </div>
+<PageHeader title="Folder sync" note="Send finished recordings from a computer at your site automatically.">
   <button class="ui-button" disabled={busy} onclick={() => update()}>Refresh</button>
-</header>
+</PageHeader>
 
 <section class="ui-panel grid gap-4 p-5 sm:p-6">
   <h2 class="text-2xl">Connect an export folder</h2>
@@ -163,7 +161,7 @@
     <button class="ui-button w-fit" onclick={onsetup}>Set up an active camera</button>
   {/if}
 </section>
-{#if error}<p role="alert">{error}</p>{/if}
+{#if error}<Alert>{error}</Alert>{/if}
 <div class="flex flex-wrap items-center justify-between gap-2">
   <h2 class="text-2xl">Folder activity</h2>
   <button class="ui-button" onclick={toggleDesktop}>{desktop ? "Disable desktop alerts" : "Enable desktop alerts"}</button>

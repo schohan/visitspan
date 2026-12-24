@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Alert from "../ui/Alert.svelte";
+  import PageHeader from "../ui/PageHeader.svelte";
+  import Skeleton from "../ui/Skeleton.svelte";
   import { onMount } from "svelte";
   import PricingPlans from "@/marketing/PricingPlans.svelte";
   import { call, messageOf } from "@/lib/client";
@@ -83,11 +86,10 @@
   });
 </script>
 
-<div class="flex items-center justify-between gap-3">
-  <h1 class="ui-page-title">Billing</h1>
+<PageHeader title="Billing">
   <button class="ui-link text-sm" type="button" disabled={busy} onclick={load}>Refresh</button>
-</div>
-{#if error}<p class="text-sm text-accent" role="alert">{error}</p>{/if}
+</PageHeader>
+{#if error}<Alert>{error}</Alert>{/if}
 {#if summary}
   <section class="ui-panel grid gap-3 p-5 sm:p-6" aria-labelledby="current-plan">
     <h2 id="current-plan" class="text-2xl">Current plan</h2>
@@ -141,5 +143,5 @@
     </section>
   {/if}
 {:else if busy}
-  <p role="status">Loading plan…</p>
+  <Skeleton label="Loading plan" />
 {/if}

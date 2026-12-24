@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import Alert from "../ui/Alert.svelte";
+  import PageHeader from "../ui/PageHeader.svelte";
   import DirectionCount from "./DirectionCount.svelte";
 
   type Camera = {
@@ -35,7 +37,6 @@
     organizationId,
     cameras,
     camerasLoaded,
-    recordingId,
     canUpload,
     canProcess,
     canReview,
@@ -50,7 +51,6 @@
     organizationId: string;
     cameras: Camera[];
     camerasLoaded: boolean;
-    recordingId: string;
     canUpload: boolean;
     canProcess: boolean;
     canReview: boolean;
@@ -332,11 +332,7 @@
 {/snippet}
 
 <section class="flex min-w-0 flex-col gap-5 sm:gap-6" aria-labelledby="recordings-heading">
-  <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-    <div class="space-y-1.5">
-      <h1 id="recordings-heading" class="ui-page-title" tabindex="-1">Recordings</h1>
-      <p class="text-base text-muted">Review camera footage and estimated entries and exits.</p>
-    </div>
+  <PageHeader id="recordings-heading" title="Recordings" note="Review camera footage and estimated entries and exits.">
     {#if canUpload && uploadCameras.length}
       <button class="ui-button ui-button--primary" type="button" bind:this={uploadTrigger} onclick={openUpload} disabled={busy !== ""}>
         <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -345,15 +341,15 @@
         Upload recordings
       </button>
     {/if}
-  </header>
+  </PageHeader>
 
-  {#if error}<p class="text-sm text-accent" role="alert">{error}</p>{/if}
-  {#if notice}<p class="rounded-lg bg-[var(--ui-accent-soft)] px-4 py-3 text-sm text-ink" role="status">{notice}</p>{/if}
+  {#if error}<Alert>{error}</Alert>{/if}
+  {#if notice}<Alert tone="info">{notice}</Alert>{/if}
 
   {#if canUpload && camerasLoaded && !uploadCameras.length}
     <div class="ui-panel flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
       <p class="text-sm text-muted">An active camera is required to upload recordings.</p>
-      {#if canSetUpCamera}<button class="ui-link py-2 text-sm" type="button" onclick={onsetup}>Go to setup</button>{/if}
+      {#if canSetUpCamera}<button class="ui-link py-2 text-sm" type="button" onclick={onsetup}>Add a camera</button>{/if}
     </div>
   {/if}
 
@@ -398,7 +394,7 @@
           <li
             id={`recording-${video.id}`}
             class="recording-grid recording-row px-4 py-4 sm:px-6"
-            data-highlighted={video.id === (highlighted || recordingId)}
+            data-highlighted={video.id === highlighted}
           >
             <div class="flex min-w-0 items-start gap-3">
               <span class="recording-icon grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--ui-surface-subtle)] text-muted">

@@ -2,6 +2,9 @@
   import { onMount } from "svelte";
   import People, { type Invite, type Member, type Team } from "../members/People.svelte";
   import { call, messageOf } from "@/lib/client";
+  import Alert from "../ui/Alert.svelte";
+  import PageHeader from "../ui/PageHeader.svelte";
+  import Skeleton from "../ui/Skeleton.svelte";
 
   let { organizationId, permissions, self }: { organizationId: string; permissions: string[]; /** The signed-in person's id. */ self: string } = $props();
 
@@ -68,17 +71,17 @@
   onMount(() => { load().catch((reason) => { error = messageOf(reason); }).finally(() => { loading = false; }); });
 </script>
 
-<h1 class="ui-page-title">Members</h1>
-{#if error}<p class="text-sm text-accent" role="alert">{error}</p>{/if}
+<PageHeader title="Members" />
+{#if error}<Alert>{error}</Alert>{/if}
 {#if loading}
-  <p class="text-sm text-muted" role="status">Loading members…</p>
+  <Skeleton label="Loading members" />
 {:else}
   <People {organizationId} {members} {invites} {teams} {offered} {self} canManage={can("member.manage")} canInvite={can("member.invite")} {canEmail} changed={() => load()} />
   {#if nextCursor}<button class="ui-button justify-self-start self-start" type="button" disabled={busy} onclick={more}>Show more people</button>{/if}
 
   <section class="grid gap-3" aria-labelledby="teams-heading">
     <h2 class="text-2xl" id="teams-heading">Teams</h2>
-    {#if teamError}<p class="text-sm text-accent" role="alert">{teamError}</p>{/if}
+    {#if teamError}<Alert>{teamError}</Alert>{/if}
     <ul class="grid gap-2">
       {#each teams as team (team.id)}<li class="ui-panel px-4 py-3 text-sm">{team.name}</li>{/each}
     </ul>

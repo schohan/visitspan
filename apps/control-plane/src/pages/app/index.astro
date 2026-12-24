@@ -11,6 +11,6 @@ Astro.response.headers.set("cache-control", "private, no-store");
 const initial = readPlace(Astro.url.searchParams);
 ---
 
-<AppLayout title="People flow · Visitspan" help="activity" wide>
+<AppLayout title="People flow · Visitspan" help="dashboard" wide>
   <Workspace client:load {initial} />
 </AppLayout>

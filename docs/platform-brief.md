@@ -62,7 +62,7 @@ Video processing. Astro creates the `videoFiles` and `processingJobs` documents.
 
 ## Traffic numbers
 
-`src/lib/modules/premises/traffic.ts` is the only place that counts entries and exits. Activity, the daily report, reporting chat and `GET /api/orgs/:orgId/analytics/traffic` all read it, so they agree. The route takes `locationId` and `period`, such as `today` or `from 2026-10-01 to 2026-10-07`, in the location's time zone.
+`src/lib/modules/premises/traffic.ts` is the only place that counts entries and exits. The Dashboard, the daily report, reporting chat and `GET /api/orgs/:orgId/analytics/traffic` all read it, so they agree. The route takes `locationId` and `period`, such as `today` or `from 2026-10-01 to 2026-10-07`, in the location's time zone.
 
 - Unknown is `null` with a reason, never 0.
 - Coverage compares processed footage with the location's opening hours, or the whole day if none are set.

@@ -1,6 +1,6 @@
 # UI overhaul plan
 
-Status: approved on 2026-12-24 with the default decisions. Phase 1 is built on the `fix/traffic-numbers` branch. The findings below describe the app before it.
+Status: approved on 2026-12-24 with the default decisions. Phases 1 and 2 are built. The findings below describe the app before it.
 
 Goal: a building or bus manager opens Visitspan and sees how many people came in, went out, are inside and how long they stay, next to the footage that proves it. Processing internals move to a superadmin page.
 
@@ -26,7 +26,6 @@ A new layout would only make these more visible, so they come first.
 - Activity has no chart, trend, comparison, date range or location filter. It shows a raw timestamp (`2026-12-24T22:36:40.666Z`).
 - The recording preview, the best part of the product, is third in the menu. It is surrounded by pipeline versions, track IDs, confidence, "IoU" and processing stages.
 - Setup mixes daily needs with a people registry, pipelines, and biometric and embedding retention.
-- The collapsed sidebar shows clipped text ("H…", "W..", "O..").
 - An empty account sees rows of zeros and five empty sections instead of one next step.
 - On a phone, the dashboard is a long stack of single-number cards.
 
@@ -56,7 +55,7 @@ A new layout would only make these more visible, so they come first.
 | Settings, by permission | Locations and cameras, Folder sync, Members, Billing, Organization |
 | Platform, superadmins | Existing pages, plus Video processing |
 
-Review becomes the preview on the Dashboard. Reporting chat moves into Reports. Old addresses such as `?view=review&video=…` keep working.
+Each recording has its own page under Recordings. The Dashboard gets its own preview. Reporting chat moves into Reports. Old addresses such as `?view=review&video=…` keep working.
 
 ### Dashboard
 
@@ -125,7 +124,7 @@ Each phase is one branch and one pull request, and leaves the app working.
 | Phase | Work | Done when |
 | --- | --- | --- |
 | 1. Correct numbers | One service for totals, hourly and daily series, people inside, average stay and coverage, built on `runReport`. Include expired footage. Use opening hours. Retire the wrong tiles | The same clips give the same numbers in the dashboard API, daily report and chat. Tests fail before and pass after for each finding |
-| 2. Foundation | Shared components, new navigation, old addresses, sidebar fix. Split `Premises.svelte` (647 lines) into pages | Existing browser journeys pass on the new navigation |
+| 2. Foundation | Shared components, new navigation, old addresses. Split `Premises.svelte` (647 lines) into pages | Existing browser journeys pass on the new navigation |
 | 3. Dashboard | Preview, numbers, chart, attention list, first-run checklist, customer preview API | A browser journey goes from sign-up to a number, and from a chart hour to its footage. Checked on a phone and by keyboard |
 | 4. Video processing | Superadmin page, stage times written by the worker, restricted diagnostic API | A deliberately failed video can be explained from this page alone. A customer gets 403 |
 | 5. Settings and reports | Location type and capacity, simpler settings, Reports with comparison and CSV export | A bus and a hotel show the right words |
@@ -143,6 +142,12 @@ The plan assumes the first answer for each.
 4. **People registry and face settings:** hide them from customers, or keep them under advanced settings?
 
 Before launch a person must also supply final prices and reviewed legal text.
+
+## Corrections
+
+- The review reported clipped text in the collapsed sidebar. That was wrong: the text appears only in full-page test screenshots. The labels are hidden for people using the app.
+- The chart and date range are built with the Dashboard in phase 3, where they are first used.
+- Until phase 5, the people registry, pipelines and face settings are on the Organization page.
 
 ## Not checked
 

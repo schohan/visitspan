@@ -28,7 +28,7 @@ test("a recording is uploaded, counted and deleted", async ({ page }, info) => {
   const recording = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: `Review recording ${name}` }) });
   await expect(recording.getByLabel("Estimated people counts")).toBeVisible({ timeout: 120_000 });
 
-  await page.getByRole("link", { name: "Activity", exact: true }).click();
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Yesterday’s traffic" })).toBeVisible();
 
   await page.getByRole("link", { name: "Recordings", exact: true }).click();

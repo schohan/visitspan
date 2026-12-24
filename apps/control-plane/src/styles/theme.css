@@ -50,9 +50,9 @@ body {
 
 @layer components {
   .ui-page-title {
-    font-size: clamp(2rem, 5vw, 2.875rem);
-    letter-spacing: -0.045em;
-    line-height: 1.12;
+    font-size: clamp(1.625rem, 4vw, 2rem);
+    letter-spacing: -0.03em;
+    line-height: 1.2;
   }
 
   .ui-panel {
