@@ -3,11 +3,11 @@
   "draftNotice": "Draft text. It has not been reviewed by a lawyer and is not final.",
   "company": {
     "name": "Visitspan",
-    "legalName": "Visitspan Inc. [replace with the legal entity name]",
-    "address": "[replace with the registered address]",
-    "email": "legal@visitspan.example",
-    "privacyEmail": "privacy@visitspan.example",
-    "governingLaw": "[replace with the governing law and venue]"
+    "legalName": "Visitspan Inc.",
+    "address": "123 Main St, Anytown, USA",
+    "email": "legal@visitspan.com",
+    "privacyEmail": "privacy@visitspan.com",
+    "governingLaw": "California"
   },
   "pages": [
     {
