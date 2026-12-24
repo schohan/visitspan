@@ -5,6 +5,7 @@
   import Onboarding from "./Onboarding.svelte";
   import ProcessingDiagnostics from "./ProcessingDiagnostics.svelte";
   import DailyReports from "./DailyReports.svelte";
+  import TodayTraffic from "./TodayTraffic.svelte";
   import Connections from "./Connections.svelte";
   import Recordings from "./Recordings.svelte";
   import Results from "./Results.svelte";
@@ -45,22 +46,10 @@
     id: string;
     originalName: string | null;
     cameraId: string;
+    directionCount: { status: string } | null;
     jobs: Array<{ status: string; kind?: string; result: { visitCount: number; eventCount: number } | null }>;
   };
   type Pipeline = { id: string; name: string; version: number; status: string; versionLabel: string };
-  type Occupancy = {
-    observed: number;
-    identified: number;
-    entries: number;
-    exits: number;
-    averageDurationSeconds: number | null;
-    peakOccupancy: number;
-    needsReview: number;
-    incomplete: number;
-    byClassification: { staff: number; visitor: number; other: number; unknown: number };
-    coverageComplete?: boolean;
-    usage: { locations: number; activeCameras: number; people: number };
-  };
   type Settings = {
     biometricProcessing?: boolean;
     retention?: { videoDays: number | null; faceImageDays: number | null; embeddingDays: number | null };
@@ -90,7 +79,6 @@
 
   let error = $state("");
   let notice = $state("");
-  let occupancy = $state<Occupancy | null>(null);
   let locations = $state<Location[]>([]);
   const canConnect = $derived(["camera.manage", "camera.view", "apikey.create", "apikey.revoke"].every(can));
   let cameras = $state<Camera[]>([]);
@@ -155,13 +143,6 @@
 
   async function reload() {
     const tasks: Array<Promise<void>> = [];
-    if (can("analytics.view")) {
-      tasks.push(
-        read(`/api/orgs/${organizationId}/analytics/occupancy`).then((body) => {
-          occupancy = (body as Occupancy | null) ?? null;
-        }),
-      );
-    }
     if (can("location.view") || can("camera.view")) tasks.push(loadEquipment());
     if (can("person.view")) {
       tasks.push(
@@ -245,7 +226,7 @@
         cameras = items;
         camerasLoaded = true;
       }));
-      tasks.push(read(`/api/orgs/${organizationId}/videos?limit=50`).then((body) => {
+      tasks.push(read(`/api/orgs/${organizationId}/videos?limit=50&order=newest`).then((body) => {
         const items = (body as { items: VideoSummary[] } | null)?.items;
         if (items) {
           videos = items;
@@ -344,7 +325,7 @@
     return people.find((person) => person.id === id)?.displayName ?? "Known person";
   }
 
-  const processed = $derived([...videos].reverse().filter((video) => video.jobs.some((job) => job.status === "completed")));
+  const processed = $derived(videos.filter((video) => video.directionCount?.status === "completed" || video.jobs.some((job) => job.status === "completed")));
   const attentionVisits = $derived(
     visits.filter((visit) => visit.status === "needs_review" || visit.status === "incomplete" || (visit.status === "open" && visit.exitTimestamp === null)),
   );
@@ -437,34 +418,8 @@
   {#if can("analytics.view")}
     {#key organizationId}<DailyReports {organizationId} />{/key}
   {/if}
-  <h2 class="text-2xl">Today’s activity</h2>
-  {#if occupancy}
-    <div class="grid gap-3 sm:grid-cols-4">
-      <article class="ui-panel p-4">
-        <p class="text-sm text-stone-600">On site</p>
-        <p class="text-3xl">{occupancy.observed}</p>
-        <p class="text-xs text-stone-600">{occupancy.identified} identified</p>
-      </article>
-      <article class="ui-panel p-4">
-        <p class="text-sm text-stone-600">Entries / exits</p>
-        <p class="text-3xl">{occupancy.entries} / {occupancy.exits}</p>
-      </article>
-      <article class="ui-panel p-4">
-        <p class="text-sm text-stone-600">Peak</p>
-        <p class="text-3xl">{occupancy.peakOccupancy}</p>
-      </article>
-      <article class="ui-panel p-4">
-        <p class="text-sm text-stone-600">Needs review</p>
-        <p class="text-3xl">{occupancy.needsReview + occupancy.incomplete}</p>
-      </article>
-    </div>
-    <p class="text-sm text-stone-600">
-      Staff {occupancy.byClassification.staff} · visitors {occupancy.byClassification.visitor} · other {occupancy.byClassification.other} · unknown {occupancy.byClassification.unknown}.
-      {occupancy.usage.activeCameras} active cameras across {occupancy.usage.locations} locations.
-      {#if occupancy.coverageComplete === false}
-        Visit counts omit periods where a recording is missing.
-      {/if}
-    </p>
+  {#if can("analytics.view") && locations.length}
+    <TodayTraffic {organizationId} locations={locations.filter((location) => location.status === "active")} />
   {/if}
 
   {#if can("event.view") || can("visit.view")}
@@ -531,7 +486,7 @@
               · {camera.gaps.length} gap{camera.gaps.length === 1 ? "" : "s"}
             {/if}
             {#if camera.lastSuccess}
-              · last success {camera.lastSuccess}
+              · last processed {new Date(camera.lastSuccess).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
             {/if}
           </li>
         {:else}

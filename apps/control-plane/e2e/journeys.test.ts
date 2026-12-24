@@ -186,6 +186,22 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
   await test.step("the report shows the count", async () => {
     await hotel.getByRole("link", { name: "Activity", exact: true }).click();
     await expect(hotel.getByText("1 entries · 0 exits")).toBeVisible();
+    await expect(hotel.getByRole("listitem").filter({ hasText: "doorway.mp4" }).getByRole("button", { name: "Review recording" })).toBeVisible();
+  });
+
+  await test.step("today's figures wait for footage, then count it", async () => {
+    const today = hotel.getByRole("article", { name: "Harbour Hotel Lobby today" });
+    await expect(today).toContainText("No processed footage yet");
+    await expect(today.getByRole("definition").first()).toHaveText("—");
+    await hotel.getByRole("button", { name: "Upload recordings" }).click();
+    await hotel.getByLabel("Video files").setInputFiles(doorwayVideo(info.outputPath("today.mp4"), "today"));
+    await hotel.getByLabel("Recording start").fill(`${new Date().toISOString().slice(0, 10)}T00:00`);
+    await hotel.getByRole("button", { name: "Upload and count" }).click();
+    await expect(hotel.getByLabel("Estimated people counts")).toHaveCount(2, { timeout: 45_000 });
+    await hotel.getByRole("link", { name: "Activity", exact: true }).click();
+    await expect(today.getByRole("definition").first()).toHaveText("1");
+    await expect(today.getByRole("definition").last()).toHaveText("at least 1");
+    await expect(today).toContainText("Estimate at 12:00 AM");
   });
 
   await test.step("Back returns to the last view, and a reload stays on it", async () => {

@@ -27,8 +27,9 @@ export function listVideos(request: Request, orgId: string): Promise<Response> {
       const filter: Record<string, unknown> = { organizationId: tenant.orgId, status: { $ne: "deleted" } };
       const cameraId = url.searchParams.get("cameraId");
       if (cameraId) filter.cameraId = requireObjectId(cameraId, "INVALID_CAMERA_ID");
-      if (cursor) filter._id = { $gt: cursor };
-      const files = await tenant.db.collection<VideoFileDoc>(VideoCollections.files).find(filter).sort({ _id: 1 }).limit(limit).toArray();
+      const newest = url.searchParams.get("order") === "newest";
+      if (cursor) filter._id = newest ? { $lt: cursor } : { $gt: cursor };
+      const files = await tenant.db.collection<VideoFileDoc>(VideoCollections.files).find(filter).sort({ _id: newest ? -1 : 1 }).limit(limit).toArray();
       const jobs = await jobsByFile(tenant.db, tenant.orgId, files.map((file) => file._id));
       return json({
         uploadMaxBytes: settings.uploadMaxBytes,
