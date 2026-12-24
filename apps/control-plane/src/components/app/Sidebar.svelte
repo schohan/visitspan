@@ -69,17 +69,17 @@
   }
 </script>
 
-<nav class="grid gap-5 p-3" aria-label="Main">
-  {#if place.orgName}<p class="truncate px-3 pt-1 font-serif text-lg" title={place.orgName}>{place.orgName}</p>{/if}
+<nav class="grid grid-cols-1 gap-5 p-3" aria-label="Main">
+  {#if place.orgName}<p class="app-nav-label px-3 pt-1 font-serif text-lg" title={place.orgName}>{place.orgName}</p>{/if}
   {#each sections as group (group.id)}
-    <div class="grid gap-0.5" role="group" aria-labelledby={`nav-${group.id}`}>
-      <p id={`nav-${group.id}`} class="px-3 pb-1 text-xs font-semibold tracking-wide text-muted uppercase">{group.label}</p>
+    <div class="grid grid-cols-1 gap-0.5" role="group" aria-labelledby={`nav-${group.id}`}>
+      <p id={`nav-${group.id}`} class="app-nav-heading px-3 pb-1 text-xs font-semibold tracking-wide text-muted uppercase"><span class="app-nav-label block">{group.label}</span></p>
       {#each group.items as item (item.id)}
         <a class="ui-nav-link" href={item.href} aria-current={item.current ? "page" : undefined} onclick={(event) => follow(event, item)}>
           <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d={icons[item.id]} />
           </svg>
-          {item.label}
+          <span class="app-nav-label">{item.label}</span>
         </a>
       {/each}
     </div>

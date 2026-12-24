@@ -28,6 +28,12 @@ const inWorkspace = Astro.url.pathname === "/app";
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
+    <!-- Runs before the first paint, so a pinned sidebar does not jump open. -->
+    <script is:inline>
+      try {
+        if (localStorage.getItem("visitspan.navigation") === "pinned") document.documentElement.dataset.navPinned = "";
+      } catch { /* Storage is unavailable: show icons only. */ }
+    </script>
   </head>
   <body>
     <a class="ui-button sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50" href="#main-content">Skip to content</a>
@@ -50,12 +56,23 @@ const inWorkspace = Astro.url.pathname === "/app";
     </header>
     <div class="lg:flex">
       <div id="nav-backdrop" class="fixed inset-0 z-30 bg-ink/35 lg:hidden" hidden></div>
-      <!-- Beside the page on wide screens, and a drawer that the header button opens on narrow ones. -->
+      <!-- On wide screens, icons beside the page that open over it on hover or keyboard focus, unless pinned open.
+           On narrow ones, a drawer that the header button opens. The widths are in theme.css. -->
       <aside
         id="app-nav"
-        class="invisible fixed inset-y-0 left-0 z-40 w-64 -translate-x-full overflow-y-auto border-r border-line bg-panel transition-transform motion-reduce:transition-none data-open:visible data-open:translate-x-0 lg:visible lg:sticky lg:top-16 lg:z-20 lg:h-[calc(100dvh-4rem)] lg:w-60 lg:shrink-0 lg:translate-x-0"
+        class="app-nav invisible fixed inset-y-0 left-0 z-40 -translate-x-full transition-transform motion-reduce:transition-none data-open:visible data-open:translate-x-0 lg:visible lg:sticky lg:top-16 lg:z-20 lg:h-[calc(100dvh-4rem)] lg:shrink-0 lg:translate-x-0"
       >
-        <Sidebar client:load initial={navigation} view={inWorkspace ? place.view ?? landingView(navigation.permissions) : null} path={Astro.url.pathname} />
+        <div class="app-nav-panel flex h-full flex-col border-r border-line bg-panel">
+          <div class="app-nav-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+            <Sidebar client:load initial={navigation} view={inWorkspace ? place.view ?? landingView(navigation.permissions) : null} path={Astro.url.pathname} />
+          </div>
+          <div class="hidden border-t border-line p-3 lg:block">
+            <button id="nav-pin" class="ui-nav-link w-full" type="button">
+              <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l6 6-6 6M12 6l6 6-6 6" /></svg>
+              <span id="nav-pin-label" class="app-nav-label">Keep sidebar open</span>
+            </button>
+          </div>
+        </div>
       </aside>
       <div class="min-w-0 flex-1">
         {navigation.acting && <ActingBanner client:load acting={navigation.acting} />}
@@ -86,6 +103,27 @@ const inWorkspace = Astro.url.pathname === "/app";
         show(false);
         toggle?.focus();
       });
+
+      const root = document.documentElement;
+      const pin = document.getElementById("nav-pin");
+      const pinLabel = document.getElementById("nav-pin-label");
+
+      function labelPin() {
+        if (pinLabel) pinLabel.textContent = "navPinned" in root.dataset ? "Collapse to icons" : "Keep sidebar open";
+      }
+
+      pin?.addEventListener("click", () => {
+        const pinned = root.toggleAttribute("data-nav-pinned");
+        try { localStorage.setItem("visitspan.navigation", pinned ? "pinned" : "icons"); } catch { /* It still applies to this page. */ }
+        labelPin();
+      });
+      labelPin();
+
+      // Escape closes the labels that hover or focus opened, until the pointer or focus comes back.
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") nav?.setAttribute("data-dismissed", "");
+      });
+      for (const event of ["mouseenter", "focusin"]) nav?.addEventListener(event, () => nav.removeAttribute("data-dismissed"));
     </script>
   </body>
 </html>
