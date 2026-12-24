@@ -4,6 +4,7 @@ import { afterAll, beforeAll } from "vitest";
 import { resetAuth } from "@/lib/auth";
 import { resetBoot, runBoot } from "@/lib/boot";
 import { getMongoDb, setMongoDb } from "@/lib/db-config";
+import { mongoVersion } from "./mongodb";
 
 let server: MongoMemoryServer | undefined;
 let client: MongoClient | undefined;
@@ -27,7 +28,7 @@ beforeAll(async () => {
   process.env.VISITSPAN_ENV = "development";
   process.env.CAMERA_TEST_ALLOW_PRIVATE = "true";
   server = await MongoMemoryServer.create({
-    binary: { version: "7.0.21" },
+    binary: { version: mongoVersion },
   });
   uri = server.getUri();
   client = new MongoClient(uri);
