@@ -58,13 +58,13 @@ export function startDailyReports(db: Db) {
         try {
           await deliverUploadAlerts(db, org._id, new Date());
           await refreshDaily(db, org._id, new Date());
-        } catch {
-          console.error("Daily report refresh failed for organization", org._id);
+        } catch (error) {
+          logError({ msg: "daily report refresh failed", organizationId: org._id.toHexString(), error: safeErrorMessage(error) });
         }
       }
       await runDailyRetention(db).catch((error: unknown) => logError({ msg: "retention failed", error: safeErrorMessage(error) }));
-    } catch {
-      console.error("Could not schedule daily reports");
+    } catch (error) {
+      logError({ msg: "could not schedule daily reports", error: safeErrorMessage(error) });
     } finally {
       running = false;
     }

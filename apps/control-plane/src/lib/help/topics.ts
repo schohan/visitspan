@@ -414,7 +414,30 @@ const topics = {
           { term: "Platform", text: "the change belongs to no tenant, such as new prices." },
         ],
       },
-      { title: "Good to know", items: [{ text: "Entries cannot be changed or deleted here." }] },
+      { title: "Good to know", items: [{ text: "Entries cannot be changed or deleted here." }, { text: "Logs of this request shows what the app did during that change, if the lines are still kept." }] },
+    ],
+  },
+  "admin-logs": {
+    title: "Logs",
+    purpose: "For platform administrators: see what the web app and the video worker did, and why something failed.",
+    sections: [
+      {
+        title: "Search",
+        items: [
+          { term: "Tenant and Person", text: "part of a name, ID or email. A complete ID or email finds that one alone." },
+          { term: "Request or job", text: "a complete ID. The lines of an upload include the video jobs it started." },
+          { term: "Show", text: "everything, or only what went wrong." },
+          { term: "From and To", text: "whole days in your own time zone." },
+        ],
+      },
+      {
+        title: "Read a line",
+        items: [
+          { term: "All lines of this request", text: "everything that happened for one click or upload, in every service." },
+          { term: "removed", text: "stands where an address, password or key was. They are taken out before a line is saved." },
+        ],
+      },
+      { title: "Good to know", items: [{ text: "Each service keeps about 100 MB. After that, new lines replace the oldest." }, { text: "A long search can stop part way and says how far back it looked. Show older goes on from there. Reading logs here adds no lines for the searches themselves." }] },
     ],
   },
   "admin-pricing": {

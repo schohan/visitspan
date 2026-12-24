@@ -56,6 +56,8 @@ export const settings = {
   get ffmpegPath() { return text("FFMPEG_PATH") || "ffmpeg"; },
   get ffprobePath() { return text("FFPROBE_PATH") || "ffprobe"; },
 
+  get logDir() { return text("LOG_DIR") || "data/logs"; },
+
   get siteConfigDir() { return text("SITE_CONFIG_DIR"); },
 
   get openAiKey() { return text("REPORTING_OPENAI_API_KEY"); },

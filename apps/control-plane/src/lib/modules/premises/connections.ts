@@ -1,6 +1,7 @@
 import { emailEnabled, mailConfig, sendMail } from "@/lib/mail";
 import { ObjectId, type Db } from "mongodb";
-import { HttpError, json } from "@/lib/errors";
+import { HttpError, json, safeErrorMessage } from "@/lib/errors";
+import { logError } from "@/lib/log";
 import { auditMutation, authorizeTenant, refuseWhileActing, runTenant, withRequest } from "@/lib/middleware/tenant";
 import { consume } from "@/lib/middleware/rate-limit";
 import { generateApiKey, hashApiKey } from "@/lib/modules/apikey/keys";
@@ -183,7 +184,9 @@ export async function deliverUploadAlerts(db: Db, organizationId: ObjectId, now:
         "overdue-" + link._id + "-" + since.getTime());
       await store.updateOne(key, { $set: { mailedFor: since } });
     } catch (error) {
-      if (!(error instanceof HttpError && error.status === 403)) console.error("Could not deliver upload alert", link._id);
+      if (!(error instanceof HttpError && error.status === 403)) {
+        logError({ msg: "could not deliver upload alert", organizationId: organizationId.toHexString(), connectionId: link._id.toHexString(), error: safeErrorMessage(error) });
+      }
     }
   }
 }

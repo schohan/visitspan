@@ -39,6 +39,7 @@ The services behind the platform pages are in `apps/control-plane/src/lib/module
 | `/app/admin/users` | Find an account. Suspend, reactivate, sign out everywhere, email a password reset, add or remove a superadmin |
 | `/app/admin/users/[userId]` | One person: tenants and teams, sign-ins, and changes to or by them. The same actions |
 | `/app/admin/audit` | Search the audit entries of every tenant and the platform by tenant, person, action and date |
+| `/app/admin/logs` | Search what the web app and the workers logged by tenant, person, request or job, level, service and date |
 | `/app/admin/pricing` | Currencies, prices and plan cards. Stored in `systemConfig` under `pricing` |
 | `/app/admin/discounts` | Create discount codes, change their number of uses, turn them off |
 | `/app/admin/plans` | Public site files and launch checks |
@@ -48,6 +49,8 @@ Suspending an account sets `users.suspendedAt`, ends its sessions and stops the 
 The Members view and the tenant page share `src/components/members/People.svelte`. A pending invitation can get a new link, which stops the old one and starts its 7 days again.
 
 The audit page shows before and after values only for what the platform manages, listed in `SHOWN_VALUES` in `src/lib/modules/admin/audit.ts`. For cameras, recordings, visits, people and anything new, it shows only the names of the fields, because workspace data needs an assumed role. Audit entries are never deleted automatically.
+
+The logs page reads files, not the database. Each service keeps five files of 20 MB in `LOG_DIR` and replaces the oldest. Every line written during a request carries its ID, and its tenant and person once they are known. A video job's lines carry the ID of the request that queued it. `src/lib/log.ts` and the worker's `logs.py` remove addresses, passwords and keys before writing, with the same rules. Change them together.
 
 Not built: deleting an organization or account.
 

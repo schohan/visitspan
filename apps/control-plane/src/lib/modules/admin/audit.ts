@@ -2,10 +2,10 @@ import { ObjectId, type Db, type Filter } from "mongodb";
 import { HttpError, json } from "@/lib/errors";
 import { requireSuperadmin, withRequest } from "@/lib/middleware/tenant";
 import { describeActivity } from "@/lib/modules/admin/activity";
-import type { AuditDoc, MembershipDoc, OrganizationDoc, UserDoc } from "@/lib/types";
-import { isRecord, pageArgs, parseObjectId, searchPattern } from "@/lib/validate";
+import { dateArg, findPeople, findTenants } from "@/lib/modules/admin/find";
+import type { AuditDoc, MembershipDoc, UserDoc } from "@/lib/types";
+import { isRecord, pageArgs, parseObjectId } from "@/lib/validate";
 
-const MAX_MATCHES = 100;
 const MAX_VALUE = 300;
 
 /**
@@ -46,13 +46,6 @@ export function listAudit(request: Request): Promise<Response> {
   });
 }
 
-function dateArg(value: string, field: string): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) throw new HttpError(400, `${field} is not a date`, "VALIDATION_ERROR");
-  return date;
-}
-
 /** The entries after the last one shown. Several can share one time, so the id settles their order. */
 function after(cursor: string): Filter<AuditDoc> {
   const [time, rawId] = cursor.split("_");
@@ -62,34 +55,15 @@ function after(cursor: string): Filter<AuditDoc> {
   return { timestamp: { $lte: at }, $or: [{ timestamp: { $lt: at } }, { timestamp: at, _id: { $lt: id } }] };
 }
 
-/** An exact organization ID means that tenant alone. Anything else matches part of a name or ID. */
-async function findTenants(db: Db, text: string): Promise<ObjectId[]> {
-  const organizations = db.collection<OrganizationDoc>("organizations");
-  const exact = await organizations.findOne({ slug: text.toLowerCase() });
-  if (exact) return [exact._id];
-  const pattern = searchPattern(text)!;
-  const found = await organizations.find({ $or: [{ name: pattern }, { slug: pattern }] }).limit(MAX_MATCHES + 1).toArray();
-  return narrow(found, "tenants");
-}
-
 /** What a person did, and what was done to their account or memberships. */
 async function byOrAbout(db: Db, text: string): Promise<Filter<AuditDoc>> {
-  const users = db.collection<UserDoc>("users");
-  const exact = await users.findOne({ email: text.toLowerCase() });
-  const pattern = searchPattern(text)!;
-  const people = exact ? [exact._id]
-    : narrow(await users.find({ $or: [{ name: pattern }, { email: pattern }] }).limit(MAX_MATCHES + 1).toArray(), "people");
+  const people = (await findPeople(db, text)).map((user) => user._id);
   const memberships = await db.collection<MembershipDoc>("memberships").find({ userId: { $in: people } }).project<{ _id: ObjectId }>({ _id: 1 }).toArray();
   const ids = people.map((id) => id.toHexString());
   return { $or: [
     { "actor.userId": { $in: ids }, "actor.type": { $ne: "system" } },
     { resourceId: { $in: [...ids, ...memberships.map((item) => item._id.toHexString())] } },
   ] };
-}
-
-function narrow(found: { _id: ObjectId }[], what: string): ObjectId[] {
-  if (found.length > MAX_MATCHES) throw new HttpError(400, `More than ${MAX_MATCHES} ${what} match. Type more of the name.`, "TOO_MANY_MATCHES");
-  return found.map((item) => item._id);
 }
 
 async function describeEntries(db: Db, rows: (AuditDoc & { _id: ObjectId })[]) {

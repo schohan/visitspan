@@ -152,6 +152,7 @@ Inside the containers the media paths are always the same, because MongoDB store
 | --- | --- | --- |
 | `data/video-storage` | `/var/lib/visitspan/video-storage` | control plane, execution plane, reporting worker |
 | `data/video-artifacts` | `/var/lib/visitspan/video-artifacts` | control plane, execution plane, reporting worker |
+| `data/logs/app` | `/var/lib/visitspan/logs` | control plane, execution plane, reporting worker |
 | `data/models` | `/var/lib/visitspan/models` (read-only) | execution plane |
 | `data/mongo` | `/data/db` | MongoDB |
 | `data/caddy/{data,config}` | `/caddy/{data,config}` | Caddy (certificates) |
@@ -213,7 +214,7 @@ What to know when you change them:
 
 - **Users.** The control plane, execution plane, MongoDB, and Caddy run as your UID and GID, so every file under `~/visitspan` belongs to you and needs no `sudo`. Only `seed` runs as root.
 - **Restart.** Long-running services use `restart: unless-stopped`. They return after a reboot if the Docker daemon starts at boot (`sudo systemctl enable --now docker`).
-- **Logs.** `json-file` driver, 20 MB per file, five files per service. Read them with `visitspan logs`.
+- **Logs.** `json-file` driver, 20 MB per file, five files per service. Read them with `visitspan logs`. The web app, the video worker and the reporting worker keep the same amount again in `data/logs/app`, which the Logs page searches.
 - **Env.** Every application container receives `~/visitspan/.env` through `env_file`. Compose interpolation (ports, paths, image names) reads the same file.
 - **Init.** The application containers run with `init: true`, so signals are handled and zombie processes are reaped.
 

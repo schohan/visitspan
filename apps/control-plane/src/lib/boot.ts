@@ -1,6 +1,6 @@
 import type { Db } from "mongodb";
 import { getAuth } from "@/lib/auth";
-import { logInfo } from "@/lib/log";
+import { logInfo, outsideRequest } from "@/lib/log";
 import { logAudit } from "@/lib/middleware/audit";
 import { isSuperadmin } from "@/lib/middleware/tenant";
 import { grantSuperadmin } from "@/lib/modules/admin/superadmins";
@@ -36,7 +36,8 @@ async function getMongoAndBoot(): Promise<void> {
   else if (!(await isMigrated(db))) throw new Error("The database is missing migrations. Run the release step.");
   if (!settings.isTest) {
     const { startDailyReports } = await import("@/lib/modules/premises/daily");
-    stopDaily = startDailyReports(db);
+    // The first request starts this timer, which then runs for as long as the app.
+    stopDaily = outsideRequest(() => startDailyReports(db));
   }
 }
 
