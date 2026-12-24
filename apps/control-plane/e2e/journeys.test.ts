@@ -99,12 +99,22 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     await hotel.getByLabel("Email").fill(owner.email);
     await hotel.getByLabel("Password").fill(owner.password);
     await submit(hotel, "Create account", () => hotel.waitForURL("**/app/invites/**", { timeout: 3_000 }));
+    // Hold the workspace while it loads its permissions, for the next step.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await hotel.route(/\/api\/orgs\/[0-9a-f]{24}$/, async (route) => { await held; await route.continue(); });
+    const loading = hotel.waitForRequest(/\/api\/orgs\/[0-9a-f]{24}$/);
     await hotel.getByRole("button", { name: "Accept" }).click();
-    await hotel.waitForURL("**/app");
+    await loading;
+    // A page chosen that early must still open once the permissions arrive.
+    await hotel.getByRole("link", { name: "Setup", exact: true }).click();
+    release();
+    await expect(hotel.getByLabel("Location name")).toBeVisible();
+    await expect(hotel).toHaveURL(/view=setup/);
+    await hotel.unrouteAll({ behavior: "wait" });
   });
 
   await test.step("they add a property and a camera", async () => {
-    await hotel.getByRole("link", { name: "Setup", exact: true }).click();
     await hotel.getByLabel("Location name").fill("Harbour Hotel Lobby");
     await hotel.getByRole("button", { name: "Save location" }).click();
     await hotel.getByLabel("Camera name").fill("Front door");

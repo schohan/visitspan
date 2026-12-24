@@ -159,6 +159,8 @@
   }
 
   function openView(id: View) {
+    // Also while permissions still load. Otherwise the landing view would replace this choice.
+    needsLanding = false;
     view = id;
   }
 
