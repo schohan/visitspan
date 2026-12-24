@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import { HttpError, json } from "@/lib/errors";
 import { auditMutation, rolePermissions, runTenant, withRequest, type TenantContext } from "@/lib/middleware/tenant";
 import { assertSeatAvailable, syncSeats } from "@/lib/modules/billing/seats";
-import { ASSIGNABLE_ROLES, activeMembershipClause, publicMembership, roleName, type MembershipDoc } from "@/lib/types";
+import { ASSIGNABLE_ROLES, activeMembershipClause, publicMembership, roleName, type MembershipDoc, type RoleName, type TeamDoc, type UserDoc } from "@/lib/types";
 import { isRecord, pageArgs, readJson, requireObjectId } from "@/lib/validate";
 
 const ACTIONS = ["deactivate", "reactivate", "delete", "restore", "role"] as const;
@@ -13,21 +13,40 @@ export function listMemberships(request: Request, orgId: string): Promise<Respon
   return withRequest(request, (ctx) =>
     runTenant(ctx, orgId, "member.manage", async (tenant) => {
       const { limit, cursor } = pageArgs(new URL(request.url));
-      const filter: Record<string, unknown> = { organizationId: tenant.orgId };
-      if (cursor) filter._id = { $gt: cursor };
       const rows = await tenant.db
         .collection<MembershipDoc>("memberships")
-        .find(filter)
+        .find({ organizationId: tenant.orgId, status: { $ne: "deleted" }, ...(cursor ? { _id: { $gt: cursor } } : {}) })
         .sort({ _id: 1 })
         .limit(limit)
         .toArray();
-      const items = await Promise.all(rows.map(async (row) => publicMembership(row, await roleName(tenant.db, row.roleId))));
       return json({
-        items,
+        items: await describeMembers(tenant.db, tenant.orgId, rows),
         nextCursor: rows.length === limit ? rows[rows.length - 1]?._id.toHexString() ?? null : null,
       });
     }),
   );
+}
+
+/** Memberships of one organization, with the names to show for each. */
+export async function describeMembers(db: Db, organizationId: ObjectId, rows: MembershipDoc[]) {
+  const [users, roles, teams] = await Promise.all([
+    db.collection<UserDoc>("users").find({ _id: { $in: rows.map((row) => row.userId) } }).toArray(),
+    db.collection("roles").find({ _id: { $in: rows.map((row) => row.roleId) } }).toArray(),
+    db.collection<TeamDoc>("teams").find({ organizationId, _id: { $in: rows.flatMap((row) => row.teamId ?? []) } }).toArray(),
+  ]);
+  return rows.map((row) => {
+    const person = users.find((user) => user._id.equals(row.userId));
+    return {
+      id: row._id.toHexString(),
+      userId: row.userId.toHexString(),
+      name: person?.name ?? "",
+      email: person?.email ?? "",
+      role: String(roles.find((role) => role._id.equals(row.roleId))?.name ?? "unknown"),
+      team: row.teamId ? teams.find((team) => team._id.equals(row.teamId!))?.name ?? "Deleted team" : null,
+      status: row.status,
+      suspended: Boolean(person?.suspendedAt),
+    };
+  });
 }
 
 export function changeMembership(request: Request, orgId: string, membershipId: string): Promise<Response> {
@@ -122,14 +141,23 @@ export async function grantableRole(tenant: TenantContext, role: unknown, teamId
   }
   const doc = await tenant.db.collection("roles").findOne({ name });
   if (!doc) throw new HttpError(400, "Unknown role", "ROLE_NOT_FOUND");
-  // A superadmin holds every permission, though on the platform pages they use only a few.
-  if (tenant.platform) return doc._id;
-  for (const permission of await rolePermissions(tenant.db, [doc._id])) {
-    if (!tenant.permissions.has(permission)) {
-      throw new HttpError(403, "You can only give people roles you could hold yourself", "ROLE_NOT_GRANTABLE");
-    }
+  if (!(await mayGrant(tenant, doc._id))) {
+    throw new HttpError(403, "You can only give people roles you could hold yourself", "ROLE_NOT_GRANTABLE");
   }
   return doc._id;
+}
+
+/** The roles to offer this person when they invite someone. */
+export async function grantableRoles(tenant: TenantContext): Promise<RoleName[]> {
+  const docs = await tenant.db.collection("roles").find({ name: { $in: [...ASSIGNABLE_ROLES] } }).toArray();
+  const allowed = await Promise.all(docs.map((doc) => mayGrant(tenant, doc._id)));
+  return ASSIGNABLE_ROLES.filter((name) => docs.some((doc, index) => doc.name === name && allowed[index]));
+}
+
+async function mayGrant(tenant: TenantContext, roleId: ObjectId): Promise<boolean> {
+  // A superadmin holds every permission, though on the platform pages they use only a few.
+  if (tenant.platform) return true;
+  return [...await rolePermissions(tenant.db, [roleId])].every((permission) => tenant.permissions.has(permission));
 }
 
 async function assertNotLastAdmin(tenant: TenantContext, current: MembershipDoc): Promise<void> {

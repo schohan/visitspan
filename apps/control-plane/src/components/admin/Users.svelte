@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import UserActions from "./UserActions.svelte";
   import Badge from "../ui/Badge.svelte";
   import { call, day, messageOf, roleLabel } from "@/lib/client";
 
@@ -39,13 +40,13 @@
     }
   }
 
-  async function act(user: User, action: string, done: string, warning: string) {
-    if (busy || (warning && !confirm(warning))) return;
+  async function run(id: string, done: string, change: () => Promise<{ user: { suspendedAt: string | null; superadmin: boolean } }>) {
+    if (busy) return;
     busy = true;
     notice = error = "";
     try {
-      const result = await call<{ user: { suspendedAt: string | null; superadmin: boolean } }>(`/api/admin/users/${user.id}`, { method: "POST", body: { action } });
-      items = items.map((item) => item.id === user.id ? { ...item, suspendedAt: result.user.suspendedAt, superadmin: result.user.superadmin } : item);
+      const { user } = await change();
+      items = items.map((item) => item.id === id ? { ...item, suspendedAt: user.suspendedAt, superadmin: user.superadmin } : item);
       notice = done;
     } catch (reason) {
       error = messageOf(reason);
@@ -88,7 +89,7 @@
       <tbody class="divide-y divide-line">
         {#each items as user (user.id)}
           <tr>
-            <td class="px-4 py-3"><span class="font-semibold">{user.name}</span><span class="block text-muted">{user.email}</span></td>
+            <td class="px-4 py-3"><a class="ui-link" href={`/app/admin/users/${user.id}`}>{user.name}</a><span class="block text-muted">{user.email}</span></td>
             <td class="px-4 py-3">
               {#if user.membership}
                 <a class="ui-link" href={`/app/admin/tenants/${user.membership.organizationId}`}>{user.membership.organization}</a>
@@ -103,27 +104,7 @@
             </td>
             <td class="px-4 py-3">{day(user.createdAt)}</td>
             <td class="px-4 py-3">
-              <div class="flex flex-wrap gap-x-4">
-                {#if user.suspendedAt}
-                  <button class="ui-link" type="button" disabled={busy} onclick={() => act(user, "reactivate", `${user.email} can sign in again.`, "")}>Reactivate</button>
-                {:else}
-                  {#if !user.superadmin}
-                    <button class="ui-link" type="button" disabled={busy} onclick={() => act(user, "suspend", `${user.email} is suspended and signed out.`,
-                      `Suspend ${user.email}? They are signed out now and cannot sign in. API keys and folder connections they created stop working too.`)}>Suspend</button>
-                  {/if}
-                  <button class="ui-link" type="button" disabled={busy} onclick={() => act(user, "sign_out", `${user.email} is signed out on every device.`, `Sign ${user.email} out on every device?`)}>Sign out</button>
-                  {#if canEmail}
-                    <button class="ui-link" type="button" disabled={busy} onclick={() => act(user, "reset_password", `Reset link requested for ${user.email}.`, `Email a password reset link to ${user.email}?`)}>Reset password</button>
-                  {/if}
-                  {#if user.superadmin}
-                    <button class="ui-link" type="button" disabled={busy} onclick={() => act(user, "remove_superadmin", `${user.email} is no longer a superadmin.`,
-                      `Remove superadmin from ${user.email}? They lose the Platform pages now. Their account and any organization role stay.`)}>Remove superadmin</button>
-                  {:else}
-                    <button class="ui-link" type="button" disabled={busy} onclick={() => act(user, "add_superadmin", `${user.email} is now a superadmin.`,
-                      `Make ${user.email} a superadmin? They can then manage every tenant and user, including you.`)}>Make superadmin</button>
-                  {/if}
-                {/if}
-              </div>
+              <UserActions {user} {canEmail} {busy} run={(done, change) => run(user.id, done, change)} />
             </td>
           </tr>
         {/each}

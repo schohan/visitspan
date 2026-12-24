@@ -3,7 +3,9 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "@/lib/db-config";
-import type { UserDoc } from "@/lib/types";
+import { safeErrorMessage } from "@/lib/errors";
+import { logError } from "@/lib/log";
+import type { SignInDoc, UserDoc } from "@/lib/types";
 import { emailEnabled, mailConfig, sendMail } from "@/lib/mail";
 import { settings } from "@/lib/settings";
 
@@ -88,6 +90,14 @@ async function createAuth() {
             if (profile?.suspendedAt) {
               throw new APIError("FORBIDDEN", { code: "ACCOUNT_SUSPENDED", message: "This account is suspended. Contact Visitspan support." });
             }
+          },
+          after: async (session, ctx) => {
+            // Only requests from outside carry ctx.request. Setup and `visitspan pass` are not people signing in.
+            if (!ctx?.request) return;
+            const signIn: SignInDoc = { authUserId: String(session.userId), at: new Date(), ip: session.ipAddress ?? "", userAgent: session.userAgent ?? "" };
+            // History only. A failure here must not stop anyone signing in.
+            await (await getMongoDb()).collection<SignInDoc>("signIns").insertOne(signIn)
+              .catch((error: unknown) => logError({ code: "SIGN_IN_NOT_RECORDED", msg: safeErrorMessage(error) }));
           },
         },
       },

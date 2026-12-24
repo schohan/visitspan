@@ -237,6 +237,14 @@ export type AuditDoc = {
   timestamp: Date;
 };
 
+/** One sign-in, kept for 90 days. Sessions disappear when they end, so they cannot show history. */
+export type SignInDoc = {
+  authUserId: string;
+  at: Date;
+  ip: string;
+  userAgent: string;
+};
+
 /** The role a superadmin is acting with in one organization. It belongs to one sign-in, so signing out ends it. */
 export type AssumedRoleDoc = {
   /** The Better Auth session. */

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { assumableRoles, call, messageOf } from "@/lib/client";
+  import { allRoles, call, messageOf } from "@/lib/client";
 
   let { organizationId }: { organizationId: string } = $props();
 
@@ -40,7 +40,7 @@
   <form class="ui-panel grid w-full max-w-xl gap-4 p-5 sm:p-6" onsubmit={assume} aria-busy={busy}>
     <label class="grid gap-1 text-sm font-semibold">Role
       <select class="ui-field" bind:value={role}>
-        {#each assumableRoles as item (item.id)}<option value={item.id}>{item.label}</option>{/each}
+        {#each allRoles as item (item.id)}<option value={item.id}>{item.label}</option>{/each}
       </select>
     </label>
     <label class="grid gap-1 text-sm font-semibold">Reason

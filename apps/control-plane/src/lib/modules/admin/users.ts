@@ -1,12 +1,16 @@
-import type { Filter } from "mongodb";
+import { ObjectId, type Db, type Filter } from "mongodb";
 import { getAuth, signOutEverywhere } from "@/lib/auth";
 import { HttpError, json } from "@/lib/errors";
 import { emailEnabled, mailConfig } from "@/lib/mail";
 import { logAudit, requestMeta } from "@/lib/middleware/audit";
 import { isSuperadmin, requireSuperadmin, withRequest } from "@/lib/middleware/tenant";
 import { grantSuperadmin, removeSuperadmin } from "@/lib/modules/admin/superadmins";
-import { iso, type MembershipDoc, type OrganizationDoc, type UserDoc } from "@/lib/types";
-import { isRecord, pageArgs, readJson, requireObjectId, searchPattern } from "@/lib/validate";
+import { describeActivity } from "@/lib/modules/admin/activity";
+import { describeMembers } from "@/lib/modules/membership/service";
+import { iso, type AuditDoc, type MembershipDoc, type OrganizationDoc, type SignInDoc, type UserDoc } from "@/lib/types";
+import { isRecord, pageArgs, parseObjectId, readJson, requireObjectId, searchPattern } from "@/lib/validate";
+
+const RECENT = 20;
 
 const ACTIONS = {
   suspend: "user.suspend",
@@ -62,6 +66,52 @@ export function listUsers(request: Request): Promise<Response> {
   });
 }
 
+/** One person: where they belong, their latest sign-ins, and what was changed for them or by them. */
+export function getUser(request: Request, userIdParam: string): Promise<Response> {
+  return withRequest(request, async (ctx) => {
+    await requireSuperadmin(ctx);
+    const user = await findUser(ctx.db, userIdParam);
+    const id = user._id.toHexString();
+    const authId = parseObjectId(user.authUserId);
+    const memberships = await ctx.db.collection<MembershipDoc>("memberships").find({ userId: user._id }).sort({ _id: 1 }).toArray();
+    const audit = (filter: Filter<AuditDoc>) =>
+      ctx.db.collection<AuditDoc>("auditLogs").find(filter).sort({ timestamp: -1 }).limit(RECENT).toArray();
+
+    const byOrganization = [...new Set(memberships.flatMap((item) => item.status !== "deleted" && item.organizationId ? item.organizationId.toHexString() : []))];
+    const [superadmin, organizations, places, signIns, sessions, about, by] = await Promise.all([
+      isSuperadmin(ctx.db, user._id),
+      ctx.db.collection<OrganizationDoc>("organizations").find({ _id: { $in: byOrganization.map((item) => new ObjectId(item)) } }).toArray(),
+      Promise.all(byOrganization.map(async (item) => ({
+        organizationId: item,
+        rows: await describeMembers(ctx.db, new ObjectId(item), memberships.filter((row) => row.status !== "deleted" && row.organizationId?.equals(item))),
+      }))),
+      ctx.db.collection<SignInDoc>("signIns").find({ authUserId: user.authUserId }).sort({ at: -1 }).limit(RECENT).toArray(),
+      ctx.db.collection("session").countDocuments({
+        userId: { $in: authId ? [authId, user.authUserId] : [user.authUserId] }, expiresAt: { $gt: new Date() },
+      }),
+      audit({ resourceId: { $in: [id, ...memberships.map((item) => item._id.toHexString())] } }),
+      audit({ "actor.userId": id, "actor.type": { $ne: "system" } }),
+    ]);
+    return json({
+      user: { id, name: user.name, email: user.email, createdAt: iso(user.createdAt), suspendedAt: iso(user.suspendedAt), superadmin },
+      memberships: places.flatMap(({ organizationId, rows }) => rows.map(({ role, team, status }) => ({
+        organizationId, organization: organizations.find((org) => org._id.equals(organizationId))?.name ?? "Deleted organization", role, team, status,
+      }))),
+      signIns: signIns.map((item) => ({ at: iso(item.at), ip: item.ip, userAgent: item.userAgent })),
+      sessions,
+      about: await describeActivity(ctx.db, about),
+      by: await describeActivity(ctx.db, by),
+      canEmail: emailEnabled(),
+    });
+  });
+}
+
+async function findUser(db: Db, userIdParam: string): Promise<UserDoc> {
+  const user = await db.collection<UserDoc>("users").findOne({ _id: requireObjectId(userIdParam, "INVALID_USER_ID"), deletedAt: null });
+  if (!user) throw new HttpError(404, "User not found", "USER_NOT_FOUND");
+  return user;
+}
+
 export function changeUser(request: Request, userIdParam: string): Promise<Response> {
   return withRequest(request, async (ctx) => {
     const actor = await requireSuperadmin(ctx);
@@ -69,8 +119,7 @@ export function changeUser(request: Request, userIdParam: string): Promise<Respo
     const action = isRecord(body) ? (Object.keys(ACTIONS) as (keyof typeof ACTIONS)[]).find((item) => item === body.action) : undefined;
     if (!action) throw new HttpError(400, "Unknown user action", "VALIDATION_ERROR");
     const users = ctx.db.collection<UserDoc>("users");
-    const user = await users.findOne({ _id: requireObjectId(userIdParam, "INVALID_USER_ID"), deletedAt: null });
-    if (!user) throw new HttpError(404, "User not found", "USER_NOT_FOUND");
+    const user = await findUser(ctx.db, userIdParam);
 
     const wasSuperadmin = await isSuperadmin(ctx.db, user._id);
     let superadmin = wasSuperadmin;
