@@ -99,6 +99,14 @@ vst pass reset you@example.com
 
 A reset signs out that account's existing sessions. Both commands write an audit entry.
 
+To let an existing account manage every tenant and user, or to stop it:
+
+```bash
+vst superadmin list
+vst superadmin add teammate@example.com
+vst superadmin remove teammate@example.com
+```
+
 A superadmin can also suspend an account, sign it out or email a reset link in the app, under Platform, Users.
 
 ## Back up the database

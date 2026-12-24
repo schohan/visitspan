@@ -6,11 +6,13 @@
 
   type Member = { id: string; name: string; email: string; role: string; team: string | null; status: string; suspended: boolean };
   type Detail = {
+    /** Set while you act with a role in this tenant. */
+    assumedRole: string | null;
     organization: { id: string; name: string; slug: string; plan: string; status: string; createdAt: string };
     billing: { limits: { maxSeats: number; maxTeams: number }; seats: number; teams: number; managedByStripe: boolean };
     members: Member[];
     invites: { id: string; email: string; role: string; expiresAt: string }[];
-    activity: { at: string; action: string; by: string }[];
+    activity: { at: string; action: string; by: string; assumedRole: string | null }[];
   };
 
   let { id }: { id: string } = $props();
@@ -25,6 +27,7 @@
   let error = $state("");
 
   const active = $derived(detail?.organization.status === "active");
+  const canManage = $derived(active && !detail?.assumedRole);
   const changed = $derived(detail !== null && (name.trim() !== detail.organization.name || plan !== detail.organization.plan));
 
   async function load() {
@@ -89,7 +92,7 @@
     </div>
     <div class="flex flex-wrap gap-2">
       {#if active}
-        <a class="ui-button" href={`/app?org=${org.id}`}>Open workspace</a>
+        <a class="ui-button" href={`/app?org=${org.id}`}>{detail.assumedRole ? "Open workspace" : "Assume role"}</a>
         <button class="ui-button" type="button" disabled={busy} onclick={() => setStatus("suspended", `Suspend ${org.name}? Its people and folder connections lose access until you activate it. Nothing is deleted.`)}>Suspend</button>
         <button class="ui-button" type="button" disabled={busy} onclick={() => setStatus("deactivated", `Deactivate ${org.name}? Use this when a customer leaves. Access stops and nothing is deleted.`)}>Deactivate</button>
       {:else}
@@ -119,7 +122,8 @@
 
   <section class="grid gap-3" aria-labelledby="tenant-members">
     <h2 class="text-2xl" id="tenant-members">Members</h2>
-    {#if !active}<p class="text-sm text-muted">Activate this tenant to change its members or invitations.</p>{/if}
+    {#if !active}<p class="text-sm text-muted">Activate this tenant to change its members or invitations.</p>
+    {:else if !canManage}<p class="text-sm text-muted">You are acting as {roleLabel(detail.assumedRole ?? "")} here. Exit that role to change members or invitations on this page.</p>{/if}
     {#if detail.members.length === 0}
       <p class="text-muted">Nobody has joined yet.</p>
     {:else}
@@ -136,7 +140,7 @@
                   {#if item.team !== null}
                     {roleLabel(item.role)} · {item.team}
                   {:else}
-                    <select class="ui-field" aria-label={`Role for ${item.email}`} value={item.role} disabled={busy || !active || item.status !== "active"}
+                    <select class="ui-field" aria-label={`Role for ${item.email}`} value={item.role} disabled={busy || !canManage || item.status !== "active"}
                       onchange={(event) => { const next = event.currentTarget.value; void run(`${item.email} is now ${roleLabel(next)}.`, () => member(item, { action: "role", role: next })); }}>
                       {#if !roles.some((entry) => entry.id === item.role)}<option value={item.role}>{roleLabel(item.role)}</option>{/if}
                       {#each roles as entry (entry.id)}<option value={entry.id}>{entry.label}</option>{/each}
@@ -147,11 +151,11 @@
                 <td class="px-4 py-3">
                   <div class="flex flex-wrap gap-x-4">
                     {#if item.status === "active"}
-                      <button class="ui-link" type="button" disabled={busy || !active} onclick={() => run(`${item.email} deactivated.`, () => member(item, { action: "deactivate" }))}>Deactivate</button>
+                      <button class="ui-link" type="button" disabled={busy || !canManage} onclick={() => run(`${item.email} deactivated.`, () => member(item, { action: "deactivate" }))}>Deactivate</button>
                     {:else}
-                      <button class="ui-link" type="button" disabled={busy || !active} onclick={() => run(`${item.email} reactivated.`, () => member(item, { action: "reactivate" }))}>Reactivate</button>
+                      <button class="ui-link" type="button" disabled={busy || !canManage} onclick={() => run(`${item.email} reactivated.`, () => member(item, { action: "reactivate" }))}>Reactivate</button>
                     {/if}
-                    <button class="ui-link" type="button" disabled={busy || !active} onclick={() => remove(item)}>Remove</button>
+                    <button class="ui-link" type="button" disabled={busy || !canManage} onclick={() => remove(item)}>Remove</button>
                   </div>
                 </td>
               </tr>
@@ -166,21 +170,21 @@
     <h2 class="text-2xl" id="tenant-invites">Invitations</h2>
     <form class="flex flex-wrap items-end gap-3" onsubmit={invite}>
       <label class="grid min-w-0 gap-1 text-sm font-semibold">Email
-        <input class="ui-field sm:w-72" type="email" bind:value={email} disabled={!active} required />
+        <input class="ui-field sm:w-72" type="email" bind:value={email} disabled={!canManage} required />
       </label>
       <label class="grid gap-1 text-sm font-semibold">Role
-        <select class="ui-field" bind:value={role} disabled={!active}>
+        <select class="ui-field" bind:value={role} disabled={!canManage}>
           {#each roles as entry (entry.id)}<option value={entry.id}>{entry.label}</option>{/each}
         </select>
       </label>
-      <button class="ui-button" type="submit" disabled={busy || !active}>Create invitation</button>
+      <button class="ui-button" type="submit" disabled={busy || !canManage}>Create invitation</button>
     </form>
     {#if invitePath}<CopyLink label="Invite link" hint="Copy this link now and send it to that person. It is shown once and works for 7 days." path={invitePath} />{/if}
     <ul class="grid gap-2">
       {#each detail.invites as item (item.id)}
         <li class="ui-panel flex flex-wrap items-center justify-between gap-x-4 px-4 py-2 text-sm">
           <span class="min-w-0 break-words">{item.email} · {roleLabel(item.role)} · Expires {day(item.expiresAt)}</span>
-          <button class="ui-link" type="button" aria-label={`Revoke invitation for ${item.email}`} disabled={busy || !active}
+          <button class="ui-link" type="button" aria-label={`Revoke invitation for ${item.email}`} disabled={busy || !canManage}
             onclick={() => { invitePath = ""; void run("Invitation revoked. Its link no longer works.", () => call(`/api/orgs/${id}/invites/${item.id}`, { method: "DELETE" })); }}>Revoke</button>
         </li>
       {:else}
@@ -193,7 +197,7 @@
     <h2 class="text-2xl" id="tenant-activity">Recent changes</h2>
     <ul class="ui-panel divide-y divide-line text-sm">
       {#each detail.activity as item, index (index)}
-        <li class="flex flex-wrap justify-between gap-x-4 px-4 py-2"><span>{item.action} · {item.by}</span><time class="text-muted" datetime={item.at}>{new Date(item.at).toLocaleString()}</time></li>
+        <li class="flex flex-wrap justify-between gap-x-4 px-4 py-2"><span>{item.action} · {item.by}{item.assumedRole ? ` as ${roleLabel(item.assumedRole)}` : ""}</span><time class="text-muted" datetime={item.at}>{new Date(item.at).toLocaleString()}</time></li>
       {:else}
         <li class="px-4 py-3 text-muted">Nothing recorded yet.</li>
       {/each}

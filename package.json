@@ -14,7 +14,12 @@
     "test": "pnpm --filter @visitspan/control-plane test",
     "test:browser": "pnpm --filter @visitspan/control-plane test:browser",
     "test:staging": "pnpm --filter @visitspan/control-plane test:staging",
+    "initdb": "pnpm --filter @visitspan/control-plane initdb",
+    "db:migrate": "pnpm --filter @visitspan/control-plane db:migrate",
+    "db:status": "pnpm --filter @visitspan/control-plane db:status",
+    "db:seed": "pnpm --filter @visitspan/control-plane db:seed",
     "seed": "pnpm --filter @visitspan/control-plane seed",
+    "superadmin": "pnpm --filter @visitspan/control-plane superadmin",
     "reporting-worker": "pnpm --filter @visitspan/control-plane reporting-worker"
   }
 }

@@ -265,6 +265,7 @@ All scripts live in [`scripts/`](scripts), run from any directory, and find the 
 | `visitspan cron install\|show\|remove` | `cron.sh` | Nightly backup, 5-minute health check, weekly prune |
 | `visitspan prune` | `prune.sh` | Remove old release images and build cache |
 | `visitspan pass add\|reset EMAIL` | `pass.sh` | Create an account or reset a password (inside the container) |
+| `visitspan superadmin list\|add\|remove [EMAIL]` | `superadmin.sh` | See or change who manages every tenant and user |
 | `visitspan reset` | `reset-env.sh` | Wipe a `-dev` or `-test` environment |
 | `visitspan ports [set ...]` | `ports.sh` | Show or change the ports and interfaces, all in one `.env` block |
 | `visitspan compose ...` | `compose.sh` | `docker compose` for this stack |

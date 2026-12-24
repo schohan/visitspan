@@ -83,11 +83,8 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     await page.getByLabel("Email").fill(admin.email);
     await page.getByLabel("Password").fill(admin.password);
     await submit(page, "Sign in", () => page.waitForURL("**/app", { timeout: 3_000 }));
-    const name = page.getByLabel("Organization name");
-    const another = page.getByRole("button", { name: "New organization" });
-    await expect(name.or(another).first()).toBeVisible();
-    if (await another.isVisible()) await another.click();
-    await name.fill("Harbour Hotel");
+    await page.getByRole("link", { name: "New tenant", exact: true }).click();
+    await page.getByLabel("Organization name").fill("Harbour Hotel");
     await page.locator('input[type="email"]').fill(owner.email);
     await page.getByRole("button", { name: /create/i }).click();
     invitation = await page.getByRole("textbox", { name: "Administrator invite link" }).inputValue();
@@ -212,6 +209,24 @@ test("a superadmin sets up a tenant, changes it and controls who gets in", async
     await expect(hotel.getByRole("alert")).toContainText("Organization is not active");
     await page.getByRole("button", { name: "Activate", exact: true }).click();
     await expect(page.getByText("Tenant activated.")).toBeVisible();
+  });
+
+  await test.step("they see the workspace as a reviewer, until they exit", async () => {
+    await page.getByRole("link", { name: "Assume role" }).click();
+    await page.getByLabel("Role").selectOption("reviewer");
+    await page.getByLabel("Reason").fill("Checking a question from the hotel");
+    await page.getByRole("button", { name: "Assume role" }).click();
+    const banner = page.getByRole("region", { name: "Assumed role" });
+    await expect(banner).toContainText("Acting as Reviewer in Lakeside Hotel");
+    await expect(page.getByRole("link", { name: "Recordings", exact: true })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Organization" })).toHaveCount(0);
+    await page.getByRole("group", { name: "Platform" }).getByRole("link", { name: "Users" }).click();
+    await expect(banner).toBeVisible();
+    await banner.getByRole("button", { name: "Exit role" }).click();
+    await expect(page.getByText("role.exit")).toBeVisible();
+    await expect(banner).toHaveCount(0);
+    await page.goto("/app");
+    await expect(page.getByRole("heading", { name: "Choose a tenant" })).toBeVisible();
   });
 
   await test.step("they suspend the manager's account, and bring it back", async () => {

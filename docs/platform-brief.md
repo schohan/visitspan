@@ -12,9 +12,19 @@ Noun: organization.
 
 A user belongs to one organization. A soft-deleted membership no longer counts. A deactivated membership still counts until it is removed or restored.
 
-The superadmin membership has a null `organizationId`. That membership is the only cross-tenant path, and only the `/api/admin/...` routes use it to operate across organizations. Superadmin may also call tenant routes for an active organization. An API key never passes the superadmin check, whoever created it.
+The superadmin membership has a null `organizationId`. That membership is the only cross-tenant path, and only the `/api/admin/...` routes use it to operate across organizations. In the tenant routes a superadmin can only manage members and invitations, until they assume a role. An API key never passes the superadmin check, whoever created it.
 
-Setting up a new database seeds one superadmin from `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`. The seed does nothing while an active superadmin exists.
+Setting up a new database seeds one superadmin from `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`. The seed does nothing while an active superadmin exists, apart from logging a note when `BOOTSTRAP_ADMIN_EMAIL` is not one. Superadmins add and remove others on the Users page, or with `visitspan superadmin` on the server (`pnpm superadmin` in a checkout). The last one cannot be removed.
+
+### Assuming a role
+
+To open an organization's workspace, a superadmin assumes a role in it and gives a reason. They then have exactly that role's permissions there, whatever else they hold. It lasts one hour, belongs to one sign-in, and covers one organization at a time. A banner on every page shows it, with an exit button.
+
+- `assumedRoles` holds the current ones, keyed by session. The rules are in `accessIn` in `src/lib/middleware/tenant.ts`.
+- `role.assume` and `role.exit` are audit entries of that organization. The first has the reason and the end time, so one that runs out has no exit entry. Changes made meanwhile carry `actor.assumedRole`.
+- Creating API keys and folder connections is refused, because they would outlive the visit. Those a superadmin made earlier keep working.
+- In an organization a superadmin belongs to, their own role applies without assuming one.
+- Organization administrators cannot see these entries yet.
 
 ## Platform pages
 
@@ -25,13 +35,13 @@ The services behind the platform pages are in `apps/control-plane/src/lib/module
 | Page | What it does |
 | --- | --- |
 | `/app/admin/tenants` | Find an organization, or create one with a plan and an administrator invitation |
-| `/app/admin/tenants/[orgId]` | Rename, change plan, suspend, deactivate or activate. Change member roles, end access, invite and revoke invitations. Recent audit entries |
-| `/app/admin/users` | Find an account. Suspend, reactivate, sign out everywhere, email a password reset |
+| `/app/admin/tenants/[orgId]` | Rename, change plan, suspend, deactivate or activate. Change member roles, end access, invite and revoke invitations. Assume a role. Recent audit entries |
+| `/app/admin/users` | Find an account. Suspend, reactivate, sign out everywhere, email a password reset, add or remove a superadmin |
 | `/app/admin/pricing` | Currencies, prices and plan cards. Stored in `systemConfig` under `pricing` |
 | `/app/admin/discounts` | Create discount codes, change their number of uses, turn them off |
 | `/app/admin/plans` | Public site files and launch checks |
 
-Suspending an account sets `users.suspendedAt`, ends its sessions and stops the API keys and folder connections it created. A superadmin cannot be suspended. Not built: adding or removing superadmins, and deleting an organization or account.
+Suspending an account sets `users.suspendedAt`, ends its sessions and stops the API keys and folder connections it created. A superadmin cannot be suspended. Not built: deleting an organization or account.
 
 ## First workflow
 
@@ -46,7 +56,8 @@ Global, with no `organizationId` filter:
 - `roles`
 - `rolePermissions`
 - `systemConfig`
-- `schemaMigrations`
+- `schemaMigrations`, `migrationLock`: see [database migrations](migrations.md)
+- `assumedRoles`: the role each superadmin is acting with, and where
 - `discountCodes`: created by superadmins. `redemptions` is raised in the same update that checks `maxRedemptions`
 
 Tenant-scoped. Every query includes `organizationId`:

@@ -3,7 +3,7 @@
   import OrganizationForm from "./OrganizationForm.svelte";
   import Billing from "./Billing.svelte";
   import Premises from "./Premises.svelte";
-  import CopyLink from "../ui/CopyLink.svelte";
+  import AssumeRole from "./AssumeRole.svelte";
   import { shell } from "@/lib/navigation/shell.svelte";
   import { landingView, readPlace, views, viewsFor, type View } from "@/lib/navigation/views";
 
@@ -36,6 +36,8 @@
   let loadingWorkspace = $state(true);
   let profileError = $state("");
   let workspaceError = $state("");
+  /** A superadmin opened an organization they have no role in. */
+  let roleRequired = $state(false);
   let permissions = $state<string[]>([]);
   let teams = $state<Team[]>([]);
   let memberships = $state<Membership[]>([]);
@@ -44,9 +46,7 @@
   let profileUserId = "";
   let superadmin = $state(false);
   let hasHomeOrganization = $state(false);
-  let creating = $state(false);
   let setupFocused = $state(false);
-  let adminInvitePath = $state("");
   let editedName = $state("");
   let nameError = $state("");
   let nameNotice = $state("");
@@ -67,26 +67,13 @@
     loadingProfile = true;
     profileError = "";
     try {
-      const profile = await read<{ user: { id: string }; organization: Organization | null; superadmin: boolean }>("/api/me", signal);
-      const items: Organization[] = [];
-      if (profile.superadmin) {
-        let cursor: string | null = null;
-        do {
-          const params = new URLSearchParams({ limit: "50" });
-          if (cursor) params.set("cursor", cursor);
-          const page = await read<{ items: Organization[]; nextCursor: string | null }>(`/api/admin/orgs?${params}`, signal);
-          items.push(...page.items);
-          cursor = page.nextCursor;
-        } while (cursor);
-      } else if (profile.organization) {
-        items.push(profile.organization);
-      }
+      const profile = await read<{ user: { id: string }; organization: Organization | null; superadmin: boolean; actingIn: string | null }>("/api/me", signal);
       if (signal?.aborted) return;
       profileUserId = profile.user.id;
       superadmin = profile.superadmin;
       hasHomeOrganization = Boolean(profile.organization);
-      organizations = items;
-      if (!selectedOrg) selectedOrg = profile.organization?.id ?? items[0]?.id ?? "";
+      organizations = profile.organization ? [profile.organization] : [];
+      if (!selectedOrg) selectedOrg = profile.actingIn ?? profile.organization?.id ?? "";
     } catch (reason) {
       if (!signal?.aborted) profileError = reason instanceof Error ? reason.message : "Could not load your account.";
     } finally {
@@ -101,6 +88,9 @@
     let access: Access;
     if (response.ok) {
       access = body;
+    } else if (body.code === "ROLE_REQUIRED") {
+      if (!signal?.aborted && selectedOrg === id) roleRequired = true;
+      return;
     } else if (response.status === 403 && body.code === "INSUFFICIENT_PERMISSION") {
       // Team roles can open diagnostic links without org.view permission.
       const [{ organization }, reporting] = await Promise.all([
@@ -146,6 +136,7 @@
     loadingWorkspace = true;
     workspaceError = "";
     permissions = [];
+    roleRequired = false;
     void loadAccess(id, controller.signal).catch((reason: Error) => {
       if (!controller.signal.aborted) workspaceError = reason.message;
     }).finally(() => {
@@ -155,7 +146,7 @@
   });
 
   $effect(() => {
-    if (loadingProfile || loadingWorkspace || !selectedOrg || workspaceError || view !== "members") return;
+    if (loadingProfile || loadingWorkspace || !selectedOrg || workspaceError || roleRequired || view !== "members") return;
     void loadAdmin().catch(() => { error = "Could not load the members."; });
   });
 
@@ -163,7 +154,7 @@
     const id = selectedOrg;
     const video = recordingId;
     const currentView = view;
-    if (loadingProfile || loadingWorkspace || workspaceError || !id) return;
+    if (loadingProfile || loadingWorkspace || workspaceError || roleRequired || !id) return;
     document.title = `${views.find((item) => item.id === currentView)?.label} · Visitspan`;
     const url = new URL(location.href);
     url.hash = "";
@@ -188,20 +179,22 @@
     const place = readPlace(new URL(location.href).searchParams);
     const next = place.view ?? landingView(permissions);
     if (place.org === selectedOrg && next === view && place.video === recordingId) return;
-    creating = false;
     if (place.org) selectOrganization(place.org);
     recordingId = place.video;
     view = next;
   }
 
   function openView(id: View) {
-    creating = false;
     view = id;
   }
 
   // Keep the navigation beside this page on the same organization and view.
   $effect(() => {
     if (loadingProfile || loadingWorkspace) return;
+    if (roleRequired || (superadmin && !selectedOrg)) {
+      shell.place = { org: "", orgName: "", permissions: [], view };
+      return;
+    }
     shell.place = { org: selectedOrg, orgName: organization?.name ?? "", permissions: workspaceError ? [] : permissions, view };
   });
   $effect(() => {
@@ -220,7 +213,6 @@
     notice = "";
     teamName = "";
     inviteEmail = "";
-    adminInvitePath = "";
     nameError = "";
     nameNotice = "";
     savingName = false;
@@ -233,16 +225,13 @@
   function openCreatedOrganization(result: {
     organization: Organization;
     membership: { userId: string } | null;
-    invite: { acceptPath: string } | null;
   }) {
     selectOrganization(result.organization.id);
     organizations = [...organizations, result.organization].sort((a, b) => a.name.localeCompare(b.name));
     if (result.membership?.userId === profileUserId) hasHomeOrganization = true;
-    adminInvitePath = result.invite?.acceptPath ?? "";
     needsLanding = false;
     view = "setup";
     setupFocused = true;
-    creating = false;
   }
 
   $effect(() => {
@@ -342,7 +331,7 @@
 
 <svelte:window onpopstate={restorePlace} />
 
-<div class="pt-4" data-help={creating || (!loadingProfile && !selectedOrg) ? "new-organization" : view}>
+<div class="pt-4" data-help={!loadingProfile && roleRequired ? "assume-role" : !loadingProfile && !selectedOrg ? (superadmin ? "assume-role" : "new-organization") : view}>
 {#if error}
   <p class="mb-4 text-sm text-accent" role="alert">{error}</p>
 {/if}
@@ -352,16 +341,17 @@
   <button class="mt-2 ui-link text-sm" type="button" onclick={() => loadProfile()}>Try again</button>
 {:else if loadingProfile}
   <p class="text-sm text-stone-600" role="status">Loading workspace…</p>
-{:else if creating || !selectedOrg}
-  <OrganizationForm {superadmin} requiresAnotherAdmin={hasHomeOrganization} oncreated={openCreatedOrganization}
-    oncancel={selectedOrg ? async () => {
-      creating = false;
-      await tick();
-      document.getElementById("new-organization")?.focus();
-    } : undefined} />
+{:else if !selectedOrg && superadmin}
+  <div class="grid justify-items-start gap-3 py-6">
+    <h1 class="ui-page-title">Choose a tenant</h1>
+    <p class="text-muted">You have no organization of your own. Choose a tenant, then assume a role to open its workspace.</p>
+    <a class="ui-button ui-button--primary" href="/app/admin/tenants">Open tenants</a>
+  </div>
+{:else if !selectedOrg}
+  <OrganizationForm superadmin={false} requiresAnotherAdmin={hasHomeOrganization} oncreated={openCreatedOrganization} />
 {:else}
   <div class="flex flex-col gap-6 sm:gap-8">
-    {#if superadmin || organizations.length > 1}
+    {#if organizations.length > 1}
       <div class="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 border-b border-line pb-3">
         <label class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-muted">
           Organization
@@ -370,14 +360,13 @@
             {#each organizations as org (org.id)}<option value={org.id}>{org.name}</option>{/each}
           </select>
         </label>
-        {#if superadmin}
-          <button id="new-organization" class="ui-button" type="button" onclick={() => (creating = true)}>New organization</button>
-        {/if}
       </div>
     {/if}
 
     {#if loadingWorkspace}
       <p class="py-6 text-sm text-muted" role="status">Loading organization…</p>
+    {:else if roleRequired}
+      {#key selectedOrg}<AssumeRole organizationId={selectedOrg} />{/key}
     {:else if workspaceError}
       <div class="grid justify-items-start gap-3 py-6">
         <p class="text-sm text-accent" role="alert">{workspaceError}</p>
@@ -435,11 +424,6 @@
           <Billing organizationId={organization.id} />
         {/if}
         <Premises organizationId={organization.id} organizationName={organization.name} {permissions} settings={organization.settings} bind:view bind:recordingId onchanged={() => loadAccess(selectedOrg)}>
-          {#snippet organizationInvite()}
-            {#if adminInvitePath}
-              <CopyLink label="Administrator invite link" hint="Copy this link and share it with the administrator." path={adminInvitePath} />
-            {/if}
-          {/snippet}
           {#snippet organizationSetup()}
             <div class="flex flex-col gap-6 border-t border-line pt-6">
               <section class="ui-panel grid gap-4 p-5 sm:p-6" aria-labelledby="org-details-heading">

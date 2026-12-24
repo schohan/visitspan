@@ -122,6 +122,8 @@ export async function grantableRole(tenant: TenantContext, role: unknown, teamId
   }
   const doc = await tenant.db.collection("roles").findOne({ name });
   if (!doc) throw new HttpError(400, "Unknown role", "ROLE_NOT_FOUND");
+  // A superadmin holds every permission, though on the platform pages they use only a few.
+  if (tenant.platform) return doc._id;
   for (const permission of await rolePermissions(tenant.db, [doc._id])) {
     if (!tenant.permissions.has(permission)) {
       throw new HttpError(403, "You can only give people roles you could hold yourself", "ROLE_NOT_GRANTABLE");

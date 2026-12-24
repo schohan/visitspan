@@ -44,8 +44,8 @@
     busy = true;
     notice = error = "";
     try {
-      const result = await call<{ user: { suspendedAt: string | null } }>(`/api/admin/users/${user.id}`, { method: "POST", body: { action } });
-      items = items.map((item) => item.id === user.id ? { ...item, suspendedAt: result.user.suspendedAt } : item);
+      const result = await call<{ user: { suspendedAt: string | null; superadmin: boolean } }>(`/api/admin/users/${user.id}`, { method: "POST", body: { action } });
+      items = items.map((item) => item.id === user.id ? { ...item, suspendedAt: result.user.suspendedAt, superadmin: result.user.superadmin } : item);
       notice = done;
     } catch (reason) {
       error = messageOf(reason);
@@ -114,6 +114,13 @@
                   <button class="ui-link" type="button" disabled={busy} onclick={() => act(user, "sign_out", `${user.email} is signed out on every device.`, `Sign ${user.email} out on every device?`)}>Sign out</button>
                   {#if canEmail}
                     <button class="ui-link" type="button" disabled={busy} onclick={() => act(user, "reset_password", `Reset link requested for ${user.email}.`, `Email a password reset link to ${user.email}?`)}>Reset password</button>
+                  {/if}
+                  {#if user.superadmin}
+                    <button class="ui-link" type="button" disabled={busy} onclick={() => act(user, "remove_superadmin", `${user.email} is no longer a superadmin.`,
+                      `Remove superadmin from ${user.email}? They lose the Platform pages now. Their account and any organization role stay.`)}>Remove superadmin</button>
+                  {:else}
+                    <button class="ui-link" type="button" disabled={busy} onclick={() => act(user, "add_superadmin", `${user.email} is now a superadmin.`,
+                      `Make ${user.email} a superadmin? They can then manage every tenant and user, including you.`)}>Make superadmin</button>
                   {/if}
                 {/if}
               </div>

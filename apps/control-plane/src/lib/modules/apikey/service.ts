@@ -1,6 +1,6 @@
 import { ObjectId } from "mongodb";
 import { HttpError, json } from "@/lib/errors";
-import { auditMutation, permissionSet, runTenant, withRequest } from "@/lib/middleware/tenant";
+import { accessIn, auditMutation, refuseWhileActing, runTenant, withRequest } from "@/lib/middleware/tenant";
 import { generateApiKey } from "@/lib/modules/apikey/keys";
 import type { ApiKeyDoc } from "@/lib/types";
 import { isRecord, readJson, requireName, requireObjectId } from "@/lib/validate";
@@ -8,6 +8,7 @@ import { isRecord, readJson, requireName, requireObjectId } from "@/lib/validate
 export function createApiKey(request: Request, orgId: string): Promise<Response> {
   return withRequest(request, (ctx) =>
     runTenant(ctx, orgId, "apikey.create", async (tenant) => {
+      refuseWhileActing(tenant);
       const body = await readJson(request);
       if (!isRecord(body)) throw new HttpError(400, "Invalid body", "VALIDATION_ERROR");
       const name = requireName(body.name);
@@ -15,7 +16,7 @@ export function createApiKey(request: Request, orgId: string): Promise<Response>
       if (requested.length === 0) throw new HttpError(400, "permissions are required", "VALIDATION_ERROR");
       const held = tenant.actor.type === "user"
         ? tenant.permissions
-        : await permissionSet(tenant.db, { type: "user", userId: tenant.actor.userId, email: tenant.actor.email }, tenant.orgId);
+        : (await accessIn(tenant.db, { type: "user", userId: tenant.actor.userId, email: tenant.actor.email }, tenant.orgId)).permissions;
       const unique = [...new Set(requested)];
       if (unique.some((key) => !held.has(key))) {
         throw new HttpError(403, "API key permissions must be a subset of yours", "INSUFFICIENT_PERMISSION");

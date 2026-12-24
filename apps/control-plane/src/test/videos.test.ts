@@ -12,7 +12,7 @@ import { diagnosticMedia, diagnosticRecordings, diagnosticRun, diagnosticSamples
 import { createCamera } from "@/lib/modules/premises/cameras";
 import { createLocation } from "@/lib/modules/premises/locations";
 import { listVideos, processVideo, reprocessVideo, uploadVideos } from "@/lib/modules/premises/videos";
-import { adminCookie, freshOrg, jsonRequest } from "@/test/helpers";
+import { actingCookie, freshOrg, jsonRequest } from "@/test/helpers";
 
 const execFileAsync = promisify(execFile);
 const line = [{ name: "Entrance line", kind: "line", points: [{ x: 0.5, y: 0 }, { x: 0.5, y: 1 }], entryDirection: "positive" }];
@@ -179,7 +179,7 @@ describe("recordings", () => {
     expect(queued.video.jobs.every((job: { status: string }) => job.status === "queued" || job.status === "blocked")).toBe(true);
 
     const route = `http://localhost/api/orgs/${org.orgId}/processing/${videoId}`;
-    const admin = await adminCookie();
+    const admin = await actingCookie(org.orgId, "org_admin");
     expect((await diagnosticMedia(jsonRequest(route, "", "GET"), org.orgId, videoId)).status).toBe(401);
     const outsider = await freshOrg("another-region");
     expect((await diagnosticMedia(jsonRequest(route, outsider.cookie, "GET"), org.orgId, videoId)).status).toBe(403);

@@ -6,7 +6,6 @@ import type { DetectorBox, PersonDetector } from "@/lib/features/video-processin
 import { detectCrossings, insertCrossings, type CrossingDoc } from "@/lib/features/video-processing/crossings/detect";
 import { insertFrameIndex, listFrameIndex, sampleVideo, type FrameIndexDoc } from "@/lib/features/video-processing/frame-index/sample";
 import { normalizeVideo, normalizedPath } from "@/lib/features/video-processing/ingestion/normalize";
-import { ensureVideoProcessingIndexes } from "@/lib/features/video-processing/indexes";
 import { resolveLocalPath } from "@/lib/load-env";
 import { logError, logInfo } from "@/lib/log";
 import { dedupeEvents } from "@/lib/features/video-processing/person-event/dedupe";
@@ -26,7 +25,6 @@ export async function runProcessingJob(
   detector: PersonDetector | null,
   options?: { artifactRoot?: string; detectors?: Record<string, PersonDetector>; onFaceStage?: () => void },
 ): Promise<void> {
-  await ensureVideoProcessingIndexes(db);
   let job = await findProcessingJob(db, jobId);
   if (!job) throw new Error("Processing job not found");
   if (job.status === "completed") return;

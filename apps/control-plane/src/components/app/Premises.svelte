@@ -74,7 +74,6 @@
     view = $bindable(),
     recordingId = $bindable(),
     onchanged,
-    organizationInvite,
     organizationSetup,
   }: {
     organizationId: string;
@@ -84,7 +83,6 @@
     view: View;
     recordingId: string;
     onchanged: () => Promise<void> | void;
-    organizationInvite: Snippet;
     organizationSetup: Snippet;
   } = $props();
 
@@ -568,7 +566,6 @@
     <h1 id="workspace-setup-heading" class="ui-page-title" tabindex="-1">Hotel setup</h1>
     <p class="mt-1 text-muted">{organizationName}</p>
   </header>
-  {@render organizationInvite()}
   <Onboarding {organizationId} {locations} {cameras} {hasRecording}
     canViewLocations={can("location.view")} canViewCameras={can("camera.view")}
     canManageLocations={can("location.manage")} canManageCameras={can("camera.manage")}

@@ -1,4 +1,5 @@
 import { getAuth } from "@/lib/auth";
+import { assumeRole } from "@/lib/modules/admin/assume";
 import { createOrganization } from "@/lib/modules/organization/service";
 
 export async function cookieHeader(response: Response): Promise<string> {
@@ -60,4 +61,12 @@ export async function freshOrg(label: string) {
     orgId: body.organization.id as string,
     teamId: body.team.id as string,
   };
+}
+
+/** The superadmin's sign-in, acting with a role in one organization. */
+export async function actingCookie(organizationId: string, role: string, reason = "Test visit"): Promise<string> {
+  const cookie = await adminCookie();
+  const response = await assumeRole(jsonRequest("http://localhost/api/admin/role", cookie, "POST", { organizationId, role, reason }));
+  if (!response.ok) throw new Error(await response.text());
+  return cookie;
 }

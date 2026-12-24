@@ -2,6 +2,7 @@
 import "../styles/theme.css";
 import HelpPanel from "../components/app/HelpPanel.svelte";
 import SignOut from "../components/app/SignOut.svelte";
+import ActingBanner from "../components/app/ActingBanner.svelte";
 import Sidebar from "../components/app/Sidebar.svelte";
 import { navigationFor } from "@/lib/navigation/server";
 import { landingView, readPlace } from "@/lib/navigation/views";
@@ -18,7 +19,7 @@ const { title = "Visitspan", wide = false, help } = Astro.props;
 const onAccount = Astro.url.pathname === "/app/account";
 const email = Astro.locals.user?.email ?? "";
 const place = readPlace(Astro.url.searchParams);
-const navigation = await navigationFor(Astro.locals.user, place.org);
+const navigation = await navigationFor(Astro.locals.user, place.org, Astro.locals.session?.id ?? "");
 const inWorkspace = Astro.url.pathname === "/app";
 ---
 
@@ -56,9 +57,12 @@ const inWorkspace = Astro.url.pathname === "/app";
       >
         <Sidebar client:load initial={navigation} view={inWorkspace ? place.view ?? landingView(navigation.permissions) : null} path={Astro.url.pathname} />
       </aside>
-      <main id="main-content" tabindex="-1" data-help={help} class:list={["mx-auto min-w-0 flex-1", wide ? "max-w-7xl px-4 pb-10 sm:px-6" : "max-w-5xl px-6 py-10"]}>
-        <slot />
-      </main>
+      <div class="min-w-0 flex-1">
+        {navigation.acting && <ActingBanner client:load acting={navigation.acting} />}
+        <main id="main-content" tabindex="-1" data-help={help} class:list={["mx-auto", wide ? "max-w-7xl px-4 pb-10 sm:px-6" : "max-w-5xl px-6 py-10"]}>
+          <slot />
+        </main>
+      </div>
     </div>
     <script>
       const nav = document.getElementById("app-nav");

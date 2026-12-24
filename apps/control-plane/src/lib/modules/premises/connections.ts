@@ -1,7 +1,7 @@
 import { emailEnabled, mailConfig, sendMail } from "@/lib/mail";
 import { ObjectId, type Db } from "mongodb";
 import { HttpError, json } from "@/lib/errors";
-import { auditMutation, authorizeTenant, runTenant, withRequest } from "@/lib/middleware/tenant";
+import { auditMutation, authorizeTenant, refuseWhileActing, runTenant, withRequest } from "@/lib/middleware/tenant";
 import { consume } from "@/lib/middleware/rate-limit";
 import { generateApiKey, hashApiKey } from "@/lib/modules/apikey/keys";
 import { findCameraForOrg } from "@/lib/features/video-processing/intake";
@@ -79,6 +79,7 @@ export function manageConnections(request: Request, orgId: string) {
       await auditMutation(tenant, "connection.revoke", "connection", id.toHexString(), null, null);
       return json({ revoked: true });
     }
+    refuseWhileActing(tenant);
     const cameraId = requireObjectId(String(body.cameraId), "INVALID_CAMERA_ID");
     const camera = await findCameraForOrg(ctx.db, organizationId, cameraId);
     if (camera?.status !== "active") throw new HttpError(404, "Choose an active camera", "CAMERA_NOT_FOUND");
