@@ -262,13 +262,13 @@ const topics = {
       {
         title: "Fill in the form",
         items: [
-          { term: "Organization name", text: "your hotel or group name. Add each property as a location afterwards." },
+          { term: "Organization name", text: "your company or group name. Add each building or bus as a location afterwards." },
           { term: "Organization ID", text: "a short, unique name made of lowercase letters, numbers and hyphens." },
           { term: "Administrator email", text: "shown to platform administrators only. That person is emailed an invite link, which you can also copy." },
           { term: "Plan", text: "shown to platform administrators only. It sets how many people and teams the organization can have." },
         ],
       },
-      { title: "Joining a hotel that already uses Visitspan?", items: [{ text: "Don’t create another organization. Ask its administrator for an invite link. You can belong to one organization." }] },
+      { title: "Joining an organization that already uses Visitspan?", items: [{ text: "Don’t create another organization. Ask its administrator for an invite link. You can belong to one organization." }] },
     ],
   },
   account: {
@@ -329,7 +329,7 @@ const topics = {
       {
         title: "Set up a customer",
         steps: [
-          "Select New tenant and enter the hotel or group name.",
+          "Select New tenant and enter the organization’s name.",
           "Enter the email of the person who will run it, and choose a plan.",
           "They get an email with an invite link. You can also copy the link. It is shown once and works for 7 days.",
         ],

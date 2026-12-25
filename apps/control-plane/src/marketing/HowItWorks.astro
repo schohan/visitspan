@@ -4,14 +4,14 @@ import type { SiteConfig } from "@/lib/site/types";
 const { title, steps } = Astro.props as SiteConfig["howItWorks"];
 ---
 
-<section id="how-it-works" class="border-y border-line bg-panel" aria-labelledby="how-it-works-title">
-  <div class="mx-auto max-w-6xl px-6 py-20">
-    <h2 id="how-it-works-title" class="ui-page-title max-w-2xl text-4xl text-ink">{title}</h2>
+<section id="how-it-works" class="border-t border-line bg-panel" aria-labelledby="how-it-works-title">
+  <div class="mx-auto max-w-6xl px-6 py-16">
+    <h2 id="how-it-works-title" class="max-w-2xl text-3xl sm:text-4xl text-ink">{title}</h2>
     <ol class="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
       {
         steps.map((step, index) => (
           <li class="grid content-start gap-3">
-            <span class="font-serif text-5xl leading-none text-accent" aria-hidden="true">
+            <span class="font-serif text-4xl leading-none text-accent" aria-hidden="true">
               {index + 1}
             </span>
             <h3 class="text-lg font-semibold text-ink">{step.title}</h3>

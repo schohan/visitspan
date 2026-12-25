@@ -5,6 +5,8 @@ import { emailEnabled } from "@/lib/mail";
 import AuthForm from "../components/auth/AuthForm.svelte";
 ---
 
-<MarketingLayout title="Sign in">
+<MarketingLayout title="Sign in · Visitspan" hidden>
+  <div class="mx-auto max-w-lg px-4 py-10 sm:py-16"><div class="ui-panel p-6 sm:p-9">
   <AuthForm client:load mode="sign-in" mail={emailEnabled()} open={settings.signupOpen} />
+  </div></div>
 </MarketingLayout>

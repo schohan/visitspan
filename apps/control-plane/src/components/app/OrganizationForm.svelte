@@ -69,12 +69,12 @@
   <div class="ui-panel overflow-hidden">
     <header class="border-b border-line bg-[var(--ui-surface-subtle)] px-5 py-6 sm:px-8 sm:py-8">
       <h1 class="ui-page-title" id="create-org-heading" tabindex="-1" bind:this={heading}>Create an organization</h1>
-      <p class="mt-2 max-w-md text-muted">Enter your hotel or group name. You’ll add individual properties as locations in the next step.</p>
+      <p class="mt-2 max-w-md text-muted">Enter your company or group name. You’ll add each building or bus as a location in the next step.</p>
     </header>
     <form class="grid gap-5 p-5 sm:p-8" onsubmit={submit} aria-busy={busy}>
       <div class="grid gap-2">
         <label class="text-sm font-semibold" for="new-org-name">Organization name</label>
-        <input class="ui-field" id="new-org-name" placeholder="e.g. Grand Plaza Hotels" autocomplete="organization" bind:value={name} maxlength="80" required readonly={busy} />
+        <input class="ui-field" id="new-org-name" placeholder="e.g. Riverside Group" autocomplete="organization" bind:value={name} maxlength="80" required readonly={busy} />
       </div>
       <div class="grid gap-2">
         <label class="text-sm font-semibold" for="new-org-slug">Organization ID</label>

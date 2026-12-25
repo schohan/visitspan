@@ -13,6 +13,8 @@ export type SiteConfig = {
     secondaryCta: Cta;
     highlights: string[];
   };
+  /** Who it is for. Empty in a site.json written before this section existed. */
+  places: { title: string; intro: string; items: { id: string; title: string; body: string }[] };
   howItWorks: { title: string; steps: { title: string; body: string }[] };
   features: {
     title: string;

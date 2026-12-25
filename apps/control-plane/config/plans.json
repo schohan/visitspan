@@ -1,5 +1,10 @@
 {
-  "currencies": ["USD", "EUR", "GBP", "INR"],
+  "currencies": [
+    "USD",
+    "EUR",
+    "GBP",
+    "INR"
+  ],
   "placeholder": true,
   "notice": "Sample prices. They are placeholders and may change.",
   "yearlyNote": "Yearly billing shows the monthly equivalent.",
@@ -7,7 +12,7 @@
     {
       "id": "free",
       "name": "Starter",
-      "tagline": "Try manual uploads at your hotel.",
+      "tagline": "For one building or bus.",
       "visible": true,
       "highlighted": false,
       "badge": null,
@@ -15,56 +20,85 @@
         "label": null,
         "unit": "per month",
         "amounts": {
-          "USD": { "monthly": 0, "yearly": 0 },
-          "EUR": { "monthly": 0, "yearly": 0 },
-          "GBP": { "monthly": 0, "yearly": 0 },
-          "INR": { "monthly": 0, "yearly": 0 }
+          "USD": {
+            "monthly": 0,
+            "yearly": 0
+          },
+          "EUR": {
+            "monthly": 0,
+            "yearly": 0
+          },
+          "GBP": {
+            "monthly": 0,
+            "yearly": 0
+          },
+          "INR": {
+            "monthly": 0,
+            "yearly": 0
+          }
         }
       },
-      "limits": { "seats": 5, "teams": 3 },
+      "limits": {
+        "seats": 5,
+        "teams": 3
+      },
       "features": [
         "Up to 5 seats and 3 teams",
-        "MP4 and MOV uploads",
-        "Entry and exit counts",
-        "Visit duration and occupancy",
-        "Reporting chat",
-        "Setup and troubleshooting guides"
+        "All counting and reporting features",
+        "MP4 and MOV uploads, and folder sync"
       ],
-      "cta": { "label": "Start free", "href": "/signup" }
+      "cta": {
+        "label": "Start free",
+        "href": "/signup"
+      }
     },
     {
       "id": "team",
       "name": "Team",
-      "tagline": "For hotel teams managing several entrances.",
+      "tagline": "For a team with several locations.",
       "visible": true,
       "highlighted": true,
-      "badge": "Most popular",
+      "badge": null,
       "price": {
         "label": null,
         "unit": "per month",
         "amounts": {
-          "USD": { "monthly": 99, "yearly": 79 },
-          "EUR": { "monthly": 95, "yearly": 75 },
-          "GBP": { "monthly": 79, "yearly": 65 },
-          "INR": { "monthly": 7999, "yearly": 6499 }
+          "USD": {
+            "monthly": 99,
+            "yearly": 79
+          },
+          "EUR": {
+            "monthly": 95,
+            "yearly": 75
+          },
+          "GBP": {
+            "monthly": 79,
+            "yearly": 65
+          },
+          "INR": {
+            "monthly": 7999,
+            "yearly": 6499
+          }
         }
       },
-      "limits": { "seats": 25, "teams": 10 },
+      "limits": {
+        "seats": 25,
+        "teams": 10
+      },
       "features": [
-        "Everything in Starter",
         "Up to 25 seats and 10 teams",
-        "Folder sync for scheduled exports",
-        "Manual review and corrections",
-        "API keys",
-        "WhatsApp reporting pilot",
-        "Email support"
+        "All counting and reporting features",
+        "MP4 and MOV uploads, and folder sync"
       ],
-      "cta": { "label": "Choose Team", "href": "/signup?plan=team" }
+      "cta": {
+        "label": "Contact us",
+        "href": "/contact"
+      }
     },
     {
       "id": "platform",
       "name": "Platform",
-      "tagline": "For groups managing multiple hotels.",
+      "tagline": "For groups with many locations.",
       "visible": true,
       "highlighted": false,
       "badge": null,
@@ -72,40 +106,65 @@
         "label": null,
         "unit": "per month",
         "amounts": {
-          "USD": { "monthly": 349, "yearly": 289 },
-          "EUR": { "monthly": 329, "yearly": 269 },
-          "GBP": { "monthly": 289, "yearly": 239 },
-          "INR": { "monthly": 27999, "yearly": 22999 }
+          "USD": {
+            "monthly": 349,
+            "yearly": 289
+          },
+          "EUR": {
+            "monthly": 329,
+            "yearly": 269
+          },
+          "GBP": {
+            "monthly": 289,
+            "yearly": 239
+          },
+          "INR": {
+            "monthly": 27999,
+            "yearly": 22999
+          }
         }
       },
-      "limits": { "seats": 100, "teams": 25 },
+      "limits": {
+        "seats": 100,
+        "teams": 25
+      },
       "features": [
-        "Everything in Team",
         "Up to 100 seats and 25 teams",
-        "Pipeline versions and reprocessing",
-        "Longer retention",
-        "Priority support"
+        "All counting and reporting features",
+        "MP4 and MOV uploads, and folder sync"
       ],
-      "cta": { "label": "Choose Platform", "href": "/signup?plan=platform" }
+      "cta": {
+        "label": "Contact us",
+        "href": "/contact"
+      }
     },
     {
       "id": "enterprise",
       "name": "Enterprise",
-      "tagline": "For custom scale, security, and support.",
+      "tagline": "For larger organizations.",
       "visible": true,
       "highlighted": false,
       "badge": null,
-      "price": { "label": "Custom", "unit": null, "amounts": {} },
-      "limits": { "seats": 500, "teams": 100 },
+      "price": {
+        "label": "Custom",
+        "unit": null,
+        "amounts": {}
+      },
+      "limits": {
+        "seats": 500,
+        "teams": 100
+      },
       "features": [
-        "Everything in Platform",
         "Up to 500 seats and 100 teams",
+        "All counting and reporting features",
+        "MP4 and MOV uploads, and folder sync",
         "Single sign-on (SAML), planned",
-        "Custom retention and data terms",
-        "Dedicated onboarding",
-        "Service agreement"
+        "Data and service terms by agreement"
       ],
-      "cta": { "label": "Contact sales", "href": "mailto:sales@visitspan.example" }
+      "cta": {
+        "label": "Contact us",
+        "href": "/contact"
+      }
     }
   ]
 }

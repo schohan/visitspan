@@ -6,7 +6,9 @@ Astro.response.headers.set("cache-control", "private, no-store");
 Astro.response.headers.set("referrer-policy", "no-referrer");
 const reset = Astro.url.searchParams.has("token");
 ---
-<MarketingLayout title="Password recovery · Visitspan">
+<MarketingLayout title="Reset password · Visitspan" hidden>
+  <div class="mx-auto max-w-lg px-4 py-10 sm:py-16"><div class="ui-panel p-6 sm:p-9">
   {emailEnabled() ? <PasswordForm client:load mode={reset ? "reset" : "request"} invalid={Astro.url.searchParams.has("error")} /> :
-    <p class="mx-auto max-w-md px-6 py-16">Email recovery is unavailable. Contact your administrator.</p>}
+    <><h1 class="text-3xl">Reset password</h1><p class="mt-4 text-muted">Email recovery is unavailable. Contact your administrator.</p></>}
+  </div></div>
 </MarketingLayout>

@@ -5,10 +5,10 @@ const { title, body, points } = Astro.props as SiteConfig["privacy"];
 ---
 
 <section id="privacy" class="border-y border-line bg-[var(--ui-surface-subtle)]" aria-labelledby="privacy-title">
-  <div class="mx-auto grid max-w-6xl gap-10 px-6 py-20 lg:grid-cols-2 lg:items-center">
+  <div class="mx-auto grid max-w-6xl gap-10 px-6 py-16 lg:grid-cols-2 lg:items-center">
     <div class="grid gap-4">
-      <h2 id="privacy-title" class="ui-page-title text-4xl text-ink">{title}</h2>
-      <p class="text-lg text-stone-700">{body}</p>
+      <h2 id="privacy-title" class="text-3xl sm:text-4xl text-ink">{title}</h2>
+      <p class="text-lg text-muted">{body}</p>
     </div>
     {
       points.length > 0 && (

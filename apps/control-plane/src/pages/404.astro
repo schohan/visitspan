@@ -1,0 +1,16 @@
+---
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+
+Astro.response.status = 404;
+---
+
+<MarketingLayout title="Page not found · Visitspan" hidden>
+  <section class="mx-auto grid max-w-xl justify-items-center gap-4 px-6 py-24 text-center">
+    <h1 class="text-4xl text-ink">Page not found</h1>
+    <p class="text-lg text-muted">The address may be mistyped, or the page has moved.</p>
+    <div class="mt-2 flex flex-wrap justify-center gap-3">
+      <a class="ui-button ui-button--primary" href="/">Go to the home page</a>
+      <a class="ui-button" href="/help">Setup guide</a>
+    </div>
+  </section>
+</MarketingLayout>

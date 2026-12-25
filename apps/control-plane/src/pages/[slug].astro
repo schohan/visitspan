@@ -21,9 +21,9 @@ const updated = new Date(`${page.updated}T00:00:00Z`).toLocaleDateString("en-US"
 <MarketingLayout title={`${page.title} · ${legal.company.name}`} description={fill(page.summary)}>
   <article class="mx-auto max-w-3xl px-6 pt-10 pb-24">
     <header class="grid gap-3">
-      <h1 class="ui-page-title text-4xl text-ink">{page.title}</h1>
+      <h1 class="text-3xl sm:text-4xl text-ink">{page.title}</h1>
       <p class="text-sm text-muted">Last updated {updated}</p>
-      {page.summary && <p class="text-lg text-stone-700">{fill(page.summary)}</p>}
+      {page.summary && <p class="text-lg text-muted">{fill(page.summary)}</p>}
       {
         legal.draft && legal.draftNotice && (
           <p class="rounded-lg border border-line bg-[var(--ui-accent-soft)] px-4 py-3 text-sm text-ink" role="note">
@@ -55,7 +55,7 @@ const updated = new Date(`${page.updated}T00:00:00Z`).toLocaleDateString("en-US"
           <section id={`section-${index + 1}`} class="grid scroll-mt-6 gap-3" aria-labelledby={`section-${index + 1}-title`}>
             <h2 id={`section-${index + 1}-title`} class="text-2xl text-ink">{section.heading}</h2>
             {section.paragraphs.map((paragraph) => (
-              <p class="leading-relaxed text-stone-700">{fill(paragraph)}</p>
+              <p class="leading-relaxed text-muted">{fill(paragraph)}</p>
             ))}
           </section>
         ))

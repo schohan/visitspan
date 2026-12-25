@@ -1,6 +1,7 @@
 ---
 import MarketingLayout from "../layouts/MarketingLayout.astro";
-import Hero from "../marketing/Hero.svelte";
+import Hero from "../marketing/Hero.astro";
+import Places from "../marketing/Places.astro";
 import HowItWorks from "../marketing/HowItWorks.astro";
 import Features from "../marketing/Features.astro";
 import Privacy from "../marketing/Privacy.astro";
@@ -21,8 +22,9 @@ if (!content) Astro.response.status = 503;
     content ? (
       <>
         <Hero {...content.site.hero} />
-        <HowItWorks {...content.site.howItWorks} />
+        <Places {...content.site.places} />
         <Features {...content.site.features} />
+        <HowItWorks {...content.site.howItWorks} />
         <Privacy {...content.site.privacy} />
         <Pricing copy={content.site.pricing} plans={plans} />
         <Faq {...content.site.faq} />

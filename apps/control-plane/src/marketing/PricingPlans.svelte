@@ -120,7 +120,7 @@
           <p class="min-h-5 text-sm font-semibold">{current === plan.id ? "Your current plan" : ""}</p>
         {/if}
 
-        <ul class="grid gap-2 border-t border-line pt-5 text-sm text-stone-700">
+        <ul class="grid gap-2 border-t border-line pt-5 text-sm text-muted">
           {#each plan.features as feature (feature)}
             <li class="flex items-start gap-2">
               <svg class="mt-0.5 size-4 shrink-0 text-accent" viewBox="0 0 16 16" fill="none" aria-hidden="true">

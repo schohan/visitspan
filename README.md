@@ -167,7 +167,7 @@ Use a staging inbox first. Check the bootstrap administrator address and ensure 
 
 Invitations are emailed too. On the Members page an administrator can send a pending one again. When email is off or fails, they copy the link and send it themselves.
 
-In Folder sync, the verified connection owner can choose an alert interval and enable overdue emails. Every 15 minutes the control plane checks for missing uploads, rechecks access and sends one notice per gap. A new recording starts the next interval. Delivery failures retry on the next check. Daily traffic reports remain in Activity.
+In Folder sync, the verified connection owner can choose an alert interval and enable overdue emails. Every 15 minutes the control plane checks for missing uploads, rechecks access and sends one notice per gap. A new recording starts the next interval. Delivery failures retry on the next check. Daily traffic is in Reports.
 
 Live checkout is unavailable. See the [hotel release review and Stripe sandbox guide](docs/hotel-launch.md) for test billing and release gates. Leave the placeholder flag on to hide sample prices. The admin page at `/app/admin/plans` shows readiness and checks configured plan limits.
 
@@ -177,11 +177,15 @@ The landing page (`/`) and pricing page (`/pricing`) are written from three JSON
 
 | File | Controls |
 | --- | --- |
-| `site.json` | Hero, how it works, features (`available` or `coming-soon`), privacy, FAQ, call to action, footer |
+| `site.json` | Hero, places, features (`available`, or `coming-soon`, shown as Planned), how it works, privacy, FAQ, call to action, footer |
 | `plans.json` | Sample prices for each plan and currency, used until a superadmin saves pricing |
 | `legal.json` | Company details and the legal pages: Terms of Service (`/terms`), Privacy Policy (`/privacy`), Cookie Notice (`/cookies`). Pages with `"footer": true` are linked in the site footer. |
 
 Edit a file and save. The server reads it again on the next request, so there is no rebuild or restart. A file with a mistake is rejected as a whole: the last good version keeps serving and the problems are logged and listed on `/app/admin/plans`, which only a superadmin can open. `GET /api/admin/site-config` returns the same report.
+
+Claim only what works. `src/test/public-site.test.ts` names the test behind each feature, place, highlight, privacy point and plan feature, and fails when a new one has none. It checks the files in the repository, not a copy edited on a server.
+
+The page addresses for search engines (`/sitemap.xml`, `/robots.txt` and the canonical links) use `BETTER_AUTH_URL`. Staging asks search engines to stay away. While `VISITSPAN_SIGNUP=invite`, the buttons that offer an account lead to `/contact`. `public/social.png` is the picture shown when someone shares a link. It is a screenshot of the home page, so replace it when the headline changes.
 
 `legal.json` ships as a draft that a lawyer has not reviewed. Fill in the `company` block (`{{name}}`, `{{email}}` and the other tokens in the text come from it), have the text reviewed, then set `"draft": false` to remove the notice. The sign-up form links to `/terms` and `/privacy`, so keep pages with those slugs. `/contact` uses the addresses in `site.json` and `legal.json`.
 
