@@ -282,6 +282,9 @@ def test_worker_counts_a_recording_without_a_camera_boundary(
     assert job["result"]["enteredCount"] == 1
     assert job["result"]["leftCount"] == 2
     assert job["diagnosticsStage"] == "direction"
+    times = [job["stageTimes"][stage] for stage in ("prepare", "detect", "track", "direction")]
+    moments = [job["startedAt"], *times, job["completedAt"]]
+    assert moments == sorted(moments)
     frame = get_db()[DIAGNOSTICS].find_one({"processingJobId": job_id})
     assert frame["time"] == 0 and frame["boxes"] == []
     assert get_db()[EVENTS].count_documents({"videoFileId": video_id}) == 0

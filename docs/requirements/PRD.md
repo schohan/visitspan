@@ -5,7 +5,7 @@
 **Tagline:** Intelligence for Every Physical Space
 **Status:** Batch-first cloud MVP. MongoDB is the system of record. The implementation decisions for this milestone are in `docs/architecture/processing-plane.md`.
 
-The current proof of concept focuses on anonymous entry and exit counts from a single fixed door camera. Uploads use motion and apparent size without requiring a drawn line. Every signed-in workspace member can view its processing diagnostics. The acceptance target is 90% passage F1 separately for entries and exits on labeled clips. The [video-processing specification](../../apps/control-plane/src/lib/features/video-processing/SPEC.md) describes the prototype and benchmark. The broader production scope below includes later work.
+The current proof of concept focuses on anonymous entry and exit counts from a single fixed door camera. Uploads use motion and apparent size without requiring a drawn line. Superadmins see its processing details. Customers see footage, entries and exits. The acceptance target is 90% passage F1 separately for entries and exits on labeled clips. The [video-processing specification](../../apps/control-plane/src/lib/features/video-processing/SPEC.md) describes the prototype and benchmark. The broader production scope below includes later work.
 
 **Architecture:** Multi-tenant SaaS, batch-first video processing, modular AI pipeline, open-source-first.
 
@@ -316,7 +316,7 @@ Camera-capacity claims wait for benchmark recordings. This milestone does not pu
 
 The scripted harness covers one person crossing, a missed line, a missing exit, two anonymous tracks that must not merge, two detectors selected by the job snapshot, segment overlap, duplicate upload, reprocessing, a biometric flag that skips face stages, and a coverage gap.
 
-The workspace diagnostics page plays recordings with time-aligned boxes, anonymous tracks, and processing stage results. See the [video-processing specification](../../apps/control-plane/src/lib/features/video-processing/SPEC.md) for details and open product decisions.
+The superadmin video processing page explains one recording: its stages, input, settings, checks and log lines. With an assumed role in the tenant it also plays the footage with time-aligned boxes and anonymous tracks. See the [video-processing specification](../../apps/control-plane/src/lib/features/video-processing/SPEC.md) for details and open product decisions.
 
 Labeled accuracy scoring runs only when a ground-truth file is present. CI does not download model weights.
 

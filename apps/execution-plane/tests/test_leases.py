@@ -57,9 +57,12 @@ def _expire(db: Database, job_id: ObjectId) -> None:
 
 
 def test_a_running_job_is_claimed_again_only_after_its_lease_ends(db) -> None:
-    job_id = _queued(db)
+    job_id = _queued(db, stageTimes={"prepare": datetime(2026, 1, 1, tzinfo=UTC)})
     first = claim_next_job(db)
     assert first["_id"] == job_id
+    # The times of an earlier try are not this one's.
+    assert "stageTimes" not in first
+    assert first["worker"]
     assert claim_next_job(db) is None
     _expire(db, job_id)
     second = claim_next_job(db)

@@ -41,6 +41,7 @@ The services behind the platform pages are in `apps/control-plane/src/lib/module
 | `/app/admin/audit` | Search the audit entries of every tenant and the platform by tenant, person, action and date |
 | `/app/admin/logs` | Search what the web app and the workers logged by tenant, person, request or job, level, service and date |
 | `/app/admin/jobs` | The video jobs of every tenant by tenant and status. Try a failed one again |
+| `/app/admin/processing/:id` | What happened to one recording, by its ID or a job's. Count it again. The footage and names need an assumed role with `camera.view` |
 | `/app/admin/health` | Database, workers, job queue, disk, daily clean-up, WhatsApp replies and email |
 | `/app/admin/pricing` | Currencies, prices and plan cards. Stored in `systemConfig` under `pricing` |
 | `/app/admin/discounts` | Create discount codes, change their number of uses, turn them off |
@@ -76,7 +77,7 @@ The older `analytics/occupancy`, `entries`, `exits` and `visit-duration` routes 
 
 ## Footage preview
 
-`src/lib/features/video-processing/preview.ts` serves the Dashboard: `GET /api/orgs/:orgId/preview` lists the recordings of a period and what needs attention, `/preview/:videoId` gives entries, exits and outlines of people, and `/preview/:videoId/media` the footage. All need `camera.view`. They never return track numbers, confidence, models or processing stages. Those stay in the `processing` routes.
+`src/lib/features/video-processing/preview.ts` serves the Dashboard: `GET /api/orgs/:orgId/preview` lists the recordings of a period and what needs attention, `/preview/:videoId` gives entries, exits and outlines of people, and `/preview/:videoId/media` the footage. All need `camera.view`. They never return track numbers, confidence, models or processing stages. Those stay in the superadmin routes under `/api/admin/processing/:id`. With `?videoId=`, the list holds the recordings of that recording's day.
 
 ## Collections
 

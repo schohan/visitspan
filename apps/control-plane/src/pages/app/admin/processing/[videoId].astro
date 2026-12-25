@@ -1,0 +1,12 @@
+---
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import Processing from "../../../../components/admin/Processing.svelte";
+import { openAdminPage } from "@/lib/modules/admin/page";
+
+const allowed = await openAdminPage(Astro);
+if (allowed instanceof Response) return allowed;
+---
+
+<AdminLayout title="Video processing" help="admin-processing" allowed={allowed}>
+  <Processing client:load id={Astro.params.videoId ?? ""} />
+</AdminLayout>

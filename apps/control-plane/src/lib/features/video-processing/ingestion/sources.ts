@@ -39,6 +39,7 @@ export async function ingestRecordings(
         cameraId: input.camera._id,
         path: recording.path,
         sourceStart: namedStart ?? undefined,
+        startFrom: "name",
       });
       const file = await rememberName(db, registered.file, recording.name);
       files.push(file);

@@ -62,13 +62,15 @@ function cursorArg(value: string): { time: number; matched: number } | null {
 
 async function matcher(db: Db, tenant: string, person: string, request: string, level: string): Promise<(line: Line) => boolean> {
   const tenants = tenant ? new Set((await findTenants(db, tenant)).map((id) => id.toHexString())) : null;
+  // A run is found by its job and by the request that queued it.
+  const requests = new Set(request.split(",").filter(Boolean));
   const people = person ? await findPeople(db, person) : null;
   const users = new Set(people?.map((user) => user._id.toHexString()));
   const accounts = new Set(people?.map((user) => user.authUserId));
   return (line) =>
     (!tenants || tenants.has(text(line.organizationId)))
     && (!people || users.has(text(line.userId)) || (line.accountId !== undefined && accounts.has(text(line.accountId))))
-    && (!request || line.requestId === request || line.jobId === request)
+    && (!requests.size || requests.has(text(line.requestId)) || requests.has(text(line.jobId)))
     && (!level || LEVELS[level]!.includes(text(line.level)));
 }
 

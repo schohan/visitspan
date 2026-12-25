@@ -66,13 +66,6 @@
     } else if (body.code === "ROLE_REQUIRED") {
       if (!signal?.aborted && selectedOrg === id) roleRequired = true;
       return;
-    } else if (response.status === 403 && body.code === "INSUFFICIENT_PERMISSION") {
-      // Team roles can open diagnostic links without org.view permission.
-      const [{ organization }, reporting] = await Promise.all([
-        read<{ organization: Organization }>(path + "/processing?limit=1", signal),
-        fetch(path + "/reporting/whatsapp", { signal }),
-      ]);
-      access = { organization, permissions: reporting.ok ? ["analytics.view"] : [] };
     } else {
       throw new Error(body.error ?? "Could not load the organization.");
     }

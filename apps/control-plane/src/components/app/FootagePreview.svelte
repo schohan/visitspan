@@ -12,7 +12,8 @@
     recordingId: string;
     /** Go to the first entry or exit between two moments, or to the first moment. */
     jump: { from: number; until: number } | null;
-    ondetails: (id: string) => void;
+    /** Opens the page of one recording. Left out on that page. */
+    ondetails?: (id: string) => void;
   } = $props();
 
   /** Outlines are loaded for this many seconds at a time. */
@@ -182,7 +183,7 @@
       </p>
       <div class="flex flex-wrap items-center gap-x-4">
         <label class="flex min-h-8 items-center gap-2"><input type="checkbox" bind:checked={showPeople} /> Outline people</label>
-        <button class="ui-link" type="button" onclick={() => ondetails(recording.id)}>Open recording</button>
+        {#if ondetails}<button class="ui-link" type="button" onclick={() => ondetails(recording.id)}>Open recording</button>{/if}
       </div>
     </div>
     {#if passages.length}

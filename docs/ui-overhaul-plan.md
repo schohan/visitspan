@@ -1,6 +1,6 @@
 # UI overhaul plan
 
-Status: approved on 2026-12-24 with the default decisions. Phases 1 to 3 are built. The findings below describe the app before it.
+Status: approved on 2026-12-24 with the default decisions. Phases 1 to 4 are built. The findings below describe the app before it.
 
 Goal: a building or bus manager opens Visitspan and sees how many people came in, went out, are inside and how long they stay, next to the footage that proves it. Processing internals move to a superadmin page.
 

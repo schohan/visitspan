@@ -95,6 +95,7 @@ export async function saveAndRegisterVideo(
     cameraId: input.camera._id,
     path: stored,
     sourceStart,
+    startFrom: input.sourceStart ? "given" : probed.creationTime ? "video" : "modified",
   });
   if (!registered.created && registered.file.storageKey !== stored) {
     await unlink(stored).catch(() => undefined);

@@ -1,4 +1,6 @@
 import logging
+import os
+import socket
 import threading
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -42,8 +44,9 @@ def _claim(db: Database, query: dict[str, Any]) -> dict[str, Any] | None:
                 "error": None,
                 "leaseId": str(ObjectId()),
                 "leaseUntil": now + timedelta(seconds=LEASE_SECONDS),
+                "worker": f"{socket.gethostname()}:{os.getpid()}",
             },
-            "$unset": {"diagnosticsStage": ""},
+            "$unset": {"diagnosticsStage": "", "stageTimes": ""},
             "$inc": {"attempt": 1, "claims": 1},
         },
         sort=[("createdAt", 1)],
@@ -194,7 +197,12 @@ def hand_back_job(db: Database, job: dict[str, Any]) -> bool:
         {
             "$set": {"status": "queued", "startedAt": None},
             "$inc": {"claims": -1},
-            "$unset": {"leaseId": "", "leaseUntil": "", "diagnosticsStage": ""},
+            "$unset": {
+                "leaseId": "",
+                "leaseUntil": "",
+                "diagnosticsStage": "",
+                "stageTimes": "",
+            },
         },
     )
     return bool(returned.matched_count)

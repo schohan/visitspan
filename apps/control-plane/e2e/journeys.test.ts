@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin } from "./admin";
-import { doorwayVideo } from "./video";
+import { damagedVideo, doorwayVideo } from "./video";
 
 const owner = { name: "Casey Owner", email: "owner@visitspan.test", password: "owner-test-password" };
 
@@ -271,11 +271,45 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     const link = `/app?org=${searchParams.get("org")}`;
     await hotel.goto(`${link}&view=review&video=${searchParams.get("video")}`);
     await expect(review).toBeVisible();
-    await expect(hotel.getByRole("combobox", { name: "Recording", exact: true })).toHaveValue(searchParams.get("video")!);
+    await expect(hotel).toHaveURL(new RegExp(`video=${searchParams.get("video")}`));
+    await expect(hotel.getByLabel("Recorded footage from Front door")).toBeVisible();
+    await expect(hotel.getByRole("region", { name: "Count of this recording" })).toContainText(/1\s*Entered|Entered\s*1/);
+    await expect(hotel.getByText(/confidence|track t\d|door-camera|yolox/i)).toHaveCount(0);
     for (const [old, title] of [["activity", "Dashboard"], ["reporting", "Reports"], ["setup", "Locations and cameras"], ["connections", "Folder sync"]]) {
       await hotel.goto(`${link}&view=${old}`);
       await expect(hotel.getByRole("heading", { name: title, level: 1 })).toBeVisible();
     }
+  });
+
+  await test.step("a superadmin finds out why a damaged clip failed, and the hotel cannot", async () => {
+    await hotel.getByRole("link", { name: "Recordings", exact: true }).click();
+    await hotel.getByRole("button", { name: "Upload recordings" }).click();
+    await hotel.getByLabel("Video files").setInputFiles(damagedVideo(info.outputPath("damaged.mp4")));
+    await hotel.getByRole("button", { name: "Upload and count" }).click();
+    const failed = hotel.getByRole("list", { name: "Uploaded recordings" }).getByRole("listitem").filter({ hasText: "damaged.mp4" });
+    await expect(failed).toContainText("The count did not finish.", { timeout: 45_000 });
+
+    await page.goto("/app/admin/jobs#status=failed");
+    await page.getByRole("list", { name: "Video jobs" }).getByRole("listitem").first().getByText("Count entries and exits").click();
+    await page.getByRole("link", { name: "Video processing", exact: true }).last().click();
+    await expect(page).toHaveURL(/\/app\/admin\/processing\/[0-9a-f]{24}$/);
+    const verdict = page.getByRole("region", { name: /picture cannot be read/ });
+    await expect(verdict).toContainText("Stopped at: Prepare the video");
+    await expect(verdict).toContainText("Export the clip again");
+    await expect(page.getByRole("list", { name: /^Stages of/ }).getByRole("listitem").filter({ hasText: "Failed" })).toHaveCount(1);
+    await expect(page.getByRole("region", { name: "Input" })).toContainText("h264");
+    await expect(page.getByRole("list", { name: "Log lines of this run" })).toContainText("Video worker");
+
+    // The names and the footage open with a role, which the audit log keeps.
+    await expect(page.getByText("damaged.mp4")).toHaveCount(0);
+    await page.getByLabel("Reason").fill("The hotel asked about this clip");
+    await page.getByRole("button", { name: "Open footage" }).click();
+    await expect(page.getByText("damaged.mp4")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Footage" }).locator("video")).toBeVisible();
+
+    const recording = new URL(page.url()).pathname.split("/").pop();
+    expect((await hotel.request.get(`/api/admin/processing/${recording}`)).status()).toBe(403);
+    expect((await hotel.request.get(`/api/admin/processing/${recording}/media`)).status()).toBe(403);
   });
 
   await test.step("the organization page saves a new name", async () => {
@@ -443,7 +477,8 @@ test("a superadmin sets up a tenant, changes it and controls who gets in", async
     await page.getByRole("button", { name: "Clear" }).click();
     await page.getByRole("searchbox", { name: "Tenant" }).fill("Lakeside");
     await page.getByRole("button", { name: "Search" }).click();
-    await expect(changes.getByText("role.assume")).toBeVisible();
+    // One: the role assumed in the other tenant is not listed.
+    await expect(changes.getByText("role.assume")).toHaveCount(1);
     await expect(changes.getByText("user.suspend")).toHaveCount(0);
     await changes.getByText("role.assume").click();
     await changes.getByRole("link", { name: "Logs of this request" }).click();
