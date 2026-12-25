@@ -23,7 +23,7 @@ export function applyOrganizationSettings(current: Settings, value: unknown): Se
     next.detectionConfidence = value.detectionConfidence === null ? null : unitInterval(value.detectionConfidence);
   }
   if (value.samplingFps !== undefined) next.samplingFps = value.samplingFps === null ? null : positiveFps(value.samplingFps);
-  if (value.retention !== undefined) next.retention = parseRetention(value.retention);
+  if (value.retention !== undefined) next.retention = parseRetention(value.retention, current.retention);
   return next;
 }
 
@@ -41,18 +41,16 @@ function positiveFps(value: unknown): number {
   return value;
 }
 
-function parseRetention(value: unknown): NonNullable<Settings["retention"]> {
+/** A limit that is not named stays as it is. */
+function parseRetention(value: unknown, current: Settings["retention"]): NonNullable<Settings["retention"]> {
   if (!isRecord(value)) throw new HttpError(400, "retention must be an object", "VALIDATION_ERROR");
-  return {
-    videoDays: days(value.videoDays, "videoDays"),
-    faceImageDays: days(value.faceImageDays, "faceImageDays"),
-    embeddingDays: days(value.embeddingDays, "embeddingDays"),
-    eventDays: value.eventDays === undefined ? null : days(value.eventDays, "eventDays"),
-  };
+  const limit = (field: "videoDays" | "faceImageDays" | "embeddingDays" | "eventDays") =>
+    value[field] === undefined ? current?.[field] ?? null : days(value[field], field);
+  return { videoDays: limit("videoDays"), faceImageDays: limit("faceImageDays"), embeddingDays: limit("embeddingDays"), eventDays: limit("eventDays") };
 }
 
 function days(value: unknown, field: string): number | null {
-  if (value === undefined || value === null) return null;
+  if (value === null) return null;
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 3650) {
     throw new HttpError(400, `${field} must be a whole number of days from 0 to 3650, or null`, "VALIDATION_ERROR");
   }

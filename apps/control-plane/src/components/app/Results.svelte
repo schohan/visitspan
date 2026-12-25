@@ -27,7 +27,6 @@
       id: string;
       originalName: string | null;
       cameraId: string;
-      pipelineVersion: string | null;
       processingStatus: string;
       rerun: "running" | "failed" | null;
       error: string | null;
@@ -207,7 +206,6 @@
           <h3 class="text-xl">{payload.recording.originalName ?? "Recording"}</h3>
           <p class="text-sm text-stone-600">
             {cameraName(payload.recording.cameraId)}
-            {#if payload.recording.pipelineVersion}· {payload.recording.pipelineVersion}{/if}
           </p>
         </div>
       </div>

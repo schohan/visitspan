@@ -2,13 +2,15 @@
   import { untrack } from "svelte";
   import { call, messageOf } from "@/lib/client";
   import type { PreviewDetail, PreviewRecording } from "@/lib/features/video-processing/preview";
+  import type { Words } from "@/lib/modules/premises/wording";
   import { rove } from "../ui/rove";
 
-  let { organizationId, recordings, timezone, recordingId = $bindable(), jump, ondetails }: {
+  let { organizationId, recordings, timezone, words, recordingId = $bindable(), jump, ondetails }: {
     organizationId: string;
     /** Never empty. In the order they were recorded. */
     recordings: PreviewRecording[];
     timezone: string;
+    words: Words;
     recordingId: string;
     /** Go to the first entry or exit between two moments, or to the first moment. */
     jump: { from: number; until: number } | null;
@@ -50,7 +52,7 @@
   const shortTime = $derived(new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: timezone }));
   const exactTime = $derived(new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: timezone }));
   const clock = (seconds: number) => exactTime.format(new Date(Date.parse(recording.start) + seconds * 1000));
-  const word = { entry: "Entry", exit: "Exit" } as const;
+  const word = $derived({ entry: words.entry, exit: words.exit });
 
   $effect(() => {
     const url = `${base}?start=${part}`;
@@ -174,12 +176,12 @@
     {/if}
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <p class="text-muted" role="status">
-        {#if recording.count === "counting"}Counting entries and exits. This page updates by itself.
+        {#if recording.count === "counting"}Counting {words.both}. This page updates by itself.
         {:else if recording.count === "failed"}The count of this recording failed.
         {:else if recording.count === "none"}This recording has not been counted.
-        {:else if passages.length}<span class="text-[var(--ui-entry)]" aria-hidden="true">▲</span> Entry <span class="ml-2 text-[var(--ui-exit)]" aria-hidden="true">▼</span> Exit. Select one to see it.
+        {:else if passages.length}<span class="text-[var(--ui-entry)]" aria-hidden="true">▲</span> {words.entry} <span class="ml-2 text-[var(--ui-exit)]" aria-hidden="true">▼</span> {words.exit}. Select one to see it.
         {:else if recording.entries || recording.exits}This older count saved no times.
-        {:else if detail?.id === recording.id}Nobody entered or exited in this recording.{/if}
+        {:else if detail?.id === recording.id}{words.nobody} in this recording.{/if}
       </p>
       <div class="flex flex-wrap items-center gap-x-4">
         <label class="flex min-h-8 items-center gap-2"><input type="checkbox" bind:checked={showPeople} /> Outline people</label>
@@ -188,7 +190,7 @@
     </div>
     {#if passages.length}
       <details>
-        <summary class="w-fit font-semibold text-accent">List entries and exits ({passages.length})</summary>
+        <summary class="w-fit font-semibold text-accent">List {words.both} ({passages.length})</summary>
         <ul class="mt-2 flex max-h-48 flex-wrap gap-2 overflow-auto p-1">
           {#each passages as passage, position (position)}
             <li><button class="ui-button" type="button" onclick={() => go(passage.time, false)}>{word[passage.direction]} · {clock(passage.time)}</button></li>

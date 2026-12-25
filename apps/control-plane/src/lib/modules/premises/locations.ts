@@ -9,6 +9,7 @@ import {
   type OperatingHours,
 } from "@/lib/modules/premises/documents";
 import { boundedString, isDuplicateKey, jsonBody, optionalBounded, requireTimezone } from "@/lib/modules/premises/shared";
+import { LOCATION_TYPES, type LocationType } from "@/lib/modules/premises/wording";
 import { isRecord, pageArgs, requireName, requireObjectId } from "@/lib/validate";
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -106,9 +107,10 @@ function buildLocation(organizationId: ObjectId, body: Record<string, unknown>):
     _id: new ObjectId(),
     organizationId,
     name: requireName(body.name),
+    type: body.type === undefined ? "other" : parseType(body.type),
     address: optionalBounded(body.address, "address", 200) ?? "",
     timezone: body.timezone === undefined ? "UTC" : requireTimezone(body.timezone),
-    configuration: { operatingHours: parseHours(body.operatingHours), samplingFps: parseSampling(body.samplingFps) },
+    configuration: { operatingHours: parseHours(body.operatingHours), samplingFps: parseSampling(body.samplingFps), capacity: parseCapacity(body.capacity) },
     status: "active",
     createdAt: now,
     updatedAt: now,
@@ -118,17 +120,20 @@ function buildLocation(organizationId: ObjectId, body: Record<string, unknown>):
 function applyLocationPatch(before: LocationDoc, body: Record<string, unknown>): LocationDoc {
   const next: LocationDoc = { ...before, updatedAt: new Date() };
   if (body.name !== undefined) next.name = requireName(body.name);
+  if (body.type !== undefined) next.type = parseType(body.type);
   if (body.address !== undefined) next.address = optionalBounded(body.address, "address", 200) ?? "";
   if (body.timezone !== undefined) next.timezone = requireTimezone(body.timezone);
-  if (body.operatingHours !== undefined || body.samplingFps !== undefined) {
+  if (body.operatingHours !== undefined || body.samplingFps !== undefined || body.capacity !== undefined) {
     next.configuration = {
       operatingHours: body.operatingHours !== undefined ? parseHours(body.operatingHours) : before.configuration.operatingHours,
       samplingFps: body.samplingFps !== undefined ? parseSampling(body.samplingFps) : before.configuration.samplingFps ?? null,
+      capacity: body.capacity !== undefined ? parseCapacity(body.capacity) : before.configuration.capacity ?? null,
     };
   }
   if (body.status !== undefined) next.status = body.status === "active" || body.status === "inactive" ? body.status : invalidStatus();
   if (
     next.name === before.name &&
+    next.type === before.type &&
     next.address === before.address &&
     next.timezone === before.timezone &&
     next.status === before.status &&
@@ -141,6 +146,20 @@ function applyLocationPatch(before: LocationDoc, body: Record<string, unknown>):
 
 function invalidStatus(): never {
   throw new HttpError(400, "status must be active or inactive", "VALIDATION_ERROR");
+}
+
+function parseType(value: unknown): LocationType {
+  const type = LOCATION_TYPES.find((item) => item === value);
+  if (!type) throw new HttpError(400, `type must be one of ${LOCATION_TYPES.join(", ")}`, "VALIDATION_ERROR");
+  return type;
+}
+
+function parseCapacity(value: unknown): number | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 1_000_000) {
+    throw new HttpError(400, "capacity must be a whole number from 1 to 1000000, or null", "VALIDATION_ERROR");
+  }
+  return value;
 }
 
 function parseSampling(value: unknown): number | null {

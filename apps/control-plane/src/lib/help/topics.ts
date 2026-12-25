@@ -39,7 +39,7 @@ const topics = {
         title: "The numbers",
         items: [
           { text: "A dash means the number is unknown, and the line below says why. It never means nobody came." },
-          { term: "People inside", text: "an estimate: entries minus exits since opening, up to the last time every door has footage. “At least” means some people were already inside." },
+          { term: "People inside", text: "an estimate: entries minus exits since opening, up to the last time every door has footage. “At least” means some people were already inside. With a capacity set for the location, it also says how full it is." },
           { term: "Estimated average stay", text: "the average for everyone, never one person’s stay. It needs opening hours, footage from every door for the whole day, and about as many exits as entries." },
           { text: "The line below a number compares it with the same length of time before. A percentage appears only when no footage is missing from either." },
         ],
@@ -111,31 +111,37 @@ const topics = {
   },
   reports: {
     title: "Reports",
-    purpose: "Ask about entries, exits and how long visits lasted, in your own words.",
+    purpose: "Compare your locations and dates, download the numbers, or ask a question in your own words.",
     sections: [
       {
-        title: "Questions to try",
+        title: "Compare",
         items: [
-          { text: "How many people entered or exited yesterday?" },
-          { text: "How many visits lasted more than 2 hours since yesterday?" },
+          { term: "Dates", text: "each location uses its own time zone. Last 7 days and Last 30 days end yesterday." },
+          { text: "The small line below a number is the same length of time before. A percentage appears only when no footage is missing from either." },
+          { text: "Choose one location to see its hours or days. Select one to open that day in the Dashboard." },
         ],
       },
       {
-        title: "Get a useful answer",
+        title: "Footage",
         items: [
-          { text: "Name the dates you mean. The chat asks if something is missing." },
-          { term: "Reporting timezone", text: "decides when a day starts and ends." },
+          { term: "Complete", text: "footage from every door was processed for all the opening hours, or for the whole day if none are set." },
+          { term: "Some missing", text: "the real numbers may be higher." },
+          { term: "None processed", text: "the numbers are unknown. It does not mean nobody came." },
+        ],
+      },
+      {
+        title: "Download CSV",
+        items: [
+          { text: "Opens in a spreadsheet. One or two days have a row for each hour, and longer periods a row for each day." },
+          { text: "An empty cell means unknown. Older counts without times have a row of their own." },
+        ],
+      },
+      {
+        title: "Ask a question",
+        items: [
+          { text: "Try “How many people entered or exited yesterday?” Name the dates you mean. The chat asks if something is missing." },
+          { term: "Reporting timezone", text: "decides when a day starts and ends in the replies." },
           { text: "Visit lengths use completed visits that ended in the period you ask about." },
-          { text: "The reply says when footage is missing or still being processed." },
-        ],
-      },
-      {
-        title: "Yesterday’s traffic",
-        items: [
-          { text: "Estimated entries and exits for each property. It refreshes every hour, so late recordings are added. Totals stay after the footage itself expires." },
-          { term: "Full coverage", text: "footage from every door was processed for all the opening hours, or for the whole day if none are set." },
-          { term: "Partial coverage", text: "some footage is missing, so the real numbers may be higher." },
-          { term: "No processed footage", text: "the totals are unknown. It does not mean nobody came." },
         ],
       },
       { title: "WhatsApp", items: [{ text: "If WhatsApp is shown here, you can link your number and ask the same questions there. A link code works once and lasts 10 minutes." }] },
@@ -176,34 +182,37 @@ const topics = {
   },
   locations: {
     title: "Locations and cameras",
-    purpose: "Add your properties and the cameras that watch their doorways. You see only the parts your role allows.",
+    purpose: "Add your buildings or vehicles and the cameras that watch their doors. You see only the parts your role allows.",
     sections: [
       {
         title: "Get to your first count",
         steps: [
-          "Add a location for each property and check its time zone. Daily reports use it.",
+          "Add a location for each building or vehicle and check its time zone.",
           "Add a camera with a fixed, clear view of a doorway, with people visible on both sides.",
           "Upload a short recording and compare its count with the clip.",
         ],
       },
-      { title: "Learn more", links: [{ label: "Hotel setup guide", href: "/help" }] },
+      {
+        title: "About a location",
+        items: [
+          { term: "Type of place", text: "changes the words only. A bus shows Boarded, Got off and On board." },
+          { term: "Opening hours", text: "when footage is expected. The average stay needs them." },
+          { term: "Capacity", text: "how many people fit. The Dashboard then also shows how full it is." },
+          { term: "Change", text: "corrects any of these later. Old numbers use the new hours and time zone too." },
+        ],
+      },
+      { title: "Learn more", links: [{ label: "Setup guide", href: "/help" }] },
     ],
   },
   organization: {
     title: "Organization",
-    purpose: "Change your organization’s name and choose how long data is kept. You see only the parts your role allows.",
+    purpose: "Change your organization’s name and choose how long video is kept.",
     sections: [
       {
-        title: "People registry",
+        title: "Video retention",
         items: [
-          { term: "People registry", text: "names you can give to visits when you review them. It does not give anyone access." },
-        ],
-      },
-      {
-        title: "Retention and biometrics",
-        items: [
-          { text: "Enter how many days to keep each kind of data. Older footage and images are deleted automatically and cannot be recovered. Their counts stay. Leave a box empty for no limit." },
-          { text: "Biometric processing is off unless you turn it on. Check the law where your cameras are first." },
+          { term: "Keep video for", text: "older footage is deleted every day and cannot be recovered. Its counts stay in your reports. Leave it empty to keep footage until you delete it." },
+          { text: "A camera can have its own limit, which comes first." },
         ],
       },
     ],

@@ -29,7 +29,7 @@ test("a recording is uploaded, counted and deleted", async ({ page }, info) => {
   await expect(recording.getByLabel("Estimated people counts")).toBeVisible({ timeout: 120_000 });
 
   await page.getByRole("link", { name: "Reports", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Yesterday’s traffic" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Traffic by location" })).toBeVisible();
 
   await page.getByRole("link", { name: "Recordings", exact: true }).click();
   page.once("dialog", (dialog) => void dialog.accept());

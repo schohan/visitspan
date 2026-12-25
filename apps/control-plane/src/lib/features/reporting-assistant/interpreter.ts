@@ -24,8 +24,8 @@ export function literalInput(text: string, awaiting?: RequiredField): ParsedInpu
   if (longVisits && /\b(?:less than|fewer than|no longer than|under|at most|no more than|exactly)\s+\d/i.test(input)) {
     return { unsupported: true };
   }
-  const entries = /\b(?:enter(?:ed|ing)?|entries|arriv(?:ed|als)|came in|walked in)\b/i.test(input);
-  const exits = /\b(?:exit(?:ed|s|ing)?|left|depart(?:ed|ures)|leaving|walked out)\b/i.test(input);
+  const entries = /\b(?:enter(?:ed|ing)?|entries|arriv(?:ed|als)|came in|walked in|board(?:ed|ing|ings)|got on)\b/i.test(input);
+  const exits = /\b(?:exit(?:ed|s|ing)?|left|depart(?:ed|ures)|leaving|walked out|got off|alighted)\b/i.test(input);
   if (longVisits) fields.metric = "longVisits";
   else if (entries && exits) fields.metric = "movement";
   else if (entries) fields.metric = "entries";
@@ -104,7 +104,7 @@ export function textInterpreter(modelAllowed: boolean, reserve: () => Promise<bo
           messages: [
             { role: "system", content: [
               "Extract fields explicitly stated in a VisitSpan reporting question. Missing fields must be null. Never choose defaults or invent scopes.",
-              "Metrics: entries, exits, movement (both directions), longVisits (completed visits above a duration). Reject requests for unique people, current stays, entry cohorts, record changes, identities, filters beyond the schema, or shorter or exact durations as unsupported.",
+              "Metrics: entries, exits, movement (both directions), longVisits (completed visits above a duration). Boarding a vehicle is an entry and getting off is an exit. Reject requests for unique people, current stays, entry cohorts, record changes, identities, filters beyond the schema, or shorter or exact durations as unsupported.",
               "Use the exact location name supplied; use * only for an explicit all-locations request. Use seconds for durations; set inclusive only when the user expresses a comparator.",
               "Copy date phrases in English or use YYYY-MM-DD only when the full unambiguous date was supplied. Accepted examples: today, yesterday, since yesterday, 10 Oct, between 10 Oct and 12 Oct, last 7 days.",
               "Preserve an explicitly supplied year or local clock time. Preserve ambiguous numeric dates for clarification. Use an IANA identifier only for an explicitly named timezone.",

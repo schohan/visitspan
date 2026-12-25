@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { admin } from "./admin";
 import { damagedVideo, doorwayVideo } from "./video";
@@ -151,6 +152,7 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
 
   await test.step("they add a property and a camera", async () => {
     await hotel.getByLabel("Location name").fill("Harbour Hotel Lobby");
+    await hotel.getByLabel("Type of place").selectOption("Hotel");
     await hotel.getByRole("button", { name: "Save location" }).click();
     await hotel.getByLabel("Camera name").fill("Front door");
     await hotel.getByRole("button", { name: "Save camera" }).click();
@@ -186,7 +188,14 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
 
   await test.step("the daily report shows the count", async () => {
     await hotel.getByRole("link", { name: "Reports", exact: true }).click();
-    await expect(hotel.getByText("1 entries · 0 exits")).toBeVisible();
+    await hotel.getByLabel("Dates").selectOption("yesterday");
+    await expect(hotel.getByRole("row", { name: /^Harbour Hotel Lobby/ }).getByRole("cell").nth(0)).toHaveText("1");
+    await expect(hotel.getByRole("row", { name: /^Harbour Hotel Lobby/ }).getByRole("cell").nth(1)).toHaveText("0");
+    // A day in the report opens on the Dashboard.
+    await hotel.getByRole("figure", { name: "Entries and exits by hour" }).getByRole("button", { name: /^12:00 PM: 1 entered, 0 exited/ }).click();
+    await expect(hotel.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+    await expect(hotel).toHaveURL(/period=\d{4}-\d{2}-\d{2}/);
+    await hotel.getByLabel("Dates").selectOption("today");
   });
 
   const number = (label: string) => hotel.getByRole("definition").nth(["Entered", "Exited", "People inside"].indexOf(label));
@@ -310,6 +319,48 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     const recording = new URL(page.url()).pathname.split("/").pop();
     expect((await hotel.request.get(`/api/admin/processing/${recording}`)).status()).toBe(403);
     expect((await hotel.request.get(`/api/admin/processing/${recording}/media`)).status()).toBe(403);
+  });
+
+  await test.step("a bus shows the words of a bus, next to the hotel's own", async () => {
+    await hotel.getByRole("link", { name: "Locations and cameras", exact: true }).click();
+    await hotel.getByRole("button", { name: "Add location" }).click();
+    await hotel.getByLabel("Location name").fill("Shuttle 7");
+    await hotel.getByLabel("Type of place").selectOption("Bus");
+    await hotel.getByRole("button", { name: "Save location" }).click();
+    await hotel.getByRole("button", { name: "Change Shuttle 7" }).click();
+    await hotel.getByLabel("Capacity").fill("4");
+    await hotel.getByRole("button", { name: "Save location" }).click();
+    await expect(hotel.getByText(/^Bus · .* · holds 4$/)).toBeVisible();
+    await hotel.getByRole("button", { name: "Add camera" }).click();
+    await hotel.getByLabel("Camera name").fill("Front steps");
+    await hotel.getByRole("combobox", { name: "Location", exact: true }).selectOption("Shuttle 7");
+    await hotel.getByRole("button", { name: "Save camera" }).click();
+    await expect(hotel.getByRole("listitem").filter({ hasText: "Front steps" })).toBeVisible();
+
+    await hotel.getByRole("link", { name: "Recordings", exact: true }).click();
+    await hotel.getByRole("button", { name: "Upload recordings" }).click();
+    await hotel.getByRole("combobox", { name: "Camera" }).selectOption("Front steps");
+    await hotel.getByLabel("Video files").setInputFiles(doorwayVideo(info.outputPath("bus.mp4"), "bus"));
+    await hotel.getByLabel("Recording start").fill(`${new Date().toISOString().slice(0, 10)}T00:00`);
+    await hotel.getByRole("button", { name: "Upload and count" }).click();
+    const ride = hotel.getByRole("list", { name: "Uploaded recordings" }).getByRole("listitem").filter({ hasText: "bus.mp4" });
+    await expect(ride).toContainText("Boarded", { timeout: 45_000 });
+
+    await hotel.getByRole("link", { name: "Dashboard", exact: true }).click();
+    await expect(hotel.getByRole("term").first()).toHaveText("Entered");
+    await hotel.getByRole("combobox", { name: "Location", exact: true }).selectOption("Shuttle 7");
+    await expect(hotel.getByRole("term")).toHaveText(["Boarded", "Got off", "On board", "Estimated average ride"]);
+    await expect(hotel.getByRole("definition").nth(2)).toContainText("25% full");
+    await expect(hotel.getByRole("figure", { name: "Boarding and getting off by hour" })).toBeVisible();
+
+    await hotel.getByRole("link", { name: "Reports", exact: true }).click();
+    await hotel.getByLabel("Dates").selectOption("today");
+    await expect(hotel.getByRole("row", { name: /^All locations/ }).getByRole("cell").first()).toHaveText("2");
+    const [file] = await Promise.all([hotel.waitForEvent("download"), hotel.getByRole("link", { name: "Download CSV" }).click()]);
+    expect(file.suggestedFilename()).toMatch(/^visitspan-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(readFileSync(await file.path(), "utf8")).toMatch(/\r\nShuttle 7,Bus,[\d-]+,00:00,1,0,/);
+    await hotel.getByRole("combobox", { name: "Location", exact: true }).selectOption("Shuttle 7");
+    await expect(hotel.getByRole("columnheader", { name: "Boarded" }).first()).toBeVisible();
   });
 
   await test.step("the organization page saves a new name", async () => {

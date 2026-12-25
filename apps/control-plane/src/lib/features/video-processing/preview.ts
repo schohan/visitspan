@@ -11,6 +11,7 @@ import { openGaps } from "@/lib/modules/premises/coverage";
 import { PremisesCollections, type CameraDoc, type LocationDoc } from "@/lib/modules/premises/documents";
 import { optionalQueryId } from "@/lib/modules/premises/shared";
 import { DOOR_ROLES } from "@/lib/modules/premises/traffic";
+import type { LocationType } from "@/lib/modules/premises/wording";
 import { requireObjectId } from "@/lib/validate";
 
 // Footage as a manager sees it: recordings, entries, exits and outlines of people. Track numbers, confidence,
@@ -40,7 +41,7 @@ export type Problem = { cameraId: string; camera: string } & (
   | { kind: "no_recordings" }
 );
 export type PreviewList = {
-  timezone: string; from: string; until: string; recordings: PreviewRecording[]; truncated: boolean;
+  timezone: string; type: LocationType; from: string; until: string; recordings: PreviewRecording[]; truncated: boolean;
   /** When the newest recording of this location began, in any period. */
   latest: string | null;
   problems: Problem[];
@@ -123,7 +124,7 @@ export function previewList(request: Request, orgId: string): Promise<Response> 
     });
 
     return privately(json({
-      timezone: location.timezone, from: from.toISOString(), until: until.toISOString(), recordings,
+      timezone: location.timezone, type: location.type ?? "other", from: from.toISOString(), until: until.toISOString(), recordings,
       truncated: stored.length > MAX_RECORDINGS, latest: newest?.sourceStart.toISOString() ?? null, problems,
     } satisfies PreviewList));
   }));
