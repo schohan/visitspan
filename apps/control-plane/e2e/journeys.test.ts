@@ -372,6 +372,23 @@ test("an invited hotel sets up a camera, counts a recording, reads the report an
     await hotel.getByRole("button", { name: "Save camera" }).click();
     await expect(hotel.getByRole("listitem").filter({ hasText: "Front steps" })).toBeVisible();
 
+    // A name another camera of this location has is refused, and the form stays open.
+    await hotel.getByRole("button", { name: "Add camera" }).click();
+    await hotel.getByLabel("Camera name").fill("Rear steps");
+    await hotel.getByRole("combobox", { name: "Location", exact: true }).selectOption("Shuttle 7");
+    await hotel.getByRole("button", { name: "Save camera" }).click();
+    await hotel.getByRole("button", { name: "Rename Rear steps" }).click();
+    await expect(hotel.getByLabel("New camera name")).toBeFocused();
+    await hotel.getByLabel("New camera name").fill("Front steps");
+    await hotel.getByRole("button", { name: "Save name" }).click();
+    await expect(hotel.getByRole("alert")).toHaveText("Camera name already exists at this location");
+    await hotel.getByLabel("New camera name").fill("Back steps");
+    await hotel.getByRole("button", { name: "Save name" }).click();
+    await expect(hotel.getByRole("button", { name: "Rename Back steps" })).toBeFocused();
+    await hotel.reload();
+    await expect(hotel.getByRole("listitem").filter({ hasText: "Back steps" })).toBeVisible();
+    await expect(hotel.getByText("Rear steps")).toHaveCount(0);
+
     await hotel.getByRole("link", { name: "Recordings", exact: true }).click();
     await hotel.getByRole("button", { name: "Upload recordings" }).click();
     await hotel.getByRole("combobox", { name: "Camera" }).selectOption("Front steps");
