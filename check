@@ -73,7 +73,14 @@ check_scripts() {
 
 check_secrets() {
   say "secrets: git history"
-  docker run --rm -v "$PWD:/repo:ro" "$gitleaks_image" git /repo --redact --no-banner --verbose
+  # In a worktree, .git is a file naming a folder in the main checkout, so that
+  # folder is mounted at the same path.
+  local git_dir mounts
+  git_dir=$(git rev-parse --path-format=absolute --git-common-dir)
+  mounts=(-v "$PWD:/repo:ro" -v "$git_dir:$git_dir:ro")
+  # gitleaks reports no leaks when it cannot read the history, so check that first.
+  docker run --rm "${mounts[@]}" --entrypoint git "$gitleaks_image" -C /repo log -1 --format='newest commit: %h'
+  docker run --rm "${mounts[@]}" "$gitleaks_image" git /repo --redact --no-banner --verbose
 }
 
 check_dependencies() {
