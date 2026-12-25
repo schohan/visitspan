@@ -26,7 +26,7 @@
   /** A superadmin opened an organization they have no role in. */
   let roleRequired = $state(false);
   let permissions = $state<string[]>([]);
-  let profileUserId = "";
+  let profileUserId = $state("");
   let superadmin = $state(false);
   let hasHomeOrganization = $state(false);
   let setupFocused = $state(false);
