@@ -1,14 +1,11 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { wordsFor } from "@/lib/modules/premises/wording";
   import Alert from "../ui/Alert.svelte";
   import PageHeader from "../ui/PageHeader.svelte";
   import DirectionCount from "./DirectionCount.svelte";
+  import type { Camera, Location } from "./equipment.svelte";
 
-  type Camera = {
-    id: string;
-    name: string;
-    status: string;
-  };
   type Video = {
     id: string;
     cameraId: string;
@@ -25,6 +22,7 @@
 
   let {
     organizationId,
+    locations,
     cameras,
     camerasLoaded,
     canUpload,
@@ -39,6 +37,7 @@
     onuploaded,
   }: {
     organizationId: string;
+    locations: Location[];
     cameras: Camera[];
     camerasLoaded: boolean;
     canUpload: boolean;
@@ -388,7 +387,7 @@
             </div>
             <div class="min-w-0">
               {#if video.directionCount?.status === "completed" && video.directionCount.entered !== null && video.directionCount.left !== null}
-                <DirectionCount entered={video.directionCount.entered} exited={video.directionCount.left} />
+                <DirectionCount entered={video.directionCount.entered} exited={video.directionCount.left} words={wordsFor(locations.find((item) => item.id === cameras.find((camera) => camera.id === video.cameraId)?.locationId)?.type)} />
               {:else}
                 <p class="text-sm text-muted">
                   {video.status === "ready" && !video.directionCount ? "Not counted" : "—"}

@@ -1,13 +1,15 @@
 <script lang="ts">
+  import type { Words } from "@/lib/modules/premises/wording";
   import { rove } from "../ui/rove";
 
   type Bucket = { start: string; entries: number; exits: number; missing: boolean };
-  let { series, unit, timezone, untimed, onselect }: {
+  let { series, unit, timezone, untimed, words, onselect }: {
     series: Bucket[];
     unit: "hour" | "day";
     timezone: string;
     /** Some of the total has no times, so it is not drawn. */
     untimed: boolean;
+    words: Words;
     onselect: (index: number) => void;
   } = $props();
 
@@ -39,7 +41,9 @@
     ? { ...(slots > 25 ? { weekday: "short" as const } : {}), hour: "numeric", minute: "2-digit", timeZone: timezone }
     : { weekday: "short", month: "short", day: "numeric", timeZone: timezone }));
   const name = (item: Bucket) => long.format(new Date(item.start));
-  const describe = (item: Bucket) => `${name(item)}: ${item.entries} entered, ${item.exits} exited${item.missing ? ", some footage missing" : ""}`;
+  const entered = $derived(words.entered.toLowerCase());
+  const exited = $derived(words.exited.toLowerCase());
+  const describe = (item: Bucket) => `${name(item)}: ${item.entries} ${entered}, ${item.exits} ${exited}${item.missing ? ", some footage missing" : ""}`;
 
   function column(x: number, value: number): string {
     const tip = y(value);
@@ -48,10 +52,10 @@
   }
 </script>
 
-<figure class="grid gap-3" aria-label={`Entries and exits by ${unit}`}>
+<figure class="grid gap-3" aria-label={`${words.traffic} by ${unit}`}>
   <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
-    <span class="flex items-center gap-2"><span class="size-3 rounded-sm bg-[var(--ui-entry)]"></span>Entered (left)</span>
-    <span class="flex items-center gap-2"><span class="size-3 rounded-sm bg-[var(--ui-exit)]"></span>Exited (right)</span>
+    <span class="flex items-center gap-2"><span class="size-3 rounded-sm bg-[var(--ui-entry)]"></span>{words.entered} (left)</span>
+    <span class="flex items-center gap-2"><span class="size-3 rounded-sm bg-[var(--ui-exit)]"></span>{words.exited} (right)</span>
     {#if series.some((item) => item.missing)}
       <span class="flex items-center gap-2">
         <svg class="size-3" aria-hidden="true"><rect width="100%" height="100%" fill={`url(#${uid}-missing)`} /></svg>Missing footage
@@ -101,8 +105,8 @@
         style:left={`${Math.max(0, Math.min(width - 160, active * band + plot.left + (active * band + plot.left > width / 2 ? -168 : band + 8)))}px`}
       >
         <p class="text-xs text-muted">{name(item)}</p>
-        <p class="flex items-center gap-2"><span class="h-0.5 w-3 bg-[var(--ui-entry)]"></span><strong>{item.entries}</strong> entered</p>
-        <p class="flex items-center gap-2"><span class="h-0.5 w-3 bg-[var(--ui-exit)]"></span><strong>{item.exits}</strong> exited</p>
+        <p class="flex items-center gap-2"><span class="h-0.5 w-3 bg-[var(--ui-entry)]"></span><strong>{item.entries}</strong> {entered}</p>
+        <p class="flex items-center gap-2"><span class="h-0.5 w-3 bg-[var(--ui-exit)]"></span><strong>{item.exits}</strong> {exited}</p>
         {#if item.missing}<p class="text-xs text-muted">Some footage missing</p>{/if}
       </div>
     {/if}
@@ -112,7 +116,7 @@
     <summary class="w-fit text-sm font-semibold text-accent">Show as a table</summary>
     <div class="mt-3 max-h-80 overflow-auto">
       <table class="w-full text-left text-sm tabular-nums">
-        <thead class="text-muted"><tr class="border-b border-line"><th class="py-2 pr-3 font-semibold">{unit === "hour" ? "Hour" : "Day"}</th><th class="pr-3 font-semibold">Entered</th><th class="pr-3 font-semibold">Exited</th><th class="font-semibold">Footage</th></tr></thead>
+        <thead class="text-muted"><tr class="border-b border-line"><th class="py-2 pr-3 font-semibold">{unit === "hour" ? "Hour" : "Day"}</th><th class="pr-3 font-semibold">{words.entered}</th><th class="pr-3 font-semibold">{words.exited}</th><th class="font-semibold">Footage</th></tr></thead>
         <tbody>
           {#each series as item, index (item.start)}
             <tr class="border-b border-line">

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { call, messageOf } from "@/lib/client";
   import type { PreviewList } from "@/lib/features/video-processing/preview";
+  import { wordsFor } from "@/lib/modules/premises/wording";
   import Alert from "../ui/Alert.svelte";
   import EmptyState from "../ui/EmptyState.svelte";
   import PageHeader from "../ui/PageHeader.svelte";
@@ -28,6 +29,7 @@
   let refresh = $state(0);
 
   const recording = $derived(day?.recordings.find((item) => item.id === recordingId));
+  const words = $derived(wordsFor(day?.type));
   const counting = $derived(recording?.count === "counting");
   const seesFootage = $derived(can("camera.view"));
 
@@ -76,11 +78,11 @@
   {#if !seesFootage}
     <EmptyState title="Your role does not include footage" text="Ask an administrator of your organization if you need to see recordings." />
   {:else if day && recording}
-    <FootagePreview {organizationId} recordings={day.recordings} timezone={day.timezone} bind:recordingId jump={null} />
+    <FootagePreview {organizationId} recordings={day.recordings} timezone={day.timezone} {words} bind:recordingId jump={null} />
     <section class="ui-panel flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5" aria-labelledby="count-heading">
       <div class="grid gap-2">
         <h2 id="count-heading" class="text-xl">Count of this recording</h2>
-        {#if recording.entries !== null && recording.exits !== null}<DirectionCount entered={recording.entries} exited={recording.exits} />
+        {#if recording.entries !== null && recording.exits !== null}<DirectionCount entered={recording.entries} exited={recording.exits} {words} />
         {:else}<p class="text-sm text-muted">{counting ? "Counting now." : recording.count === "failed" ? "The count failed." : recording.count === "none" ? "Not counted yet." : "This older count has no totals here."}</p>{/if}
       </div>
       {#if can("pipeline.manage") && !counting}

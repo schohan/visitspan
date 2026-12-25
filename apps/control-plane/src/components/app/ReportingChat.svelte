@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import PageHeader from "../ui/PageHeader.svelte";
 
   let { organizationId }: { organizationId: string } = $props();
   type Message = { id: number; from: "You" | "VisitSpan"; text: string };
@@ -103,7 +102,12 @@
   }
 </script>
 
-<PageHeader title="Reports" note="Ask about entries, exits, and how long completed visits lasted.">
+<section class="grid gap-4" aria-labelledby="ask-heading">
+<div class="flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h2 id="ask-heading" class="text-xl">Ask a question</h2>
+    <p class="text-sm text-muted">About entries, exits, and how long completed visits lasted.</p>
+  </div>
   <label class="grid gap-1 text-sm font-medium text-muted">
     Reporting timezone
     <select class="ui-field max-w-full" value={timezone} onchange={(event) => setTimezone(event.currentTarget.value)} disabled={pending}>
@@ -112,12 +116,12 @@
       {/each}
     </select>
   </label>
-</PageHeader>
+</div>
 
 <div class={link?.enabled || linkError ? "grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]" : "grid min-w-0 max-w-3xl gap-5"}>
   <section class="ui-panel min-w-0 overflow-hidden" aria-label="Reporting conversation">
     <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-      <h2 class="font-semibold">Conversation</h2>
+      <h3 class="font-semibold">Conversation</h3>
       {#if messages.length}
         <button class="ui-link text-sm" type="button" disabled={pending} onclick={resetConversation}>New conversation</button>
       {/if}
@@ -151,7 +155,7 @@
 
   {#if link?.enabled || linkError}
     <section class="ui-panel grid gap-3 p-4 sm:p-5" aria-labelledby="reporting-whatsapp-heading">
-      <h2 id="reporting-whatsapp-heading" class="font-semibold">{link?.provider === "whap" ? "WhatsApp simulator (Whap)" : "WhatsApp"}</h2>
+      <h3 id="reporting-whatsapp-heading" class="font-semibold">{link?.provider === "whap" ? "WhatsApp simulator (Whap)" : "WhatsApp"}</h3>
       {#if link?.linked}
         <p class="text-sm text-muted">Linked to this workspace.</p>
         <button class="ui-button justify-self-start" type="button" disabled={linkBusy} onclick={() => void updateLink("DELETE")}>Unlink WhatsApp</button>
@@ -180,3 +184,4 @@
     </section>
   {/if}
 </div>
+</section>

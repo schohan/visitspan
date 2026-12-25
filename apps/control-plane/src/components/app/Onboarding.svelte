@@ -1,16 +1,9 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { tick } from "svelte";
+  import { locationTypes } from "@/lib/modules/premises/wording";
+  import LocationForm from "./LocationForm.svelte";
+  import type { Camera, Location } from "./equipment.svelte";
 
-  type Location = { id: string; name: string; timezone: string; status: string; address: string };
-  type Camera = {
-    id: string;
-    name: string;
-    role: string;
-    status: string;
-    locationId: string;
-    stream: { source: string; host: string | null; path: string | null; hasCredentials: boolean };
-    health: { status: string };
-  };
   type Stage = "location" | "camera" | "recording";
 
   const cameraRoles = {
@@ -46,17 +39,12 @@
 
   let locationForm = $state<boolean | null>(null);
   let cameraForm = $state<boolean | null>(null);
-  let locationName = $state("");
-  let timezone = $state("UTC");
-  let zones = $state(["UTC"]);
-  let useHours = $state(false);
-  let hoursStart = $state("08:00");
-  let hoursEnd = $state("18:00");
+  /** The location being changed. */
+  let editing = $state("");
   let cameraName = $state("");
   let cameraRole = $state<keyof typeof cameraRoles>("entrance");
   let cameraLocation = $state("");
   let saving = $state<Stage | null>(null);
-  let locationError = $state("");
   let cameraError = $state("");
   let feedback = $state("");
 
@@ -67,15 +55,10 @@
   const showCameraForm = $derived(cameraForm ?? !hasCamera);
   const currentStage = $derived<Stage | null>(!hasLocation && !hasCamera ? "location" : !hasCamera ? "camera" : hasRecording === false ? "recording" : null);
   const steps = $derived([
-    { id: "location", label: "Add your property", done: hasLocation || hasCamera },
+    { id: "location", label: "Add your location", done: hasLocation || hasCamera },
     { id: "camera", label: "Add a camera", done: hasCamera },
     { id: "recording", label: "Upload a recording", done: hasRecording === true },
   ]);
-
-  onMount(() => {
-    timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    zones = [...new Set(["UTC", timezone, ...(Intl.supportedValuesOf?.("timeZone") ?? [])])];
-  });
 
   $effect(() => {
     if (!activeLocations.some((item) => item.id === cameraLocation)) cameraLocation = activeLocations[0]?.id ?? "";
@@ -98,36 +81,31 @@
     return result[key] as T;
   }
 
-  async function addLocation(event: SubmitEvent) {
-    event.preventDefault();
-    if (saving) return;
-    feedback = "";
-    locationError = "";
-    if (!locationName.trim()) {
-      locationError = "Enter a location name.";
-      return;
-    }
-    saving = "location";
-    try {
-      const location = await create<Location>("locations", "location", {
-        name: locationName.trim(),
-        timezone,
-        ...(useHours ? { operatingHours: { start: hoursStart, end: hoursEnd } } : {}),
-      });
-      const firstLocation = !hasLocation;
-      onlocation(location);
-      if (firstLocation) cameraLocation = location.id;
-      feedback = `${location.name} was added.`;
-      locationName = "";
-      useHours = false;
-      locationForm = false;
-      await focusControl(firstLocation && canManageCameras && !hasCamera ? "setup-camera-name" : "setup-add-location");
-    } catch (reason) {
-      locationError = reason instanceof Error ? reason.message : "Could not save the location.";
-    } finally {
-      saving = null;
-    }
+  async function added(location: Location) {
+    const firstLocation = !hasLocation;
+    onlocation(location);
+    if (firstLocation) cameraLocation = location.id;
+    feedback = `${location.name} was added.`;
+    locationForm = false;
+    await focusControl(firstLocation && canManageCameras && !hasCamera ? "setup-camera-name" : "setup-add-location");
   }
+
+  async function changed(location: Location) {
+    onlocation(location);
+    feedback = `${location.name} was changed.`;
+    await closeEditor(location.id);
+  }
+
+  async function closeEditor(id: string) {
+    editing = "";
+    await focusControl(`change-${id}`);
+  }
+
+  const about = (location: Location) => {
+    const { operatingHours: hours, capacity } = location.configuration;
+    return [location.type !== "other" && locationTypes[location.type], location.timezone.replaceAll("_", " "), hours && `${hours.start}–${hours.end}`,
+      capacity && `holds ${capacity.toLocaleString()}`, location.status !== "active" && "Inactive"].filter(Boolean).join(" · ");
+  };
 
   async function addCamera(event: SubmitEvent) {
     event.preventDefault();
@@ -179,9 +157,9 @@
       <section class="ui-panel overflow-hidden" aria-labelledby="recording-setup-heading">
         <div class="flex flex-wrap items-center justify-between gap-4 bg-[var(--ui-surface-subtle)] px-5 py-5 sm:px-6">
           <div>
-            <h2 id="recording-setup-heading" class="text-2xl">{currentStage ? "Set up your first hotel recording" : "Recording setup complete"}</h2>
+            <h2 id="recording-setup-heading" class="text-2xl">{currentStage ? "Set up your first recording" : "Recording setup complete"}</h2>
             <p class="mt-1 text-muted">{currentStage
-              ? "Add your property and a fixed entrance camera, then try a short clip."
+              ? "Add your location and a fixed camera at its door, then try a short clip."
               : "Open Recordings to check processing and compare the counts with your clip."}</p>
           </div>
           {#if hasCamera}
@@ -208,7 +186,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4 sm:px-6">
             <div class="max-w-lg">
               <h3 class="font-semibold">Send future recordings automatically</h3>
-              <p class="text-sm text-muted">For scheduled DVR or NVR exports, connect a dedicated folder on a hotel computer. Use one folder per camera.</p>
+              <p class="text-sm text-muted">For scheduled DVR or NVR exports, connect a dedicated folder on a computer there. Use one folder per camera.</p>
             </div>
             <button class="ui-button" type="button" onclick={onconnect}>Connect a folder</button>
           </div>
@@ -230,7 +208,7 @@
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 id="setup-locations" class="text-2xl">Locations</h2>
-              <p class="mt-1 text-sm text-muted">Add each hotel as a location. Check its local time zone and opening hours.</p>
+              <p class="mt-1 text-sm text-muted">Add each building or vehicle. Its type sets the words you see, and its hours decide when footage is expected.</p>
             </div>
             {#if canManageLocations && !showLocationForm}
               <button id="setup-add-location" class="ui-button" type="button" onclick={() => {
@@ -243,8 +221,17 @@
             <ul class="divide-y divide-line border-y border-line">
               {#each locations as location (location.id)}
                 <li class="py-3">
-                  <p class="font-semibold">{location.name}</p>
-                  <p class="text-sm text-muted">{location.timezone.replaceAll("_", " ")}{location.status !== "active" ? " · Inactive" : ""}</p>
+                  {#if editing === location.id}
+                    <LocationForm {organizationId} {location} onsaved={changed} oncancel={() => closeEditor(location.id)} />
+                  {:else}
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p class="font-semibold">{location.name}</p>
+                        <p class="text-sm text-muted">{about(location)}</p>
+                      </div>
+                      {#if canManageLocations}<button id={`change-${location.id}`} class="ui-link text-sm" type="button" aria-label={`Change ${location.name}`} onclick={() => (editing = location.id)}>Change</button>{/if}
+                    </div>
+                  {/if}
                 </li>
               {/each}
             </ul>
@@ -252,43 +239,10 @@
             <p class="text-sm text-muted">No locations yet.</p>
           {/if}
           {#if canManageLocations && showLocationForm}
-            <form class="grid gap-4" onsubmit={addLocation} aria-busy={saving === "location"}>
-              <label class="grid gap-2 text-sm font-semibold">
-                Location name
-                <input class="ui-field text-base" id="setup-location-name" placeholder="e.g. Grand Plaza Midtown" bind:value={locationName} required maxlength="80" readonly={saving === "location"} />
-              </label>
-              <label class="grid gap-2 text-sm font-semibold">
-                Time zone
-                <select class="ui-field text-base" bind:value={timezone} disabled={saving === "location"}>
-                  {#each zones as zone (zone)}<option value={zone}>{zone.replaceAll("_", " ").replaceAll("/", " / ")}</option>{/each}
-                </select>
-              </label>
-              <label class="flex min-h-8 items-center gap-2 text-sm font-semibold">
-                <input type="checkbox" bind:checked={useHours} disabled={saving === "location"} />
-                Set operating hours
-              </label>
-              {#if useHours}
-                <div class="grid gap-3 sm:grid-cols-2">
-                  <label class="grid gap-2 text-sm font-semibold">Opening time
-                    <input class="ui-field text-base" type="time" bind:value={hoursStart} required readonly={saving === "location"} />
-                  </label>
-                  <label class="grid gap-2 text-sm font-semibold">Closing time
-                    <input class="ui-field text-base" type="time" bind:value={hoursEnd} required readonly={saving === "location"} />
-                  </label>
-                </div>
-              {/if}
-              {#if locationError}<p class="text-sm text-accent" role="alert">{locationError}</p>{/if}
-              <div class="flex flex-wrap gap-2">
-                <button class="ui-button ui-button--primary" type="submit" disabled={saving !== null}>{saving === "location" ? "Saving…" : "Save location"}</button>
-                {#if hasLocation}
-                  <button class="ui-button" type="button" disabled={saving === "location"} onclick={() => {
-                    locationForm = false;
-                    locationError = "";
-                    void focusControl("setup-add-location");
-                  }}>Cancel</button>
-                {/if}
-              </div>
-            </form>
+            <LocationForm {organizationId} onsaved={added} oncancel={hasLocation ? () => {
+              locationForm = false;
+              void focusControl("setup-add-location");
+            } : undefined} />
           {/if}
         </section>
       {/if}

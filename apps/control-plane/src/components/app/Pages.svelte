@@ -3,14 +3,13 @@
   import type { View } from "@/lib/navigation/views";
   import Billing from "./Billing.svelte";
   import Connections from "./Connections.svelte";
-  import DailyReports from "./DailyReports.svelte";
   import Dashboard from "./Dashboard.svelte";
   import LocationsPage from "./LocationsPage.svelte";
   import Members from "./Members.svelte";
   import OrganizationPage, { type Organization } from "./OrganizationPage.svelte";
   import RecordingPage from "./RecordingPage.svelte";
   import Recordings from "./Recordings.svelte";
-  import ReportingChat from "./ReportingChat.svelte";
+  import Reports from "./Reports.svelte";
   import { Equipment } from "./equipment.svelte";
 
   let { organization, permissions, self, view, recordingId, open, onchanged, onrenamed }: {
@@ -69,14 +68,13 @@
     <RecordingPage {organizationId} cameras={equipment.cameras} {can} bind:showResults
       bind:recordingId={() => recordingId, (id) => open("recordings", id)} onback={() => openRecordings(false)} />
   {:else if view === "recordings"}
-    <Recordings {organizationId} cameras={equipment.cameras} camerasLoaded={equipment.camerasLoaded}
+    <Recordings {organizationId} locations={equipment.locations} cameras={equipment.cameras} camerasLoaded={equipment.camerasLoaded}
       canUpload={can("camera.manage")} canProcess={can("pipeline.manage")} canReview={can("event.view")}
       canSetUpCamera={can("location.manage") || can("camera.manage")} bind:uploadRequested
       onsetup={() => open("locations")} onuploaded={() => (equipment.hasRecording = true)} onchanged={() => equipment.load()}
       onreview={(id) => openRecording(id)} onopen={(id) => openRecording(id, true)} />
   {:else if view === "reports"}
-    <ReportingChat {organizationId} />
-    <DailyReports {organizationId} />
+    <Reports {organizationId} />
   {:else if view === "locations"}
     <LocationsPage {organization} {equipment} {can} onconnect={canConnect ? () => open("sync") : undefined} onrecordings={openRecordings} />
   {:else if view === "members"}

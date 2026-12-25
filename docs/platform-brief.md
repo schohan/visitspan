@@ -65,6 +65,10 @@ Video processing. Astro creates the `videoFiles` and `processingJobs` documents.
 
 `src/lib/modules/premises/traffic.ts` is the only place that counts entries and exits. The Dashboard, the daily report, reporting chat and `GET /api/orgs/:orgId/analytics/traffic` all read it, so they agree. The route takes `locationId` and `period`, such as `today` or `from 2026-10-01 to 2026-10-07`, in the location's time zone.
 
+`GET /api/orgs/:orgId/analytics/report` returns the same for every active location (100 at most), or for `locationId`. `report.csv` is the same as a file: a row for each hour of one or two days, or for each day of a longer period. An empty cell is unknown.
+
+A location has a `type` and an optional `configuration.capacity`. `src/lib/modules/premises/wording.ts` turns the type into words, such as Boarded for a bus. The type never changes what is counted. Older locations have no type and read as `other`.
+
 - `cameraId` counts one camera. People inside and average stay then need that camera to be the only door.
 - `previous` holds the totals of the same length of time before.
 - Unknown is `null` with a reason, never 0.
@@ -74,6 +78,8 @@ Video processing. Astro creates the `videoFiles` and `processingJobs` documents.
 - Average stay is the average exit time minus the average entry time. It needs opening hours, a finished day, footage from every door, and entries within 10% of exits. A place that never closes gets no figure. It is never one person's stay.
 
 The older `analytics/occupancy`, `entries`, `exits` and `visit-duration` routes read only events and visits, which the default door count does not write. The app no longer uses them.
+
+The pages for pipelines, the people registry and face settings are gone. Their data and API routes remain, and `biometricProcessing` can only be turned off in the app.
 
 ## Footage preview
 

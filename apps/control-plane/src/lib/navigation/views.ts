@@ -13,7 +13,7 @@ export const views = [
     needs: ["camera.manage", "camera.view", "apikey.create", "apikey.revoke"], any: [] },
   { id: "members", label: "Members", section: "settings", needs: [], any: ["member.manage", "member.invite", "team.create"] },
   { id: "billing", label: "Billing", section: "settings", needs: ["billing.manage"], any: [] },
-  { id: "organization", label: "Organization", section: "settings", needs: [], any: ["org.manage", "person.manage", "pipeline.manage"] },
+  { id: "organization", label: "Organization", section: "settings", needs: ["org.manage"], any: [] },
 ] as const satisfies readonly {
   id: string; label: string; section: "workspace" | "settings"; needs: readonly string[]; any: readonly string[];
 }[];

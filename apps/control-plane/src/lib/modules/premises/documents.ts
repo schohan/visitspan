@@ -3,6 +3,7 @@ import type { PersonEventType, ReviewStatus } from "@/lib/features/video-process
 import type { VisitStatus } from "@/lib/features/video-processing/visit/correlate";
 import { iso } from "@/lib/types";
 import type { SealedSecret } from "@/lib/modules/premises/secrets";
+import type { LocationType } from "@/lib/modules/premises/wording";
 
 export const PremisesCollections = {
   locations: "locations",
@@ -44,9 +45,12 @@ export type LocationDoc = {
   _id: ObjectId;
   organizationId: ObjectId;
   name: string;
+  /** Missing on older locations. */
+  type?: LocationType;
   address: string;
   timezone: string;
-  configuration: { operatingHours: OperatingHours | null; samplingFps?: number | null };
+  /** `capacity` is how many people fit. */
+  configuration: { operatingHours: OperatingHours | null; samplingFps?: number | null; capacity?: number | null };
   status: "active" | "inactive";
   createdAt: Date;
   updatedAt: Date;
@@ -228,6 +232,7 @@ export function publicLocation(location: LocationDoc) {
     id: location._id.toHexString(),
     organizationId: location.organizationId.toHexString(),
     name: location.name,
+    type: location.type ?? "other",
     address: location.address,
     timezone: location.timezone,
     configuration: location.configuration,

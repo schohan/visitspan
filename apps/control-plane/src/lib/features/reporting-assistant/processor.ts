@@ -1,9 +1,10 @@
 import type { ObjectId } from "mongodb";
+import type { LocationType } from "@/lib/modules/premises/wording";
 import type { InterpretText, PendingRequest, Reply, ReportFields, ReportQuery, RequiredField } from "./contracts";
 import { reportingMessages } from "./messages";
 import { canonicalTimezone, reportingWindow } from "./time";
 
-export type ReportingLocation = { _id: ObjectId; name: string; timezone: string };
+export type ReportingLocation = { _id: ObjectId; name: string; timezone: string; type?: LocationType };
 export type Preferences = { timezone?: string; locationId?: ObjectId };
 export type RequestContext = {
   locations: ReportingLocation[];
@@ -12,7 +13,7 @@ export type RequestContext = {
 };
 type PreparedTurn =
   | { reply: Reply; pending: PendingRequest | null }
-  | { query: ReportQuery; timezone: string; scope: string };
+  | { query: ReportQuery; timezone: string; scope: string; type?: LocationType | undefined };
 
 export async function prepareTurn(
   text: string,
@@ -70,5 +71,6 @@ export async function prepareTurn(
     },
     timezone,
     scope: location?.name ?? "all locations",
+    type: location?.type,
   };
 }

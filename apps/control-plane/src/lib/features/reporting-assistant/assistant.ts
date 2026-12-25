@@ -18,7 +18,7 @@ export type Turn = {
 
 export async function answerReport(db: Db, org: OrganizationDoc, turn: Turn, userId: ObjectId, channel: "web" | "whatsapp") {
   const locations = await db.collection<ReportingLocation>(PremisesCollections.locations)
-    .find({ organizationId: org._id, status: "active" }, { projection: { _id: 1, name: 1, timezone: 1 } }).toArray();
+    .find({ organizationId: org._id, status: "active" }, { projection: { _id: 1, name: 1, timezone: 1, type: 1 } }).toArray();
   const prepared = await prepareTurn(turn.text, turn.receivedAt, {
     locations, organizationTimezone: org.settings.timezone, preferences: turn.preferences,
   }, textInterpreter(turn.modelAllowed ?? true, () => reserveAiRequest(db)), turn.previous);

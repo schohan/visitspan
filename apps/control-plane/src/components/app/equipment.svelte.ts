@@ -1,6 +1,7 @@
 import { call } from "@/lib/client";
+import type { publicLocation } from "@/lib/modules/premises/documents";
 
-export type Location = { id: string; name: string; timezone: string; status: string; address: string };
+export type Location = ReturnType<typeof publicLocation>;
 export type Camera = {
   id: string;
   name: string;

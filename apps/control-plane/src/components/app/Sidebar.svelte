@@ -11,7 +11,7 @@
     start: "M12 5v14M5 12h14",
     dashboard: "M5 20v-7M12 20V5M19 20V10M3 20h18",
     recordings: "M3 7h12v10H3zM15 11l6-3v8l-6-3",
-    reports: "M4 5h16v11H9l-5 4z",
+    reports: "M4 5h16v14H4zM4 10h16M10 10v9",
     locations: "M12 21s7-6 7-11.5a7 7 0 10-14 0C5 15 12 21 12 21zM12 12a2.5 2.5 0 100-5 2.5 2.5 0 000 5z",
     organization: "M5 21V4h14v17M3 21h18M9 8h1M14 8h1M9 12h1M14 12h1M10 21v-4h4v4",
     sync: "M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2zM12 16v-5M9.5 13l2.5-2.5 2.5 2.5",

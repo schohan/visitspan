@@ -1,3 +1,4 @@
+import { wordsFor, type LocationType } from "@/lib/modules/premises/wording";
 import type { ReportQuery, ReportResult, RequiredField } from "./contracts";
 
 export const reportingMessages = {
@@ -16,9 +17,9 @@ export const reportingMessages = {
   },
 };
 
-type PreparedReport = { query: ReportQuery; scope: string; timezone: string };
+type PreparedReport = { query: ReportQuery; scope: string; timezone: string; type?: LocationType | undefined };
 
-export function renderReport({ query, scope, timezone }: PreparedReport, result: ReportResult): string {
+export function renderReport({ query, scope, timezone, type }: PreparedReport, result: ReportResult): string {
   const { from, until, thresholdSeconds, inclusive } = query;
   const clock = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23", timeZone: timezone });
   const wholeDays = clock.format(from) === "00:00:00" && clock.format(until) === "00:00:00" &&
@@ -33,8 +34,10 @@ export function renderReport({ query, scope, timezone }: PreparedReport, result:
   const number = new Intl.NumberFormat("en");
   const { completedVisits, entries, exits } = result.counts;
   const movements: string[] = [];
-  if (entries !== undefined) movements.push(number.format(entries) + (entries === 1 ? " entry" : " entries"));
-  if (exits !== undefined) movements.push(number.format(exits) + (exits === 1 ? " exit" : " exits"));
+  const words = wordsFor(type);
+  const name = (count: number, one: string, many: string, verb: string) => number.format(count) + " " + (type === "bus" ? verb.toLowerCase() : count === 1 ? one : many);
+  if (entries !== undefined) movements.push(name(entries, "entry", "entries", words.entered));
+  if (exits !== undefined) movements.push(name(exits, "exit", "exits", words.exited));
   const unit = thresholdSeconds && thresholdSeconds % 3600 === 0 ? "hour"
     : thresholdSeconds && thresholdSeconds % 60 === 0 ? "minute" : "second";
   const amount = (thresholdSeconds ?? 0) / (unit === "hour" ? 3600 : unit === "minute" ? 60 : 1);

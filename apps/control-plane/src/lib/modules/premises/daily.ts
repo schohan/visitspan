@@ -34,7 +34,7 @@ export async function refreshDaily(db: Db, organizationId: ObjectId, now: Date) 
       summary = { ...key, ...window, ...result, timezone: location.timezone, generatedAt: now };
       await summaries.replaceOne(key, summary, { upsert: true });
     }
-    items.push({ ...summary, name: location.name });
+    items.push({ ...summary, name: location.name, type: location.type ?? "other", capacity: location.configuration?.capacity ?? null });
   }
   return items;
 }

@@ -36,6 +36,7 @@
   canViewLocations={can("location.view")} canViewCameras={can("camera.view")}
   canManageLocations={can("location.manage")} canManageCameras={can("camera.manage")}
   loading={equipment.loading && !equipment.locations.length && !equipment.cameras.length} loadError={equipment.error} onretry={() => equipment.load()}
-  onlocation={(item) => (equipment.locations = [...equipment.locations, item])}
+  onlocation={(item) => (equipment.locations = equipment.locations.some((old) => old.id === item.id)
+    ? equipment.locations.map((old) => (old.id === item.id ? item : old)) : [...equipment.locations, item])}
   oncamera={(item) => (equipment.cameras = [...equipment.cameras, item])}
   ontest={testCamera} {onconnect} {onrecordings} />
