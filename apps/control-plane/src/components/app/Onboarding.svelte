@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { locationTypes } from "@/lib/modules/premises/wording";
+  import CameraNameForm from "./CameraNameForm.svelte";
   import LocationForm from "./LocationForm.svelte";
   import type { Camera, Location } from "./equipment.svelte";
 
@@ -41,6 +42,8 @@
   let cameraForm = $state<boolean | null>(null);
   /** The location being changed. */
   let editing = $state("");
+  /** The camera being renamed. */
+  let renaming = $state("");
   let cameraName = $state("");
   let cameraRole = $state<keyof typeof cameraRoles>("entrance");
   let cameraLocation = $state("");
@@ -99,6 +102,17 @@
   async function closeEditor(id: string) {
     editing = "";
     await focusControl(`change-${id}`);
+  }
+
+  async function renamed(camera: Camera) {
+    oncamera(camera);
+    feedback = `The camera is now called ${camera.name}.`;
+    await closeRename(camera.id);
+  }
+
+  async function closeRename(id: string) {
+    renaming = "";
+    await focusControl(`rename-${id}`);
   }
 
   const about = (location: Location) => {
@@ -264,18 +278,32 @@
           {#if cameras.length}
             <ul class="divide-y divide-line border-y border-line">
               {#each cameras as camera (camera.id)}
-                <li class="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <div>
-                    <p class="font-semibold">{camera.name}</p>
-                    <p class="text-sm text-muted">
-                      {locations.find((item) => item.id === camera.locationId)?.name ?? "Location"} · {cameraRoles[camera.role as keyof typeof cameraRoles] ?? camera.role}
-                      {#if camera.status !== "active"} · Inactive
-                      {:else if camera.stream.source === "rtsp"} · {statusLabel(camera.health.status)}
+                <li class="py-3">
+                  {#if renaming === camera.id}
+                    <CameraNameForm {organizationId} {camera} onsaved={renamed} oncancel={() => closeRename(camera.id)} />
+                  {:else}
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p class="font-semibold">{camera.name}</p>
+                        <p class="text-sm text-muted">
+                          {locations.find((item) => item.id === camera.locationId)?.name ?? "Location"} · {cameraRoles[camera.role as keyof typeof cameraRoles] ?? camera.role}
+                          {#if camera.status !== "active"} · Inactive
+                          {:else if camera.stream.source === "rtsp"} · {statusLabel(camera.health.status)}
+                          {/if}
+                        </p>
+                      </div>
+                      {#if canManageCameras}
+                        <div class="flex flex-wrap gap-4">
+                          {#if camera.status === "active" && camera.stream.source === "rtsp"}
+                            <button class="ui-link text-sm" type="button" onclick={() => ontest(camera.id)}>Test connection</button>
+                          {/if}
+                          <button id={`rename-${camera.id}`} class="ui-link text-sm" type="button" aria-label={`Rename ${camera.name}`} onclick={() => {
+                            renaming = camera.id;
+                            void focusControl(`camera-name-${camera.id}`);
+                          }}>Rename</button>
+                        </div>
                       {/if}
-                    </p>
-                  </div>
-                  {#if canManageCameras && camera.status === "active" && camera.stream.source === "rtsp"}
-                    <button class="ui-link text-sm" type="button" onclick={() => ontest(camera.id)}>Test connection</button>
+                    </div>
                   {/if}
                 </li>
               {/each}

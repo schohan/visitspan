@@ -201,6 +201,12 @@ const topics = {
           { term: "Change", text: "corrects any of these later. Old numbers use the new hours and time zone too." },
         ],
       },
+      {
+        title: "About a camera",
+        items: [
+          { term: "Rename", text: "changes the camera’s name everywhere, also on past recordings. Your role must allow you to manage cameras." },
+        ],
+      },
       { title: "Learn more", links: [{ label: "Setup guide", href: "/help" }] },
     ],
   },
