@@ -73,7 +73,7 @@ const topics = {
           { term: "Processing", text: "the video is being prepared." },
           { term: "Count queued, Counting", text: "the count is waiting or running. You can leave the page." },
           { term: "Ready", text: "the video can be played. Its count is shown if one has finished." },
-          { term: "Count failed", text: "select Retry count. The reason is shown under the recording." },
+          { term: "Count failed", text: "select Retry count. If it fails again, export the clip once more or contact us." },
           { term: "Unsupported", text: "export the clip again as an MP4 with H.264 video." },
         ],
       },
@@ -94,30 +94,15 @@ const topics = {
       {
         title: "Check a count",
         steps: [
-          "In Recordings, select Review recording beside a recording. You can choose another at the top of the page.",
-          "In Passage timeline, select a clip time to jump to that entry or exit.",
-          "Compare the video with the Entries and Exits totals.",
-        ],
-      },
-      {
-        title: "On the video",
-        items: [
-          { term: "Boxes", text: "people found in the frame, with how sure the system is." },
-          { term: "Tracks", text: "the path of each person. Track numbers are anonymous." },
-          { term: "Entry line", text: "crossing it one way is an entry, the other way an exit." },
-        ],
-      },
-      {
-        title: "The numbers",
-        items: [
-          { term: "Peak visible", text: "the most people found in one frame." },
-          { term: "People who crossed", text: "an estimate from tracks with an entry or an exit." },
-          { term: "Pipeline run", text: "each time a recording is processed. Choose an older one to compare." },
+          "In Recordings, select Review recording beside a recording. On this page you can choose another of the same day.",
+          "Select an entry or exit to play the video from that moment.",
+          "Compare the video with the count below it.",
         ],
       },
       {
         title: "If something looks wrong",
         items: [
+          { term: "Count again", text: "runs a new count. Its result replaces this one in reports. Your role must allow it." },
           { text: "Entries and exits swapped? Check the camera’s view and direction before you upload more." },
           { term: "Visits & identity review", text: "if your role allows it, open this section to confirm or correct who a visit belongs to." },
         ],
@@ -476,7 +461,7 @@ const topics = {
     sections: [
       {
         title: "When a job failed",
-        steps: ["Set Show to Failed, and select the job to read why.", "Select Logs of this job if the reason is not clear.", "Fix the cause, then select Try again."],
+        steps: ["Set Show to Failed, and select the job to read why.", "Select Video processing to see where it stopped, and what to do.", "Fix the cause, then select Try again."],
       },
       {
         title: "Good to know",
@@ -485,6 +470,38 @@ const topics = {
           { text: "A job cannot be tried again when its recording was deleted, its tenant is not active, or a newer run replaced it." },
           { text: "A job whose worker stopped starts again by itself, three times at most." },
           { text: "Recordings and cameras are not named here. To see them, assume a role in the tenant." },
+        ],
+      },
+    ],
+  },
+  "admin-processing": {
+    title: "Video processing",
+    purpose: "For platform administrators: find out what happened to one recording of any tenant.",
+    sections: [
+      {
+        title: "Find out what went wrong",
+        steps: [
+          "Open a recording from Jobs, or enter the ID of a recording or job.",
+          "Read the result at the top: where it stopped, and what to do.",
+          "Compare Stages, Input and Checks. The log lines of the run are at the end.",
+        ],
+      },
+      {
+        title: "On this page",
+        items: [
+          { term: "Try again", text: "starts the failed job once more." },
+          { term: "Count again", text: "adds a new run. The tenant sees its count when it finishes. Earlier runs stay, and Compare with sets two side by side." },
+          { term: "Checks", text: "tell a count that finished from one that can be trusted." },
+          { term: "People followed", text: "every anonymous track, also the ones that were not counted." },
+        ],
+      },
+      {
+        title: "Footage",
+        items: [
+          { text: "The video and the names of the recording and camera belong to the tenant. Open footage assumes the Viewer role there, with your reason, for up to an hour." },
+          { term: "Boxes", text: "people found in a sample, with how sure the detector is." },
+          { term: "Tracks", text: "the path of each person. Track numbers are anonymous." },
+          { term: "Entry line", text: "only older runs use one." },
         ],
       },
     ],

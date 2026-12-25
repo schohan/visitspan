@@ -16,6 +16,8 @@ export type VideoFileDoc = {
   storageKey: string;
   byteSize: number;
   sourceStart: Date;
+  /** Where the start time came from: the uploader, the video itself, the file's last change or its name. Missing on older files. */
+  startFrom?: "given" | "video" | "modified" | "name";
   sourceEnd: Date | null;
   durationSeconds: number | null;
   codec: string | null;
@@ -39,6 +41,7 @@ export type RegisterVideoFileInput = {
   cameraId: ObjectId;
   path: string;
   sourceStart?: Date;
+  startFrom?: VideoFileDoc["startFrom"];
 };
 
 export async function registerVideoFile(
@@ -68,6 +71,7 @@ export async function registerVideoFile(
     storageKey: input.path,
     byteSize: fileStat.size,
     sourceStart,
+    startFrom: input.sourceStart ? input.startFrom ?? "given" : "video",
     sourceEnd,
     durationSeconds: probed.durationSeconds,
     codec: probed.codec,

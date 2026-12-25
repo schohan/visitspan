@@ -1,4 +1,5 @@
 from collections import defaultdict
+from datetime import UTC, datetime
 
 from pymongo import UpdateOne
 from pymongo.database import Database
@@ -20,7 +21,7 @@ class JobDiagnostics:
     def stage(self, stage: str) -> None:
         self.db[JOBS].update_one(
             {"_id": self.scope["processingJobId"], "attempt": self.attempt},
-            {"$set": {"diagnosticsStage": stage}},
+            {"$set": {"diagnosticsStage": stage, f"stageTimes.{stage}": datetime.now(UTC)}},
         )
 
     def sample(self, sequence: int, pts_seconds: float, detections: list[Detection]) -> None:

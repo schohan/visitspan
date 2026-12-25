@@ -63,7 +63,7 @@ export function retryJob(request: Request, jobIdParam: string): Promise<Response
   });
 }
 
-async function describeJobs(db: Db, rows: ProcessingJobDoc[]) {
+export async function describeJobs(db: Db, rows: ProcessingJobDoc[]) {
   const now = new Date();
   const failed = rows.filter((job) => job.status === "failed");
   const [organizations, files, runs] = await Promise.all([
@@ -81,6 +81,7 @@ async function describeJobs(db: Db, rows: ProcessingJobDoc[]) {
       id: job._id.toHexString(),
       kind: job.kind ?? "video",
       status: job.status,
+      videoId: job.videoFileId.toHexString(),
       organizationId: job.organizationId.toHexString(),
       organization: organization?.name ?? null,
       createdAt: iso(job.createdAt),

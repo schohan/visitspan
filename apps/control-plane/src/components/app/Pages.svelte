@@ -39,7 +39,7 @@
     open("recordings", id);
     await tick();
     if (!results) {
-      document.getElementById("recording-picker")?.focus({ preventScroll: true });
+      document.getElementById("recording-heading")?.focus({ preventScroll: true });
       return;
     }
     const review = document.getElementById("visit-review");

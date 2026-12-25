@@ -150,9 +150,10 @@ export function createOrganization(request: Request): Promise<Response> {
 
 export function getAccess(request: Request, orgId: string): Promise<Response> {
   return withRequest(request, (ctx) =>
-    runTenant(ctx, orgId, "org.view", async (tenant) => {
+    runTenant(ctx, orgId, null, async (tenant) => {
       return json({
-        organization: publicOrganization(tenant.org),
+        // Every role has a workspace, so everyone learns its name and what they may do there.
+        organization: tenant.permissions.has("org.view") ? publicOrganization(tenant.org) : { id: tenant.orgId.toHexString(), name: tenant.org.name },
         permissions: [...tenant.permissions].sort(),
       });
     }),

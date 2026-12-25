@@ -9,26 +9,16 @@
     name: string;
     status: string;
   };
-  type Job = {
-    id: string;
-    status: string;
-    pipelineVersion: string;
-    segmentIndex: number;
-    kind?: string;
-    result: { visitCount: number; eventCount: number } | null;
-    error: string | null;
-  };
   type Video = {
     id: string;
     cameraId: string;
     status: string;
     originalName: string | null;
     durationSeconds: number | null;
-    codec: string | null;
     byteSize: number;
     unsupportedReason: string | null;
     sourceStart: string;
-    jobs: Job[];
+    jobs: { status: string }[];
     directionCount: { status: string; entered: number | null; left: number | null; error: string | null; olderVersion: boolean } | null;
     created?: boolean;
   };
@@ -298,19 +288,6 @@
     return { label: video.status, tone: "neutral" };
   }
 
-  function jobLabel(job: Job): string {
-    const name =
-      job.kind === "normalize" ? "Prepare video"
-      : job.kind === "extract" ? "Extract frames"
-      : job.kind === "correlate" ? "Match visits"
-      : job.kind === "review" ? "Review"
-      : job.kind === "consolidate" || job.segmentIndex < 0 ? "Merge segments"
-      : `Segment ${job.segmentIndex + 1}`;
-    const visits = job.result ? ` · ${job.result.visitCount} visits` : "";
-    const problem = job.error ? ` · ${job.error}` : "";
-    return `${name} ${job.status}${visits}${problem}`;
-  }
-
   function duration(seconds: number | null): string {
     if (seconds === null) return "";
     const rounded = Math.round(seconds);
@@ -432,21 +409,11 @@
                 <button class="ui-link py-2 text-sm" type="button" aria-label={`Delete recording ${name}`} disabled={busy !== ""} onclick={() => remove(video)}>Delete</button>
               {/if}
             </div>
-            {#if video.unsupportedReason || video.directionCount?.error}
-              <p class="recording-details text-sm break-words text-accent">{video.unsupportedReason ?? video.directionCount?.error}</p>
-            {/if}
-            {#if video.jobs.length || video.codec}
-              <details class="recording-details text-sm text-muted">
-                <summary class="ui-link w-fit py-1">Processing details<span class="sr-only"> for {name}</span></summary>
-                <div class="mt-1 grid gap-2 rounded-lg bg-[var(--ui-surface-subtle)] p-3">
-                  {#if video.codec}<p>Codec <span class="font-semibold text-ink">{video.codec}</span></p>{/if}
-                  {#if video.jobs.length}
-                    <ul class="space-y-1 break-words">
-                      {#each video.jobs as job (job.id)}<li>{jobLabel(job)}</li>{/each}
-                    </ul>
-                  {/if}
-                </div>
-              </details>
+            {#if video.status === "unsupported" || video.directionCount?.status === "failed"}
+              <p class="recording-details text-sm break-words text-accent">
+                {video.status === "unsupported" ? "This file could not be read. Export the clip again as MP4 with H.264 video, then upload it."
+                  : "The count did not finish. Try it again. If it fails again, the clip may be damaged: export it once more, or contact us."}
+              </p>
             {/if}
           </li>
         {/each}

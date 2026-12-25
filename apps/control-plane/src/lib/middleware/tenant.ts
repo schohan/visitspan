@@ -230,7 +230,8 @@ export async function requireSuperadmin(ctx: RequestContext): Promise<Actor> {
 export async function runTenant(
   ctx: RequestContext,
   orgIdParam: string,
-  permission: string,
+  /** Null when a role in the organization is enough. */
+  permission: string | null,
   run: (tenant: TenantContext) => Promise<Response>,
 ): Promise<Response> {
   const actor = await requireAuth(ctx);
@@ -241,7 +242,7 @@ export async function runTenant(
   return run({ ...ctx, ...tenant });
 }
 
-export async function authorizeTenant(db: Db, orgIdParam: string, actor: Actor, permission: string) {
+export async function authorizeTenant(db: Db, orgIdParam: string, actor: Actor, permission: string | null) {
   const { org } = await resolveTenantContext(db, orgIdParam, actor);
   const access = await accessIn(db, actor, org._id);
   requirePermission(access, permission);

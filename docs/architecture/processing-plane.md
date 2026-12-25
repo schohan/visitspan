@@ -53,6 +53,8 @@ The handoff is the `processingJobs` document. Its `requestId` is the web request
 
 A claim sets `status: running`, `startedAt`, a new `leaseId` and `leaseUntil`, and adds one to `attempt` and `claims`. The worker renews the lease in the background. It writes results only while its `leaseId` is still on the job, so a worker that was paused or cut off cannot overwrite the worker that replaced it.
 
+A claim also records `worker` (host and process). `diagnosticsStage` is the stage of the current try and `stageTimes.<stage>` is when it began. Both are cleared when the job is claimed, handed back or queued again. Jobs from before December 2026 have no times.
+
 - A worker that crashes stops renewing. After two minutes another worker takes the job.
 - After three starts without finishing, the job fails and its partial results are removed. `claims` counts these. It returns to 0 when a person asks for the recording to be processed again.
 - A superadmin can queue one failed job again at `/app/admin/jobs`. That also returns `claims` to 0. It is refused when a newer run of the same recording exists, because the first run to finish becomes `active`.

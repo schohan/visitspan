@@ -34,9 +34,11 @@ The default upload and reprocessing flow counts anonymous door passages from fix
 
 Each track is anonymous and belongs to a recording run. Counting produces entry and exit totals and seekable passage timestamps. Cross-recording identity matching and visit duration are deferred. Existing line-based run history stays available in diagnostics and visit review. Integrations that still use the earlier workflow can explicitly request `mode: "line-crossing"`.
 
-## Workspace diagnostics
+## Video processing page
 
-Everyone signed in to a recording’s workspace can inspect the original or normalized video, sampled person boxes, confidence, tracks and their decisions, processing stages, and counted passages. Organization membership scopes footage access. A platform administrator can inspect multiple workspaces. Uploading, reprocessing, and editing still use their existing permissions. The selected job version and attempt determine the displayed samples.
+`/app/admin/processing/:id` explains one recording to a superadmin, by the ID of the recording or one of its jobs. `diagnostics.ts` reads what the worker saved, and `explain.ts` turns the worker's messages into plain words. When a worker message changes, change `explain.ts` too.
+
+The page works without a role in the tenant. The footage, its samples and the names of the recording and camera open only when the superadmin has assumed a role with `camera.view` there. Customers never receive this data. They use the footage preview.
 
 ## Accuracy target
 

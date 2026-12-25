@@ -2,15 +2,16 @@ import type { Db, ObjectId } from "mongodb";
 import { HttpError, json } from "@/lib/errors";
 import { reportingWindow, type Range } from "@/lib/features/reporting-assistant/time";
 import { VideoCollections } from "@/lib/features/video-processing/collections";
-import { findRecording, workspaceResponse, type DiagnosticFrame } from "@/lib/features/video-processing/diagnostics";
+import type { DiagnosticFrame } from "@/lib/features/video-processing/diagnostics";
 import type { ProcessingJobDoc } from "@/lib/features/video-processing/processing-job/jobs";
 import { streamRecording } from "@/lib/features/video-processing/video-file/stream";
 import type { VideoFileDoc } from "@/lib/features/video-processing/video-file/register";
-import { runTenant, withRequest } from "@/lib/middleware/tenant";
+import { accessIn, requireAuth, requirePermission, resolveTenantContext, runTenant, withRequest, type RequestContext } from "@/lib/middleware/tenant";
 import { openGaps } from "@/lib/modules/premises/coverage";
 import { PremisesCollections, type CameraDoc, type LocationDoc } from "@/lib/modules/premises/documents";
 import { optionalQueryId } from "@/lib/modules/premises/shared";
 import { DOOR_ROLES } from "@/lib/modules/premises/traffic";
+import { requireObjectId } from "@/lib/validate";
 
 // Footage as a manager sees it: recordings, entries, exits and outlines of people. Track numbers, confidence,
 // models and processing stages stay in diagnostics.ts.
@@ -24,10 +25,10 @@ const NEAR = 1.5;
 const SHORT_GAP = 60_000;
 
 type Direction = "entry" | "exit";
-type Listed = Pick<VideoFileDoc, "_id" | "cameraId" | "sourceStart" | "sourceEnd" | "durationSeconds" | "width" | "height" | "normalizedKey"> & { status?: string | null };
+type Listed = Pick<VideoFileDoc, "_id" | "cameraId" | "originalName" | "sourceStart" | "sourceEnd" | "durationSeconds" | "width" | "height" | "normalizedKey"> & { status?: string | null };
 type JobState = Pick<ProcessingJobDoc, "videoFileId" | "kind" | "status" | "result">;
 export type PreviewRecording = {
-  id: string; cameraId: string; camera: string; start: string; end: string; duration: number;
+  id: string; name: string | null; cameraId: string; camera: string; start: string; end: string; duration: number;
   width: number | null; height: number | null;
   /** Changes when a playable copy of the file is ready, so the browser loads it again. */
   copy: 0 | 1;
@@ -52,16 +53,19 @@ function privately(response: Response): Response {
   return response;
 }
 
-/** The recordings of a period at one location, oldest first, and what stands in the way of a full count. */
+/** The recordings of a period at one location, or of the day of one recording. Oldest first, and what stands in the way of a full count. */
 export function previewList(request: Request, orgId: string): Promise<Response> {
   return withRequest(request, (ctx) => runTenant(ctx, orgId, "camera.view", async ({ db, orgId: organizationId }) => {
     const url = new URL(request.url);
-    const locationId = optionalQueryId(url, "locationId");
+    const videoId = url.searchParams.get("videoId");
+    const recording = videoId ? await findRecording(ctx, orgId, videoId) : null;
+    const locationId = recording?.locationId ?? optionalQueryId(url, "locationId");
     if (!locationId) throw new HttpError(400, "locationId is required", "VALIDATION_ERROR");
     const location = await db.collection<LocationDoc>(PremisesCollections.locations).findOne({ _id: locationId, organizationId });
     if (!location) throw new HttpError(404, "Location not found", "LOCATION_NOT_FOUND");
     const now = new Date();
-    const window = reportingWindow(url.searchParams.get("period") ?? "today", location.timezone, now);
+    const day = recording?.sourceStart.toLocaleDateString("en-CA", { timeZone: location.timezone });
+    const window = reportingWindow(day ?? url.searchParams.get("period") ?? "today", location.timezone, now);
     if (!window) throw new HttpError(400, "Use a day or a range of up to one year", "INVALID_PERIOD");
     const cameraId = optionalQueryId(url, "cameraId");
     const { from, until } = window;
@@ -71,7 +75,7 @@ export function previewList(request: Request, orgId: string): Promise<Response> 
     const [cameras, stored, spans, unsupported, newest] = await Promise.all([
       db.collection<CameraDoc>(PremisesCollections.cameras).find({ organizationId, locationId }, LIMIT).sort({ _id: 1 }).toArray(),
       files.find({ ...scope, status: { $in: ["ready", null] }, sourceStart: { $lt: until }, sourceEnd: { $gt: from } }, {
-        projection: { cameraId: 1, sourceStart: 1, sourceEnd: 1, durationSeconds: 1, width: 1, height: 1, normalizedKey: 1 }, ...LIMIT,
+        projection: { cameraId: 1, originalName: 1, sourceStart: 1, sourceEnd: 1, durationSeconds: 1, width: 1, height: 1, normalizedKey: 1 }, ...LIMIT,
       }).sort({ sourceStart: -1, _id: -1 }).limit(MAX_RECORDINGS + 1).toArray(),
       // Expired footage was recorded too, so it is not a gap.
       files.find({ ...scope, status: { $in: ["ready", "deleted", null] }, sourceStart: { $lt: until }, sourceEnd: { $gt: from } }, {
@@ -87,6 +91,7 @@ export function previewList(request: Request, orgId: string): Promise<Response> 
     const names = new Map(cameras.map((camera) => [camera._id.toHexString(), camera.name]));
     const recordings = shown.map((file): PreviewRecording => ({
       id: file._id.toHexString(),
+      name: file.originalName ?? null,
       cameraId: file.cameraId.toHexString(),
       camera: names.get(file.cameraId.toHexString()) ?? "Camera",
       start: file.sourceStart.toISOString(),
@@ -181,5 +186,21 @@ export function previewRecording(request: Request, orgId: string, videoId: strin
 
 /** A player asks for many small ranges, so this does not count towards the request limit. */
 export function previewMedia(request: Request, orgId: string, videoId: string): Promise<Response> {
-  return workspaceResponse(request, orgId, "camera.view", async (ctx) => streamRecording(request, await findRecording(ctx, orgId, videoId)));
+  return withRequest(request, async (ctx) => {
+    const actor = await requireAuth(ctx);
+    if (actor.type !== "user") throw new HttpError(403, "Workspace session required", "INSUFFICIENT_PERMISSION");
+    const { org } = await resolveTenantContext(ctx.db, orgId, actor);
+    requirePermission(await accessIn(ctx.db, actor, org._id), "camera.view");
+    return privately(await streamRecording(request, await findRecording(ctx, orgId, videoId)));
+  });
+}
+
+async function findRecording(ctx: Pick<RequestContext, "db">, orgId: string, videoId: string): Promise<VideoFileDoc> {
+  const file = await ctx.db.collection<VideoFileDoc>(VideoCollections.files).findOne({
+    _id: requireObjectId(videoId, "INVALID_VIDEO_ID"),
+    organizationId: requireObjectId(orgId, "INVALID_ORG_ID"),
+    status: { $ne: "deleted" },
+  });
+  if (!file) throw new HttpError(404, "Recording not found", "VIDEO_NOT_FOUND");
+  return file;
 }

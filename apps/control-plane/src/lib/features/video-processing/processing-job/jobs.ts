@@ -31,6 +31,10 @@ export type ProcessingJobDoc = {
   leaseId?: string;
   leaseUntil?: Date;
   diagnosticsStage?: "prepare" | "detect" | "track" | "direction";
+  /** When each stage of the last try began. */
+  stageTimes?: Partial<Record<NonNullable<ProcessingJobDoc["diagnosticsStage"]>, Date>>;
+  /** The host and process that ran the last try. */
+  worker?: string;
   error: string | null;
   detectorName: string | null;
   detectorVersion: string | null;
@@ -279,7 +283,7 @@ export async function requeueFailedJob(db: Db, job: Pick<ProcessingJobDoc, "_id"
     { _id: job._id, organizationId: job.organizationId, status: "failed" },
     {
       $set: { status: "queued", error: null, startedAt: null, completedAt: null, result: null, claims: 0, ...(requestId ? { requestId } : {}) },
-      $unset: { diagnosticsStage: "" },
+      $unset: { diagnosticsStage: "", stageTimes: "" },
     },
     { returnDocument: "after" },
   );

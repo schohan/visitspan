@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { call, messageOf, startOfDay } from "@/lib/client";
+  import { logLevels as levels, logServices as services } from "./labels";
 
   type Line = {
     at: string; service: string; level: string; message: string; call: string; status: number | null; ms: number | null;
@@ -10,8 +11,6 @@
   type Page = { items: Line[]; nextCursor: string | null; searchedTo: string | null };
 
   const none = { request: "", tenant: "", person: "", level: "", service: "", from: "", to: "" };
-  const services: Record<string, string> = { web: "Web app", worker: "Video worker", reporting: "WhatsApp replies" };
-  const levels: Record<string, string> = { error: "Error", critical: "Error", warning: "Warning" };
 
   let filters = $state({ ...none });
   /** The filters behind the list on screen, so Show more continues the same search. */

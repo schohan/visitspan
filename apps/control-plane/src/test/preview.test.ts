@@ -102,4 +102,17 @@ describe("footage preview", () => {
     expect((await list(p)).status).toBe(403);
     expect((await open(p, id)).status).toBe(403);
   });
+
+  it("lists the recordings of one recording's day, for its own page", async () => {
+    const p = await property();
+    const door = await p.door();
+    const [first, second] = [await p.counted(door, at("08:00"), at("09:00"), []), await p.counted(door, at("10:00"), at("11:00"), [["10:30", "exit"]])];
+    await p.counted(door, at("08:00", "2026-10-11"), at("09:00", "2026-10-11"), []);
+    await p.db.collection(VideoCollections.files).updateOne({ _id: second }, { $set: { originalName: "door.mp4" } });
+    const day = (id: ObjectId, cookie = p.cookie) => previewList(jsonRequest(`${p.base}/preview?videoId=${id}`, cookie, "GET"), p.orgId);
+    const body = await (await day(second)).json();
+    expect(body.recordings.map((item: { id: string }) => item.id)).toEqual([first, second].map(String));
+    expect(body.recordings[1]).toMatchObject({ name: "door.mp4", exits: 1 });
+    expect((await day(new ObjectId())).status).toBe(404);
+  });
 });

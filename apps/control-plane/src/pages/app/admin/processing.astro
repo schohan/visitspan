@@ -1,3 +1,14 @@
 ---
-return Astro.redirect(`/app${Astro.url.search}`);
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import Processing from "../../../components/admin/Processing.svelte";
+import { openAdminPage } from "@/lib/modules/admin/page";
+
+// Older links to a recording in a workspace came here.
+if (Astro.url.searchParams.has("org") || Astro.url.searchParams.has("video")) return Astro.redirect(`/app${Astro.url.search}`);
+const allowed = await openAdminPage(Astro);
+if (allowed instanceof Response) return allowed;
 ---
+
+<AdminLayout title="Video processing" help="admin-processing" allowed={allowed}>
+  <Processing client:load id="" />
+</AdminLayout>

@@ -8,7 +8,7 @@ import { ObjectId } from "mongodb";
 import { describe, expect, it } from "vitest";
 import { getMongoDb } from "@/lib/db-config";
 import { VideoCollections } from "@/lib/features/video-processing/collections";
-import { diagnosticMedia, diagnosticRecordings, diagnosticRun, diagnosticSamples } from "@/lib/features/video-processing/diagnostics";
+import { getProcessing, processingMedia, processingSamples } from "@/lib/modules/admin/processing";
 import { createCamera } from "@/lib/modules/premises/cameras";
 import { createLocation } from "@/lib/modules/premises/locations";
 import { listVideos, processVideo, reprocessVideo, uploadVideos } from "@/lib/modules/premises/videos";
@@ -66,9 +66,11 @@ describe("recordings", () => {
       { originalName: "third.mp4", sourceStart: thirdModified },
       { originalName: "fourth.mov", sourceStart: "2026-03-01T13:30:00.000Z" },
     ]);
+    const saved = await (await getMongoDb()).collection(VideoCollections.files).find({ cameraId: new ObjectId(cameraId) }).sort({ _id: 1 }).toArray();
+    expect(saved.map((file) => file.startFrom)).toEqual(["modified", "video", "modified", "video"]);
   });
 
-  it("queues door counting without a line and shows workspace members the diagnostics", async () => {
+  it("queues door counting without a line and shows a superadmin the diagnostics", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "visitspan-upload-"));
     const clip = path.join(directory, "door.mp4");
     await makeClip(clip, 2, ["creation_time=2026-02-28T15:00:00.000Z"]);
@@ -178,29 +180,22 @@ describe("recordings", () => {
     expect(queued.video.jobs.length).toBeGreaterThan(0);
     expect(queued.video.jobs.every((job: { status: string }) => job.status === "queued" || job.status === "blocked")).toBe(true);
 
-    const route = `http://localhost/api/orgs/${org.orgId}/processing/${videoId}`;
+    const route = `http://localhost/api/admin/processing/${videoId}`;
     const admin = await actingCookie(org.orgId, "org_admin");
-    expect((await diagnosticMedia(jsonRequest(route, "", "GET"), org.orgId, videoId)).status).toBe(401);
-    const outsider = await freshOrg("another-region");
-    expect((await diagnosticMedia(jsonRequest(route, outsider.cookie, "GET"), org.orgId, videoId)).status).toBe(403);
-    const memberRole = await db.collection("roles").findOne({ name: "org_member" });
-    expect(memberRole).toBeTruthy();
-    await db.collection("memberships").updateOne(
-      { organizationId: new ObjectId(org.orgId), teamId: null },
-      { $set: { roleId: memberRole?._id } },
-    );
+    expect((await processingMedia(jsonRequest(route, "", "GET"), videoId)).status).toBe(401);
+    expect((await processingMedia(jsonRequest(route, org.cookie, "GET"), videoId)).status).toBe(403);
     const checkout = fileURLToPath(new URL("../../../../", import.meta.url));
     await db.collection(VideoCollections.files).updateOne(
       { _id: new ObjectId(videoId) },
       { $set: { storageKey: path.relative(checkout, clip) } },
     );
-    const media = await diagnosticMedia(jsonRequest(route, org.cookie, "GET", undefined, { range: "bytes=8-23" }), org.orgId, videoId);
+    const media = await processingMedia(jsonRequest(route, admin, "GET", undefined, { range: "bytes=8-23" }), videoId);
     expect(media.status).toBe(206);
     expect(media.headers.get("cache-control")).toBe("private, no-store");
     expect(Buffer.from(await media.arrayBuffer())).toEqual(bytes.subarray(8, 24));
     const countJob = await counts.findOne(countFilter);
     const wrongJob = `${route}/samples?job=${countJob?._id}`;
-    expect((await diagnosticSamples(jsonRequest(wrongJob, admin, "GET"), org.orgId, videoId)).status).toBe(404);
+    expect((await processingSamples(jsonRequest(wrongJob, admin, "GET"), videoId)).status).toBe(404);
 
     await db.collection(VideoCollections.jobs).updateMany(
       { videoFileId: new ObjectId(videoId) },
@@ -215,7 +210,7 @@ describe("recordings", () => {
     const rerun = await again.json();
     expect(rerun.video.jobs.some((job: { pipelineVersion: string; status: string }) => job.pipelineVersion.startsWith("manual-") && job.status === "queued")).toBe(true);
 
-    const legacyOnly = await diagnosticRun(jsonRequest(route, org.cookie, "GET"), org.orgId, videoId);
+    const legacyOnly = await getProcessing(jsonRequest(route, admin, "GET"), videoId);
     expect((await legacyOnly.json()).defaultVersion).toMatch(/^manual-/);
     const countResult = { frameCount: 2, trackCount: 3, crossingCount: 202, enteredCount: 200, leftCount: 2 };
     const diagnosticCount = await counts.insertOne({
@@ -226,7 +221,7 @@ describe("recordings", () => {
       diagnosticsStage: "direction",
       attempt: 2,
     });
-    const withCount = await diagnosticRun(jsonRequest(route, org.cookie, "GET"), org.orgId, videoId);
+    const withCount = await getProcessing(jsonRequest(route, admin, "GET"), videoId);
     const diagnostics = await withCount.json();
     expect(diagnostics.jobs[0].version).toMatch(/^manual-/);
     expect(diagnostics.defaultVersion).toBe("door-camera-v3");
@@ -244,7 +239,7 @@ describe("recordings", () => {
       { ...frameScope, attempt: 2, sequence: 0, time: 0, boxes: [box, box], tracks: assigned },
       { ...frameScope, attempt: 2, sequence: 1, time: 0.125, boxes: [box], tracks: assigned },
     ]);
-    const withFrames = await diagnosticRun(jsonRequest(route, org.cookie, "GET"), org.orgId, videoId);
+    const withFrames = await getProcessing(jsonRequest(route, admin, "GET"), videoId);
     expect(await withFrames.json()).toMatchObject({ peakVisible: 2, passageCounts: { unique: null } });
 
     const start = Date.parse("2026-03-01T15:00:00.000Z");
@@ -256,7 +251,7 @@ describe("recordings", () => {
       direction: index < 200 ? "entry" : "exit",
       sourceTimestamp: new Date(start + (index + 1) * 10),
     })));
-    const timestamped = await diagnosticRun(jsonRequest(route, org.cookie, "GET"), org.orgId, videoId);
+    const timestamped = await getProcessing(jsonRequest(route, admin, "GET"), videoId);
     const completed = await timestamped.json();
     expect(completed.version).toBe("door-camera-v3");
     expect(completed.recording).toMatchObject({
@@ -282,29 +277,11 @@ describe("recordings", () => {
       ...legacyScope, trackKey: "t1", direction: "entry", sourceTimestamp: new Date(start + 1000),
     });
     const legacyRoute = `${route}?version=${encodeURIComponent(legacyJob.pipelineVersion)}`;
-    const legacy = await diagnosticRun(jsonRequest(legacyRoute, org.cookie, "GET"), org.orgId, videoId);
+    const legacy = await getProcessing(jsonRequest(legacyRoute, admin, "GET"), videoId);
     expect((await legacy.json()).crossings[0]).toMatchObject({
       track: "t1", time: 1,
       trackTiming: { firstSeen: "2026-03-01T15:00:00.250Z", lastSeen: "2026-03-01T15:00:01.750Z" },
     });
-
-    const teamRole = await db.collection("roles").findOne({ name: "team_member" });
-    const team = await db.collection("teams").findOne({ organizationId: new ObjectId(org.orgId) });
-    expect(teamRole).toBeTruthy();
-    expect(team).toBeTruthy();
-    await db.collection("memberships").updateOne(
-      { organizationId: new ObjectId(org.orgId), teamId: null },
-      { $set: { roleId: teamRole?._id, teamId: team?._id } },
-    );
-    const listRoute = `http://localhost/api/orgs/${org.orgId}/processing?limit=1`;
-    const teamList = await diagnosticRecordings(jsonRequest(listRoute, org.cookie, "GET"), org.orgId);
-    expect(teamList.status).toBe(200);
-    // A team member has no camera.view: they learn the organization's name, and nothing about its recordings.
-    expect(await teamList.json()).toEqual({ organization: { id: org.orgId, name: expect.any(String) }, items: [], nextCursor: null });
-    for (const watch of [diagnosticMedia, diagnosticRun, diagnosticSamples]) {
-      expect((await watch(jsonRequest(route, org.cookie, "GET"), org.orgId, videoId)).status).toBe(403);
-    }
-    expect((await diagnosticRecordings(jsonRequest(listRoute, outsider.cookie, "GET"), org.orgId)).status).toBe(403);
   });
 });
 

@@ -12,7 +12,7 @@ Two apps share that database. [The control plane](apps/control-plane/) is the As
 - [Deploy to a server](#deploy-to-a-server)
 - [Production entry points](#production-entry-points)
 - [Install the detector and process a recording](#install-the-detector-and-process-a-recording)
-- [Processing diagnostics](#processing-diagnostics)
+- [Video processing](#video-processing)
 - [Door-count accuracy](#door-count-accuracy)
 - [Public site and plans](#public-site-and-plans)
 - [Reporting chat](#reporting-chat)
@@ -123,9 +123,11 @@ In **Recordings**, select a camera, choose a video, and click **Upload and count
 
 Use a fixed door camera facing the walking path. The worker follows anonymous people. It counts an entry when someone approaches and disappears at the bottom or a lower side of the image. It counts an exit when someone appears there and moves away. Include a little footage before and after each passage. The default upload and reprocessing flow works with a single camera and starts counting automatically.
 
-## Processing diagnostics
+## Video processing
 
-Open **Processing diagnostics** from the workspace, or choose **Diagnostics** beside a recording. Every signed-in workspace member can watch its recordings and inspect sampled boxes, confidence, anonymous track IDs, movement trails, stage results, and seekable passage times. Runs from the earlier line-based workflow remain available for inspection. Use **Update count** in Recordings to run the current classifier on older counts.
+A superadmin opens **Video processing** from **Jobs**, or at `/app/admin/processing` with the ID of a recording or job. The page explains where a recording stopped and what to do, and shows its stages, input, settings, checks, uncounted people and log lines. **Count again** adds a run, and two runs can be compared.
+
+The footage, with sampled boxes, confidence, track IDs and movement trails, needs an assumed role in the tenant. **Open footage** assumes the Viewer role and records the reason. Customers see the footage, entries and exits on the Dashboard and under **Review recording**, without processing details.
 
 ## Door-count accuracy
 

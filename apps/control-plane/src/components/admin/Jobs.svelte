@@ -1,21 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Badge from "../ui/Badge.svelte";
+  import { jobKinds as kinds, jobStatuses as statuses } from "./labels";
   import { call, messageOf } from "@/lib/client";
 
   type Job = {
-    id: string; kind: string; status: string; organizationId: string; organization: string | null;
+    id: string; kind: string; status: string; videoId: string; organizationId: string; organization: string | null;
     createdAt: string; startedAt: string | null; completedAt: string | null; starts: number;
     error: string | null; canRetry: boolean; note: string;
   };
   type Page = { items: Job[]; nextCursor: string | null };
 
   const none = { tenant: "", status: "" };
-  const statuses: Record<string, string> = { queued: "Waiting", running: "Running", completed: "Finished", failed: "Failed", blocked: "Waiting for an earlier step" };
-  const kinds: Record<string, string> = {
-    "direction-count": "Count entries and exits", normalize: "Prepare the video", extract: "Take out frames", video: "Find people",
-    consolidate: "Join the parts", correlate: "Match visits", review: "Look for doubts", enroll: "Enroll a person",
-  };
 
   let filters = $state({ ...none });
   /** The filters behind the list on screen, so Show older continues the same search. */
@@ -130,6 +126,7 @@
             <p class="break-all text-muted">Job {item.id}</p>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
               {#if item.canRetry}<button class="ui-button" type="button" disabled={retrying !== ""} onclick={() => retry(item.id)}>{retrying === item.id ? "Trying…" : "Try again"}</button>{/if}
+              <a class="ui-link" href={`/app/admin/processing/${item.videoId}`}>Video processing</a>
               <a class="ui-link" href={`/app/admin/logs#${new URLSearchParams({ request: item.id })}`}>Logs of this job</a>
               {#if item.organization}<a class="ui-link" href={`/app/admin/tenants/${item.organizationId}`}>Open {item.organization}</a>{/if}
             </div>
