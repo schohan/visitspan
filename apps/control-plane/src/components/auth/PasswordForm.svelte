@@ -40,25 +40,26 @@
   }
 </script>
 
-<form class="mx-auto grid max-w-md gap-4 px-6 py-10" onsubmit={submit}>
-  <h2 class="text-3xl">{mode === "change" ? "Change password" : "Reset password"}</h2>
+<form class={["grid gap-5", mode === "change" && "mx-auto max-w-md px-6 py-10"]} onsubmit={submit}>
+  <svelte:element this={mode === "change" ? "h2" : "h1"} class="text-3xl">{mode === "change" ? "Change password" : "Reset password"}</svelte:element>
+  {#if mode === "request" && !message}<p class="text-muted">Enter your email address and we’ll send you a link.</p>{/if}
   {#if message}<p role="status">{message}</p>{/if}
   {#if !message || mode === "change"}
     {#if mode === "request"}
-      <label class="grid gap-1">Email<input type="email" class="ui-field" autocomplete="email" bind:value={email} required /></label>
+      <label class="grid gap-1.5 text-sm font-semibold">Email<input type="email" class="ui-field" autocomplete="email" bind:value={email} required /></label>
     {:else}
       {#if mode === "change"}
-        <label class="grid gap-1">Current password<input type="password" class="ui-field" autocomplete="current-password" bind:value={currentPassword} required /></label>
+        <label class="grid gap-1.5 text-sm font-semibold">Current password<input type="password" class="ui-field" autocomplete="current-password" bind:value={currentPassword} required /></label>
         <p class="text-sm text-muted">Changing your password signs you out on other devices.</p>
       {/if}
-      <label class="grid gap-1">New password<input type="password" minlength="8" class="ui-field" autocomplete="new-password" bind:value={newPassword} required /></label>
-      <label class="grid gap-1">Confirm password<input type="password" minlength="8" class="ui-field" autocomplete="new-password" bind:value={confirm} required /></label>
+      <label class="grid gap-1.5 text-sm font-semibold">New password<input type="password" minlength="8" class="ui-field" autocomplete="new-password" bind:value={newPassword} required /></label>
+      <label class="grid gap-1.5 text-sm font-semibold">Confirm password<input type="password" minlength="8" class="ui-field" autocomplete="new-password" bind:value={confirm} required /></label>
     {/if}
     <button class="ui-button ui-button--primary" disabled={busy}>{mode === "request" ? "Send reset link" : "Update password"}</button>
   {/if}
-  {#if error}<p role="alert">{error}</p>{/if}
+  {#if error}<p class="text-sm text-accent" role="alert">{error}</p>{/if}
   {#if mode === "reset" && error}<a class="ui-link" href="/recover">Request a new link</a>{/if}
   {#if mode !== "change"}
-    <a href="/login" class="ui-link">Return to sign in</a>
+    <a href="/login" class="ui-link w-fit text-sm">Return to sign in</a>
   {/if}
 </form>

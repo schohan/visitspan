@@ -25,8 +25,8 @@ const channels = content
   {
     content ? (
       <section class="mx-auto max-w-4xl px-6 pt-10 pb-24">
-        <h1 class="ui-page-title text-4xl text-ink">Contact us</h1>
-        <p class="mt-4 max-w-2xl text-lg text-stone-700">{channels.length ? "Choose the address for your question." : "Email support is not configured yet."} <a class="ui-link" href="/help">Browse setup and troubleshooting guides</a></p>
+        <h1 class="text-3xl sm:text-4xl text-ink">Contact us</h1>
+        <p class="mt-4 max-w-2xl text-lg text-muted">{channels.length ? "Choose the address for your question." : "Email support is not configured yet."} <a class="ui-link" href="/help">Browse setup and troubleshooting guides</a></p>
         <ul class="mt-10 grid gap-5 sm:grid-cols-3">
           {channels.map((channel) => (
             <li class="ui-panel grid content-start gap-2 p-6">

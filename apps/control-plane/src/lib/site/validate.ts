@@ -110,6 +110,7 @@ export function parseSiteConfig(input: unknown): { value: SiteConfig | null; iss
   const brand = r.obj(root.brand, "brand");
   const contact = r.obj(root.contact, "contact");
   const hero = r.obj(root.hero, "hero");
+  const places = r.obj(root.places ?? { title: "Places", intro: "Places", items: [] }, "places");
   const how = r.obj(root.howItWorks, "howItWorks");
   const features = r.obj(root.features, "features");
   const privacy = r.obj(root.privacy, "privacy");
@@ -135,6 +136,16 @@ export function parseSiteConfig(input: unknown): { value: SiteConfig | null; iss
       primaryCta: r.cta(hero.primaryCta, "hero.primaryCta"),
       secondaryCta: r.cta(hero.secondaryCta, "hero.secondaryCta"),
       highlights: r.strings(hero.highlights, "hero.highlights", 0),
+    },
+    places: {
+      title: r.str(places.title, "places.title", 120),
+      intro: r.str(places.intro, "places.intro"),
+      items: r.list(places.items, "places.items", (item, path) => {
+        const row = r.obj(item, path);
+        const id = r.str(row.id, `${path}.id`, 40);
+        if (id && !ID_PATTERN.test(id)) r.fail(`${path}.id`, "must be lowercase letters, digits, and dashes");
+        return { id, title: r.str(row.title, `${path}.title`, 100), body: r.str(row.body, `${path}.body`) };
+      }, 0),
     },
     howItWorks: {
       title: r.str(how.title, "howItWorks.title", 120),

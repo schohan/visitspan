@@ -1,0 +1,75 @@
+---
+import NumberCard from "../components/ui/NumberCard.svelte";
+
+// The Dashboard as the app shows it, with made-up numbers and a drawn doorway.
+const hours = [
+  { label: "9 AM", entries: 24, exits: 4 },
+  { label: "10 AM", entries: 38, exits: 18 },
+  { label: "11 AM", entries: 52, exits: 35 },
+  { label: "12 PM", entries: 61, exits: 49 },
+  { label: "1 PM", entries: 50, exits: 52 },
+  { label: "2 PM", entries: 43, exits: 45 },
+];
+const entries = hours.reduce((sum, hour) => sum + hour.entries, 0);
+const exits = hours.reduce((sum, hour) => sum + hour.exits, 0);
+const capacity = 200;
+const top = Math.max(...hours.flatMap((hour) => [hour.entries, hour.exits]));
+const marks = [{ at: 9, entry: true }, { at: 21, entry: true }, { at: 34, entry: false }, { at: 52, entry: true }, { at: 63, entry: false }, { at: 82, entry: true }];
+---
+
+<figure
+  class="ui-panel min-w-0 overflow-hidden shadow-lg"
+  role="img"
+  aria-label={`Example of the Dashboard with sample data: ${entries} people entered, ${exits} exited and ${entries - exits} are inside. Above the numbers, footage of a doorway outlines one person entering and one leaving.`}
+>
+  <div aria-hidden="true">
+    <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3 text-sm">
+      <span class="font-semibold">Main entrance · today</span>
+      <span class="shrink-0 rounded-full bg-[var(--ui-accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-accent">Sample data</span>
+    </div>
+    <svg class="block w-full" viewBox="0 0 640 300">
+      <rect width="640" height="300" fill="#d9d2c7" />
+      <path d="M0 236h640v64H0z" fill="#b9afa1" />
+      <path d="M176 236h288l60 64H116z" fill="#cdc4b6" />
+      <path d="M176 36h288v200H176z" fill="#eef3f4" />
+      <path d="M176 176h288v60H176z" fill="#dfe6e2" />
+      <path d="M190 36v200M320 36v26M450 36v200M176 62h288" stroke="#8d8478" stroke-width="5" fill="none" />
+      <path d="M170 30h300v206" stroke="#6f675d" stroke-width="9" fill="none" /><path d="M170 26v210" stroke="#6f675d" stroke-width="9" />
+      <path d="M58 236v-44h52v44M532 236v-44h52v44" fill="#8d8478" />
+      <path d="M84 192c-22-14-26-40-20-56 14 8 20 22 20 34 0-18 8-36 24-44 6 24-4 54-24 66zM558 192c-22-14-26-40-20-56 14 8 20 22 20 34 0-18 8-36 24-44 6 24-4 54-24 66z" fill="#6f8168" />
+      <g fill="#4a5a68"><circle cx="258" cy="106" r="15" /><path d="M234 190v-38a24 24 0 0 1 48 0v38h-8l-3 62h-11l-2-52-2 52h-11l-3-62z" /></g>
+      <g fill="#7a5a48"><circle cx="392" cy="92" r="13" /><path d="M371 164v-33a21 21 0 0 1 42 0v33h-7l-3 54h-9l-2-45-2 45h-9l-3-54z" /></g>
+      <g fill="none" stroke-width="3"><rect x="224" y="82" width="68" height="178" rx="3" stroke="#fff" /><rect x="362" y="70" width="60" height="156" rx="3" stroke="#fff" /></g>
+      <g font-size="14" font-weight="600" fill="#fff" font-family="var(--font-sans)">
+        <rect x="224" y="56" width="64" height="23" rx="3" fill="var(--ui-entry)" /><path d="M233 72l5-9 5 9z" /><text x="248" y="72">Entry</text>
+        <rect x="362" y="44" width="54" height="23" rx="3" fill="#a34f24" /><path d="M371 51l5 9 5-9z" /><text x="386" y="60">Exit</text>
+        <rect x="14" y="14" width="150" height="25" rx="4" fill="#211d19" opacity=".85" /><text x="24" y="31" font-size="13">Recorded 12:04 PM</text>
+      </g>
+    </svg>
+    <div class="relative mx-4 h-9 border-b border-line">
+      {marks.map(({ at, entry }) => (
+        <svg class="absolute top-3 size-3" style={`left:${at}%`} viewBox="0 0 10 10"><path d={entry ? "M5 0l5 9H0z" : "M0 1h10L5 10z"} fill={entry ? "var(--ui-entry)" : "var(--ui-exit)"} /></svg>
+      ))}
+    </div>
+    <dl class="grid grid-cols-3 gap-2 p-4 sm:gap-3">
+      <NumberCard label="Entered" value={entries} />
+      <NumberCard label="Exited" value={exits} />
+      <NumberCard label="People inside" value={entries - exits} note={`${Math.round(((entries - exits) / capacity) * 100)}% full`} />
+    </dl>
+    <div class="px-4 pb-4">
+      <div class="flex h-24 items-end gap-2 border-b border-line">
+        {hours.map((hour) => (
+          <div class="flex h-full flex-1 items-end justify-center gap-0.5">
+            <span class="w-1/3 max-w-5 rounded-t bg-[var(--ui-entry)]" style={`height:${(hour.entries / top) * 100}%`}></span>
+            <span class="w-1/3 max-w-5 rounded-t bg-[var(--ui-exit)]" style={`height:${(hour.exits / top) * 100}%`}></span>
+          </div>
+        ))}
+      </div>
+      <div class="mt-1 flex gap-2 text-center text-xs text-muted">{hours.map((hour) => <span class="flex-1">{hour.label}</span>)}</div>
+      <p class="mt-3 flex gap-5 text-xs text-muted">
+        <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-[var(--ui-entry)]"></span>Entered</span>
+        <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-[var(--ui-exit)]"></span>Exited</span>
+      </p>
+    </div>
+  </div>
+</figure>

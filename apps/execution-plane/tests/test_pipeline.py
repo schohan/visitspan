@@ -258,9 +258,15 @@ def test_worker_counts_a_recording_without_a_camera_boundary(
             "segmentIndex": 0,
             "kind": "direction-count",
             "samplingFps": 8,
+            "snapshot": {"identityEnabled": True},
             "status": "queued",
         }
     )
+
+    def no_faces(_job):
+        raise AssertionError("Counting must never look for faces.")
+
+    monkeypatch.setattr("visitspan_processing.pipeline.run.run_face_stage", no_faces)
 
     def count(path, start, sampling_fps, _weights, *, on_sample, on_tracking, on_classified):
         assert Path(path) == clip

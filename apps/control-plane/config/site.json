@@ -1,164 +1,194 @@
 {
   "brand": {
     "name": "Visitspan",
-    "tagline": "Visitor traffic insights for hotels",
-    "description": "Visitspan turns the CCTV recordings you already have into entry and exit counts, visit durations, and occupancy reports."
+    "tagline": "People counting from your camera recordings",
+    "description": "Visitspan counts the people who come in and go out, from the camera recordings you already have, and shows the footage behind every number."
   },
   "contact": {
     "email": "hello@visitspan.com",
     "salesEmail": "sales@visitspan.com"
   },
   "hero": {
-    "eyebrow": "Hotel entrance analytics",
-    "headline": "See when your hotel lobby gets busy.",
-    "subheadline": "Upload recordings from your existing cameras to estimate entries and exits. See peak hours and plan front desk coverage around them.",
+    "eyebrow": "For buildings and buses",
+    "headline": "Know how many people come through your doors.",
+    "subheadline": "Visitspan counts entries and exits from the camera recordings you already have. Pick any hour and watch the footage behind its number.",
     "primaryCta": {
       "label": "Create account",
       "href": "/signup"
     },
     "secondaryCta": {
-      "label": "See setup guide",
+      "label": "Read the setup guide",
       "href": "/help"
     },
     "highlights": [
-      "Upload exported MP4 or MOV files",
-      "Anonymous counting by default",
-      "No live stream required"
+      "Works with MP4 and MOV files from your recorder",
+      "People are counted, not identified",
+      "No live stream to set up"
+    ]
+  },
+  "places": {
+    "title": "One count, for the place you run",
+    "intro": "Choose the type of place when you add it. A bus and a building then show their own words.",
+    "items": [
+      {
+        "id": "hotel",
+        "title": "Hotels",
+        "body": "See which hours the entrance is busiest, and plan the front desk around them."
+      },
+      {
+        "id": "warehouse",
+        "title": "Warehouses",
+        "body": "See when people arrive and leave, and estimate how many are inside when every door has a camera."
+      },
+      {
+        "id": "mall",
+        "title": "Malls",
+        "body": "Compare your locations with each other and with the week before, in one table."
+      },
+      {
+        "id": "bus",
+        "title": "Buses",
+        "body": "See how many people boarded, got off and are on board. Counts are for the whole vehicle, not for each stop."
+      }
     ]
   },
   "howItWorks": {
-    "title": "From recording to answer in four steps",
+    "title": "From recording to number",
     "steps": [
       {
-        "title": "Add your hotel",
-        "body": "Create a workspace, add your property as a location and register a lobby camera."
+        "title": "Add your location",
+        "body": "Name the building or bus, and add the camera that watches its door."
       },
       {
-        "title": "Export a short clip",
-        "body": "Export an MP4 or MOV recording from a fixed entrance camera on your DVR or NVR."
+        "title": "Export a recording",
+        "body": "Save a short MP4 or MOV clip from your recorder. The camera must stay still and show the whole doorway."
       },
       {
-        "title": "Upload and count",
-        "body": "Choose the matching camera in Recordings and confirm the start time."
+        "title": "Upload it",
+        "body": "Choose the camera and check the start time. Counting starts by itself."
       },
       {
-        "title": "Review the results",
-        "body": "Check estimated entries and exits against the footage before analyzing a longer period."
+        "title": "Compare it with the clip",
+        "body": "Watch the marked entries and exits before you rely on longer recordings."
       }
     ]
   },
   "features": {
-    "title": "What Visitspan does",
-    "intro": "Everything below ships in the product today unless it is marked as coming soon.",
+    "title": "What you get",
+    "intro": "All of this works today, unless it is marked as planned.",
     "items": [
       {
+        "id": "footage",
+        "title": "The footage behind the number",
+        "body": "Select an hour to play its recording, with each person outlined and each entry and exit marked.",
+        "status": "available"
+      },
+      {
         "id": "counts",
-        "title": "Entry and exit counts",
-        "body": "Detects people crossing a door line and records each entry and exit with a time and a confidence score.",
+        "title": "Entries and exits",
+        "body": "By hour or by day, next to the same length of time before.",
         "status": "available"
       },
       {
-        "id": "visits",
-        "title": "Visit duration",
-        "body": "Pairs entries with exits across cameras to build visits, so you can see how long people stay.",
+        "id": "inside",
+        "title": "People inside",
+        "body": "An estimate that starts at opening time. Add a capacity to see how full the place is. Every door needs footage.",
         "status": "available"
       },
       {
-        "id": "occupancy",
-        "title": "Occupancy analytics",
-        "body": "See how busy a location is by hour and day, with coverage showing which periods have recordings.",
+        "id": "stay",
+        "title": "Average stay",
+        "body": "An estimate for days with complete footage from opening to closing. It is an average, never a record of one person.",
         "status": "available"
       },
       {
-        "id": "existing-cameras",
-        "title": "Use the cameras you have",
-        "body": "Process recorded H.264 and H.265 video from existing infrastructure. Nothing to install on the camera side.",
+        "id": "gaps",
+        "title": "Missing footage is marked",
+        "body": "You see which hours have no footage. A number that cannot be known is a dash, not 0.",
         "status": "available"
       },
       {
-        "id": "review",
-        "title": "Review and correct",
-        "body": "Check uncertain detections, fix events and visits by hand, and keep an audit trail of every change.",
+        "id": "reports",
+        "title": "Reports and CSV",
+        "body": "Compare every location in one table, and download the numbers for a spreadsheet.",
         "status": "available"
       },
       {
-        "id": "reporting-chat",
-        "title": "Ask in plain language",
-        "body": "Ask reporting questions in chat, for example how many people entered on Tuesday. WhatsApp reporting is available as a pilot.",
+        "id": "chat",
+        "title": "Ask a question",
+        "body": "Type “How many people entered yesterday?” and read the answer from your own counts.",
         "status": "available"
       },
       {
-        "id": "teams",
-        "title": "Teams, roles, and API keys",
-        "body": "Invite your team, assign roles from admin to read-only viewer, and use API keys for your own tools.",
+        "id": "sync",
+        "title": "Folder sync",
+        "body": "A small program on your computer sends new exports from the recorder’s folder.",
         "status": "available"
       },
       {
-        "id": "reprocess",
-        "title": "Reprocess with newer pipelines",
-        "body": "Run the same recording again under a new pipeline version. The previous result stays active until you switch.",
+        "id": "roles",
+        "title": "Roles for your team",
+        "body": "Invite people and choose what each may see. Some can read the numbers without the footage.",
         "status": "available"
       },
       {
-        "id": "identity",
-        "title": "Categories and optional identity",
-        "body": "Label people as employees, visitors, contractors, or your own categories. Face identity stays off unless you turn it on.",
+        "id": "whatsapp",
+        "title": "Answers on WhatsApp",
+        "body": "Ask the same questions from your phone.",
         "status": "coming-soon"
-      },
-      {
-        "id": "live",
-        "title": "Automatic folder sync",
-        "body": "Run the sync client on a hotel computer to send exported recordings from a dedicated camera folder. Direct NVR imports are not supported.",
-        "status": "available"
       }
     ]
   },
   "privacy": {
-    "title": "Built to be private",
-    "body": "Visitspan counts people without identifying them. Face identity is optional and off by default. Every organization's data is isolated, and you decide how long recordings and derived data are kept.",
+    "title": "It counts people. It does not identify them.",
+    "body": "Counting uses movement through the doorway, not faces or names. When video reaches the age you choose, it is deleted and its counts stay.",
     "points": [
-      "Anonymous counting by default",
-      "Tenant isolation on every query",
-      "Configurable retention for video and frames",
-      "Role-based access and audit logs"
+      "People are counted, not identified",
+      "Each organization sees only its own footage",
+      "You choose how many days video is kept",
+      "Each person sees only what their role allows"
     ]
   },
   "pricing": {
-    "title": "Plans for hotels and groups",
-    "intro": "Start free and move up when you need more people, teams, or support."
+    "title": "Plans",
+    "intro": "Every plan counts the same way. They differ in how many people and teams can use them."
   },
   "faq": {
     "title": "Questions",
     "items": [
       {
         "question": "Do I need new cameras?",
-        "answer": "No. Visitspan works from recordings your existing cameras already make. Export or copy the MP4 or MOV files from your recorder and upload them."
+        "answer": "No. Use recordings from a camera you have, as long as it stays still and shows the doorway with people on both sides of it."
       },
       {
-        "question": "Is it real time?",
-        "answer": "Not yet. Visitspan processes recorded video in batches, which keeps setup simple. Live streams are not part of the current release."
+        "question": "Is it live?",
+        "answer": "No. Visitspan counts recorded video after you upload it or folder sync sends it."
       },
       {
-        "question": "Does it identify people?",
-        "answer": "By default it only counts anonymous people crossing a line. Identity features are optional and are not enabled unless you configure them."
+        "question": "How accurate is it?",
+        "answer": "The counts are estimates. Accuracy depends on the camera’s view, the light and how crowded the door is. Start with a short clip, count it yourself and compare."
       },
       {
-        "question": "How accurate are the counts?",
-        "answer": "Our target is at least 90% F1 for entries and exits separately on labeled clips. You can review and correct any event, and the corrections are kept."
+        "question": "Does it recognize people?",
+        "answer": "No. It counts people crossing the doorway without working out who they are, so it cannot tell you that the same person came back."
       },
       {
-        "question": "What video can I upload?",
-        "answer": "MP4 or MOV files encoded as H.264 or H.265. Other readable files are stored but not processed."
+        "question": "Which files can I upload?",
+        "answer": "MP4 or MOV. H.264 video works best."
       },
       {
-        "question": "Can I change plans later?",
-        "answer": "Online plan changes are not available yet. Your current plan appears on the Billing page."
+        "question": "Can it count passengers at each bus stop?",
+        "answer": "Not today. Visitspan does not receive the bus’s position or schedule, so it counts for the whole vehicle by time."
+      },
+      {
+        "question": "Can I pay online or change plans?",
+        "answer": "Not yet. New organizations start on the free plan. Contact us about a larger one."
       }
     ]
   },
   "cta": {
-    "title": "Try one lobby recording",
-    "body": "Create an account, upload one recording, and review the results before you decide anything.",
+    "title": "Try it with one recording",
+    "body": "Upload a short clip and compare the count with what you see.",
     "primary": {
       "label": "Create account",
       "href": "/signup"
@@ -169,10 +199,10 @@
     }
   },
   "footer": {
-    "note": "Visitspan. Visitor traffic insights for hotels.",
+    "note": "People counting from your camera recordings.",
     "links": [
       {
-        "label": "Help center",
+        "label": "Setup guide",
         "href": "/help"
       },
       {

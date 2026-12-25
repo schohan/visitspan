@@ -1,6 +1,7 @@
 ---
 import PricingPlans from "./PricingPlans.svelte";
 import { visiblePlans } from "@/lib/site/config";
+import { publicCta } from "@/lib/site/metadata";
 import type { PlansConfig, SiteConfig } from "@/lib/site/types";
 
 type Props = {
@@ -14,12 +15,12 @@ const { copy, plans, level = "h2" } = Astro.props as Props;
 const Heading = level;
 ---
 
-<section id="pricing" class="mx-auto max-w-6xl px-6 py-20" aria-labelledby="pricing-title">
-  <Heading id="pricing-title" class="ui-page-title max-w-2xl text-4xl text-ink">{copy.title}</Heading>
-  <p class="mt-4 max-w-2xl text-lg text-stone-700">{copy.intro}</p>
+<section id="pricing" class="mx-auto max-w-6xl px-6 py-16" aria-labelledby="pricing-title">
+  <Heading id="pricing-title" class="max-w-2xl text-3xl sm:text-4xl text-ink">{copy.title}</Heading>
+  <p class="mt-4 max-w-2xl text-lg text-muted">{copy.intro}</p>
   <div class="mt-12">
     {plans
-      ? <PricingPlans client:load config={{ ...plans, plans: visiblePlans(plans) }} />
+      ? <PricingPlans client:load config={{ ...plans, plans: visiblePlans(plans).map((plan) => ({ ...plan, cta: publicCta(plan.cta) })) }} />
       : <p class="ui-panel p-6">Prices cannot be shown right now. Try again in a few minutes.</p>}
   </div>
 </section>

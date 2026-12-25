@@ -86,6 +86,41 @@ test("anyone can sign up, and a discount code works only as often as a superadmi
     await width(68);
   });
 
+  await test.step("a visitor finds the site, and so do search engines", async () => {
+    const visitor = await context();
+    const problems: string[] = [];
+    visitor.on("console", (message) => { if (message.type() === "error") problems.push(message.text()); });
+    visitor.on("pageerror", (error) => problems.push(error.message));
+    await visitor.goto("/");
+    await expect(visitor.getByRole("heading", { level: 1 })).toBeVisible();
+    for (const place of ["Hotels", "Warehouses", "Malls", "Buses"]) await expect(visitor.getByRole("heading", { name: place, exact: true })).toBeVisible();
+    await expect(visitor.getByRole("img", { name: /sample data/ })).toBeVisible();
+    await expect(visitor.locator('[data-feature="whatsapp"]')).toContainText("Planned");
+
+    const map = await (await visitor.request.get("/sitemap.xml")).text();
+    const paths = [...map.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => new URL(match[1]!).pathname);
+    expect(paths.length).toBeGreaterThan(5);
+    for (const path of paths) {
+      expect((await visitor.goto(path))?.status(), path).toBe(200);
+      expect(new URL((await visitor.locator('link[rel="canonical"]').getAttribute("href"))!).pathname).toBe(path);
+      await expect(visitor.getByRole("heading", { level: 1 })).toHaveCount(1);
+    }
+    const picture = new URL((await visitor.locator('meta[property="og:image"]').getAttribute("content"))!).pathname;
+    for (const file of [picture, "/favicon.svg", "/apple-touch-icon.png", "/robots.txt"]) expect((await visitor.request.get(file)).status(), file).toBe(200);
+    for (const page of ["/login", "/signup", "/recover"]) {
+      await visitor.goto(page);
+      await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
+    }
+    expect(problems).toEqual([]);
+
+    expect((await visitor.goto("/no-such-page"))?.status()).toBe(404);
+    await expect(visitor.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await visitor.setViewportSize({ width: 390, height: 800 });
+    await visitor.getByText("Menu", { exact: true }).click();
+    await visitor.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Pricing" }).click();
+    await expect(visitor).toHaveURL(/\/pricing$/);
+  });
+
   await test.step("visitors see the saved price, and the navigation opens on a phone", async () => {
     const visitor = await context();
     await visitor.goto("/pricing");

@@ -1,5 +1,6 @@
 ---
 import "../styles/theme.css";
+import Icons from "./Icons.astro";
 import HelpPanel from "../components/app/HelpPanel.svelte";
 import SignOut from "../components/app/SignOut.svelte";
 import ActingBanner from "../components/app/ActingBanner.svelte";
@@ -28,6 +29,7 @@ const inWorkspace = Astro.url.pathname === "/app";
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
+    <Icons />
     <!-- Runs before the first paint, so a pinned sidebar does not jump open. -->
     <script is:inline>
       try {
